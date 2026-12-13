@@ -1,0 +1,94 @@
+"""Sistem genelinde kısayol (Windows RegisterHotKey).
+
+Kısayol gizli bir pencereye kaydedilir; WM_HOTKEY o pencerenin nativeEvent'ine gelir.
+Uygulama arka plandayken (tepside) de çalışır.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QWidget
+
+log = logging.getLogger(__name__)
+
+MOD_ALT = 0x0001
+MOD_CONTROL = 0x0002
+MOD_SHIFT = 0x0004
+MOD_WIN = 0x0008
+MOD_NOREPEAT = 0x4000  # tuş basılı tutulunca tekrar tetiklenmesin
+WM_HOTKEY = 0x0312
+
+_MODS = {
+    "ctrl": MOD_CONTROL, "control": MOD_CONTROL,
+    "shift": MOD_SHIFT,
+    "alt": MOD_ALT,
+    "win": MOD_WIN, "meta": MOD_WIN,
+}
+
+
+def parse_hotkey(text: str) -> tuple[int, int]:
+    """'Ctrl+Shift+R' → (değiştiriciler, sanal tuş kodu)."""
+    parts = [p.strip().lower() for p in text.split("+") if p.strip()]
+    if not parts:
+        raise ValueError("Kısayol boş.")
+    *mod_names, key = parts
+    mods = 0
+    for name in mod_names:
+        if name not in _MODS:
+            raise ValueError(f"Bilinmeyen değiştirici: {name}")
+        mods |= _MODS[name]
+    if not mods:
+        raise ValueError("Kısayolda en az bir değiştirici (Ctrl, Shift, Alt, Win) olmalı.")
+    if len(key) == 1 and key.isascii() and key.isalnum():
+        vk = ord(key.upper())
+    elif key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
+        vk = 0x70 + int(key[1:]) - 1  # VK_F1 = 0x70
+    else:
+        raise ValueError(f"Desteklenmeyen tuş: {key}")
+    return mods, vk
+
+
+class GlobalHotkey(QWidget):
+    """Gizli pencere; kısayola basılınca `activated` yayar."""
+
+    activated = Signal()
+
+    def __init__(self, text: str, hotkey_id: int = 1):
+        super().__init__()
+        self.text = text
+        self._id = hotkey_id
+        self.mods, self.vk = parse_hotkey(text)
+        self.registered = False
+
+    def register(self) -> bool:
+        if sys.platform != "win32":
+            return False
+        import ctypes
+        from ctypes import wintypes
+
+        hwnd = wintypes.HWND(int(self.winId()))  # gizli yerel pencereyi oluşturur
+        ok = ctypes.windll.user32.RegisterHotKey(hwnd, self._id, self.mods | MOD_NOREPEAT, self.vk)
+        self.registered = bool(ok)
+        return self.registered
+
+    def unregister(self) -> None:
+        if self.registered and sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            ctypes.windll.user32.UnregisterHotKey(wintypes.HWND(int(self.winId())), self._id)
+            self.registered = False
+
+    def nativeEvent(self, event_type, message):
+        if sys.platform == "win32":
+            from ctypes import wintypes
+
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == WM_HOTKEY and msg.wParam == self._id:
+                log.info("Kısayol: %s", self.text)
+                self.activated.emit()
+                return True, 0
+        return super().nativeEvent(event_type, message)

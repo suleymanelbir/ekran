@@ -2,8 +2,33 @@
 
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
-> Durum: erken geliştirme (0.1.0.dev0). Kayıt motoru komut satırından çalışıyor
-> (`ekran record --duration 5`); arayüz henüz yok.
+> Durum: erken geliştirme (0.1.0.dev0). Tepsi uygulaması ve komut satırı çalışıyor;
+> alan/pencere seçici, GIF ve paylaşım henüz yok.
+
+## Kullanım
+
+Tepsi uygulaması:
+
+```powershell
+.\.venv\Scripts\ekran-gui.exe
+```
+
+- `Ctrl+Shift+R` ya da tepsi simgesine sol tık: kaydı başlat / durdur
+- Kayıt sürerken ekranın üstünde süre ve **Durdur** düğmesi olan bir çubuk durur
+  (sürüklenebilir, videoya girmez)
+- Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
+  dosya adına tıklamak videoyu açar
+- Sağ tık menüsü: kayıt klasörü, çıkış. Günlük: `%APPDATA%\ekran\ekran.log`
+
+Komut satırı:
+
+```powershell
+.\.venv\Scripts\ekran.exe record --duration 10
+```
+
+```powershell
+.\.venv\Scripts\ekran.exe doctor
+```
 
 ## Hedeflenen özellikler
 

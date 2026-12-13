@@ -1,0 +1,267 @@
+"""Ortak görünüm: renkler, stil sayfası, simgeler ve yüzen kart pencereleri.
+
+Görsel dil Windows 11'e yakın: koyu yüzey, yuvarlak köşeler, yumuşak gölge, Segoe UI.
+Simgeler dosya gerektirmesin diye QPainter ile çizilir.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QRegion
+from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QVBoxLayout, QWidget
+
+log = logging.getLogger(__name__)
+
+# Renkler
+SURFACE = "#202124"
+SURFACE_HOVER = "#2c2d31"
+BORDER = "#3a3b40"
+TEXT = "#f1f1f3"
+TEXT_DIM = "#a4a6ad"
+ACCENT = "#4c8dff"
+ACCENT_HOVER = "#6aa0ff"
+RECORD = "#ff4d4f"
+SUCCESS = "#3ecf8e"
+
+FONT_FAMILY = "Segoe UI"
+SHADOW_MARGIN = 16  # gölge için kartın çevresindeki saydam boşluk
+
+STYLE = f"""
+* {{ font-family: "{FONT_FAMILY}"; color: {TEXT}; }}
+QFrame#card {{
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+}}
+QLabel#title {{ font-size: 10.5pt; font-weight: 600; }}
+QLabel#dim {{ color: {TEXT_DIM}; font-size: 9pt; }}
+QLabel#timer {{ font-size: 11pt; font-weight: 600; }}
+QPushButton {{
+    background: {SURFACE_HOVER};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 9pt;
+}}
+QPushButton:hover {{ background: #36373c; }}
+QPushButton:pressed {{ background: #2a2b2f; }}
+QPushButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; color: white; }}
+QPushButton#primary:hover {{ background: {ACCENT_HOVER}; }}
+QPushButton#stop {{
+    background: {RECORD}; border-color: {RECORD}; color: white;
+    border-radius: 15px; padding: 0 14px; font-weight: 600;
+    min-height: 30px; max-height: 30px;
+}}
+QPushButton#stop:hover {{ background: #ff6b6d; }}
+QPushButton#stop:disabled {{ background: #4a3335; border-color: #4a3335; color: {TEXT_DIM}; }}
+QPushButton#close {{
+    background: transparent; border: none; padding: 2px; color: {TEXT_DIM};
+    font-size: 11pt;
+}}
+QPushButton#close:hover {{ color: {TEXT}; }}
+QMenu {{
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 10px;
+    padding: 6px;
+}}
+QMenu::item {{ padding: 7px 28px 7px 12px; border-radius: 6px; font-size: 9.5pt; }}
+QMenu::item:selected {{ background: {SURFACE_HOVER}; }}
+QMenu::item:disabled {{ color: {TEXT_DIM}; }}
+QMenu::separator {{ height: 1px; background: {BORDER}; margin: 5px 8px; }}
+"""
+
+
+def font(size: float = 9.0, bold: bool = False) -> QFont:
+    f = QFont(FONT_FAMILY)
+    f.setPointSizeF(size)
+    f.setBold(bold)
+    return f
+
+
+# --- simgeler ------------------------------------------------------------
+
+
+def _pixmap(size: int) -> tuple[QPixmap, QPainter]:
+    pm = QPixmap(size, size)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    return pm, p
+
+
+def tray_icon(recording: bool) -> QIcon:
+    """Boşta: koyu daire içinde kırmızı nokta. Kayıtta: kırmızı daire içinde beyaz kare."""
+    icon = QIcon()
+    for size in (16, 20, 24, 32, 48, 64):
+        pm, p = _pixmap(size)
+        r = QRectF(0.5, 0.5, size - 1, size - 1)
+        if recording:
+            p.setBrush(QColor(RECORD))
+            p.setPen(Qt.NoPen)
+            p.drawEllipse(r)
+            s = size * 0.36
+            p.setBrush(QColor("white"))
+            p.drawRoundedRect(QRectF((size - s) / 2, (size - s) / 2, s, s), s * 0.2, s * 0.2)
+        else:
+            p.setBrush(QColor("#2b2c30"))
+            p.setPen(QPen(QColor("#d9dae0"), max(1.0, size / 16)))
+            p.drawEllipse(r.adjusted(size * 0.04, size * 0.04, -size * 0.04, -size * 0.04))
+            d = size * 0.42
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(RECORD))
+            p.drawEllipse(QRectF((size - d) / 2, (size - d) / 2, d, d))
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
+def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
+    """Düğme simgeleri: folder, copy, check, stop, record, play."""
+    pm, p = _pixmap(size)
+    c = QColor(color)
+    pen = QPen(c, max(1.4, size / 11), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+    s = float(size)
+    if kind == "folder":
+        p.setPen(pen)
+        path = QPainterPath()
+        path.moveTo(s * 0.12, s * 0.30)
+        path.lineTo(s * 0.40, s * 0.30)
+        path.lineTo(s * 0.48, s * 0.40)
+        path.lineTo(s * 0.88, s * 0.40)
+        path.lineTo(s * 0.88, s * 0.80)
+        path.lineTo(s * 0.12, s * 0.80)
+        path.closeSubpath()
+        p.drawPath(path)
+    elif kind == "copy":
+        p.setPen(pen)
+        p.drawRoundedRect(QRectF(s * 0.32, s * 0.30, s * 0.52, s * 0.56), s * 0.08, s * 0.08)
+        p.drawPolyline([QPointF(s * 0.20, s * 0.68), QPointF(s * 0.16, s * 0.68),
+                        QPointF(s * 0.16, s * 0.14), QPointF(s * 0.62, s * 0.14),
+                        QPointF(s * 0.62, s * 0.20)])
+    elif kind == "check":
+        p.setPen(QPen(c, max(1.8, size / 8), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPolyline([QPointF(s * 0.22, s * 0.52), QPointF(s * 0.42, s * 0.72),
+                        QPointF(s * 0.80, s * 0.30)])
+    elif kind == "stop":
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        p.drawRoundedRect(QRectF(s * 0.25, s * 0.25, s * 0.5, s * 0.5), s * 0.1, s * 0.1)
+    elif kind == "record":
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        p.drawEllipse(QRectF(s * 0.2, s * 0.2, s * 0.6, s * 0.6))
+    elif kind == "play":
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        path = QPainterPath()
+        path.moveTo(s * 0.30, s * 0.20)
+        path.lineTo(s * 0.80, s * 0.50)
+        path.lineTo(s * 0.30, s * 0.80)
+        path.closeSubpath()
+        p.drawPath(path)
+    p.end()
+    return QIcon(pm)
+
+
+# --- yüzen kart pencere --------------------------------------------------
+
+
+def style_menu(menu) -> None:
+    """Menüye yuvarlak köşeli koyu görünüm ver."""
+    menu.setWindowFlags(menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+    menu.setAttribute(Qt.WA_TranslucentBackground)
+    menu.setStyleSheet(STYLE)
+
+
+def exclude_from_capture(widget: QWidget) -> bool:
+    """Pencereyi ekran kayıtlarından hariç tut (Windows 10 2004+). Başarılıysa True."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    WDA_EXCLUDEFROMCAPTURE = 0x11
+    hwnd = wintypes.HWND(int(widget.winId()))
+    ok = bool(ctypes.windll.user32.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE))
+    if not ok:
+        log.warning("SetWindowDisplayAffinity başarısız; pencere kayda girebilir")
+    return ok
+
+
+class FloatingCard(QWidget):
+    """Çerçevesiz, her zaman üstte, odağı çalmayan yuvarlak kart.
+
+    İçerik `self.card` üzerine kurulur. `draggable=True` ise sürüklenebilir.
+
+    `translucent=True`: yarı saydam pencere + yumuşak gölge (en güzel görünüm).
+    `translucent=False`: saydamlıksız pencere, köşeler maskeyle kesilir, gölge yok.
+    Kayıttan hariç tutulacak pencereler için gerekir: Windows yarı saydam (layered)
+    pencerelerde SetWindowDisplayAffinity'yi her makinede kabul etmiyor.
+    """
+
+    RADIUS = 12
+
+    def __init__(self, draggable: bool = False, translucent: bool = True):
+        super().__init__(
+            None,
+            Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint
+            | Qt.NoDropShadowWindowHint,
+        )
+        self.translucent = translucent
+        self.margin = SHADOW_MARGIN if translucent else 0
+        if translucent:
+            self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setStyleSheet(STYLE)
+        self._draggable = draggable
+        self._drag_from: QPoint | None = None
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(self.margin, self.margin, self.margin, self.margin)
+        self.card = QFrame(self)
+        self.card.setObjectName("card")
+        if translucent:
+            shadow = QGraphicsDropShadowEffect(self.card)
+            shadow.setBlurRadius(28)
+            shadow.setOffset(0, 6)
+            shadow.setColor(QColor(0, 0, 0, 150))
+            self.card.setGraphicsEffect(shadow)
+        outer.addWidget(self.card)
+
+    def resizeEvent(self, e):
+        if not self.translucent:
+            path = QPainterPath()
+            path.addRoundedRect(QRectF(self.rect()), self.RADIUS, self.RADIUS)
+            self.setMask(QRegion(path.toFillPolygon().toPolygon()))
+        super().resizeEvent(e)
+
+    def place_top_center(self, screen_geom, margin: int = 10) -> None:
+        self.adjustSize()
+        x = screen_geom.x() + (screen_geom.width() - self.width()) // 2
+        self.move(x, screen_geom.y() + margin - self.margin // 2)
+
+    def place_bottom_right(self, screen_geom, margin: int = 12) -> None:
+        self.adjustSize()
+        self.move(
+            screen_geom.right() - self.width() - margin + self.margin,
+            screen_geom.bottom() - self.height() - margin + self.margin,
+        )
+
+    # sürükleme
+    def mousePressEvent(self, e):
+        if self._draggable and e.button() == Qt.LeftButton:
+            self._drag_from = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self._drag_from is not None:
+            self.move(e.globalPosition().toPoint() - self._drag_from)
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._drag_from = None
+        super().mouseReleaseEvent(e)

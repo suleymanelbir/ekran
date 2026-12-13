@@ -1,16 +1,48 @@
-"""Grafik arayüz giriş noktası (sistem tepsisi). 1. adımda doldurulacak."""
+"""Grafik arayüz giriş noktası: sistem tepsisinde çalışır."""
 
 from __future__ import annotations
 
+import logging
 import sys
+from logging.handlers import RotatingFileHandler
+
+from ekran import __version__
+from ekran.config import config_dir
+
+
+def setup_logging() -> None:
+    folder = config_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(
+        folder / "ekran.log", maxBytes=1_000_000, backupCount=2, encoding="utf-8"
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
 
 
 def main() -> int:
-    from PySide6.QtWidgets import QApplication, QMessageBox
+    setup_logging()
+    log = logging.getLogger("ekran")
+    log.info("ekran %s başlıyor", __version__)
 
-    _app = QApplication(sys.argv)  # referans tutulmalı, yoksa Qt nesnesi silinir
-    QMessageBox.information(None, "ekran", "Arayüz henüz yazılmadı (yol haritası 1. adım).")
-    return 0
+    from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("ekran")
+    app.setApplicationVersion(__version__)
+    app.setQuitOnLastWindowClosed(False)  # pencere yok; tepside yaşar
+
+    if not QSystemTrayIcon.isSystemTrayAvailable():
+        QMessageBox.critical(None, "ekran", "Sistem tepsisi bulunamadı.")
+        return 1
+
+    from ekran.ui.tray import TrayApp
+
+    tray = TrayApp()
+    tray.show()
+    code = app.exec()
+    log.info("ekran kapandı (%s)", code)
+    return code
 
 
 if __name__ == "__main__":

@@ -18,6 +18,22 @@
   (şu an kareler önce belleğe indiriliyor; çalışır ama işlemciye biraz yük bindirir).
 - [ ] Ses: bu makinede dshow ses aygıtı görmüyor; sistem sesi için WASAPI loopback gerekecek.
 
+### Arayüz
+
+- [x] Tepsi simgesi (boşta / kayıtta), sağ tık menüsü, sol tıkla başlat/durdur
+- [x] Ctrl+Shift+R genel kısayolu (RegisterHotKey); kullanımdaysa uyarı
+- [x] Kayıt çubuğu: süre + Durdur, sürüklenebilir, kayıttan hariç (SetWindowDisplayAffinity)
+- [x] Bitti bildirimi: Klasörü aç / Kopyala / dosya adına tıkla → aç
+- [ ] **Kısayolu gerçek klavyeyle dene** (yönetici olarak açık bir pencere öndeyken de).
+  Otomatik testte sahte tuş basışları UIPI yüzünden yönetici VS Code'a takıldı; uygulama içi yol
+  WM_HOTKEY göndererek doğrulandı.
+- [ ] Bildirimde **GIF yap** düğmesi (4. adım)
+- [ ] Alan seçici (sürükleyerek dikdörtgen) ve pencere seçici
+- [ ] Ayarlar penceresi: kısayol, kayıt klasörü, fps, fare imleci
+- [ ] Hakkında penceresi (+ "Diğer projelerimiz")
+- [ ] Tek kopya: ikinci kez açılınca yeni tepsi simgesi açmasın
+- [ ] Başlangıçta otomatik açılma (isteğe bağlı)
+
 ## Test notları
 
 ### 2026-12-13 — 5 saniyelik tam ekran kaydı (`ekran record --duration 5`)
@@ -75,3 +91,14 @@ Ekranda saniyede 60 kez değişen sayaç + kayan kare gösteren bir test pencere
   ~20 yeni kare/sn görüyor; yani ekranın kendisi ~20 fps güncelleniyor (test penceresi büyük olasılıkla Radeon'da
   çiziliyor ve kartlar arası kopyalanıyor). libx264 + hwdownload ile i3-4170'te ~10,5'e düşüyor.
 - **Netlik**: tüm kayıtlarda iyi; rakamlar keskin.
+
+### 2026-12-13 — Tepsi uygulaması denemesi
+
+- Uygulama açıldı, ön yoklamalar arka planda; kısayoldan kayda geçiş ~0,25-0,5 sn.
+- Durdurma ~1 sn; 50,4 sn'lik video, başlat-durdur arası gerçek süreyle tutuyor.
+- Kayıt çubuğu ekranda (848,10, 223×54) ve `WDA_EXCLUDEFROMCAPTURE` ile hariç; videodan alınan
+  karede görünmüyor. Not: yarı saydam (layered) pencerelerde bu çağrı bu makinede hata 8 veriyor;
+  çubuk bu yüzden saydamlıksız, köşeler maskeyle yuvarlatılıyor.
+- Bitti bildirimi sağ altta doğru konumda; süre ve boyut doğru.
+- Sahte Ctrl+Shift+R basışları, ön plandaki pencere yönetici VS Code iken kayboldu (UIPI).
+  Gerçek klavyeyle denenmeli.
