@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Derleme çıktıları
+build/
+dist/
+installer/Output/
+
+# Paketlenecek FFmpeg ikilileri (scripts ile indirilir, depoya girmez)
+vendor/ffmpeg/*
+!vendor/ffmpeg/.gitkeep
+
+# Deneme kayıtları
+*.mp4
+*.mkv
+*.gif
