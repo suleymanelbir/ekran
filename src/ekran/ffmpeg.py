@@ -13,7 +13,6 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 EXE = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
@@ -24,10 +23,9 @@ class FFmpegNotFound(RuntimeError):
 
 
 def _app_dir() -> Path:
-    # PyInstaller ile paketlenmişse exe'nin klasörü, değilse proje kökü
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parents[2]
+    from ekran.project import app_dir
+
+    return app_dir()
 
 
 def candidates() -> list[Path]:

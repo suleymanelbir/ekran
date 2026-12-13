@@ -68,7 +68,9 @@ QPushButton#close {{
     font-size: 11pt;
 }}
 QPushButton#close:hover {{ color: {TEXT}; }}
-QDialog#settings {{ background: {SURFACE}; }}
+QDialog#settings, QDialog#about {{ background: {SURFACE}; }}
+QLabel#link {{ font-size: 9.5pt; }}
+
 QLabel#section {{ color: {TEXT_DIM}; font-size: 8.5pt; font-weight: 600; letter-spacing: 0.5px; }}
 QLabel#error {{ color: #ff8a8b; font-size: 9pt; }}
 QLineEdit, QComboBox {{
@@ -238,6 +240,15 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
             p.drawLine(QPointF(s * 0.12, s * y), QPointF(s * 0.88, s * y))
             p.setBrush(QColor(SURFACE))
             p.drawEllipse(QPointF(s * knob, s * y), s * 0.1, s * 0.1)
+    elif kind == "info":
+        # daire içinde "i"
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(QPointF(s * 0.5, s * 0.5), s * 0.38, s * 0.38)
+        p.drawLine(QPointF(s * 0.5, s * 0.46), QPointF(s * 0.5, s * 0.70))
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        p.drawEllipse(QPointF(s * 0.5, s * 0.32), s * 0.06, s * 0.06)
     elif kind == "play":
         p.setPen(Qt.NoPen)
         p.setBrush(c)

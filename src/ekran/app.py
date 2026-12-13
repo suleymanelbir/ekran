@@ -32,6 +32,13 @@ def main() -> int:
     app.setApplicationVersion(__version__)
     app.setQuitOnLastWindowClosed(False)  # pencere yok; tepside yaşar
 
+    # Tek kopya: zaten çalışıyorsa onu uyandır ve çık
+    from ekran.ui.single import SingleInstance
+
+    single = SingleInstance()
+    if not single.acquire():
+        return 0
+
     if not QSystemTrayIcon.isSystemTrayAvailable():
         QMessageBox.critical(None, "ekran", "Sistem tepsisi bulunamadı.")
         return 1
@@ -39,8 +46,10 @@ def main() -> int:
     from ekran.ui.tray import TrayApp
 
     tray = TrayApp()
+    single.activated.connect(tray.bring_forward)
     tray.show()
     code = app.exec()
+    single.release()
     log.info("ekran kapandı (%s)", code)
     return code
 

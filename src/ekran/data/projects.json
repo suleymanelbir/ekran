@@ -1,0 +1,84 @@
+{
+  "_not": "Hakkında penceresi, kurucunun son sayfası ve README buradan beslenir. Uygulama bu dosyayı internetten güncellemez; bağlantılar yalnız kullanıcı tıklayınca tarayıcıda açılır. README'yi güncellemek için: python installer/make_assets.py --readme",
+  "app": {
+    "github": "https://github.com/suleymanelbir/ekran"
+  },
+  "developer": {
+    "name": "Süleyman Elbir · Veilo",
+    "web": "https://veilo.tr/",
+    "github": "https://github.com/suleymanelbir",
+    "slogan": "Söylediğiniz kurumda kalır"
+  },
+  "installer": {
+    "text": "ekran, Veilo tarafından geliştirildi. Belediyeler ve kurumlar için diğer çözümlerimiz:",
+    "link_text": "veilo.tr",
+    "url": "https://kentnabzi.veilo.tr/mobil-uygulamalar/"
+  },
+  "groups": [
+    {
+      "title": "Belediye çözümleri",
+      "projects": [
+        {
+          "name": "Cepte",
+          "description": "Belediye hizmetlerini tek mobil uygulamada toplayan altyapı.",
+          "url": "https://kentnabzi.veilo.tr/mobil-uygulamalar/#sehir"
+        },
+        {
+          "name": "KentNabzı",
+          "description": "Uydu verisiyle kentsel büyümeyi izleyen, belediye müdürlükleri için web aracı.",
+          "url": "https://kentnabzi.veilo.tr/"
+        }
+      ]
+    },
+    {
+      "title": "Kurumsal güvenlik",
+      "projects": [
+        {
+          "name": "Veilo Messenger",
+          "description": "Kendi sunucunuzda çalışan şifreli kurumsal mesajlaşma ve arama.",
+          "url": "https://veilo.tr/"
+        },
+        {
+          "name": "Voltbox",
+          "description": "Kurumsal şifre kasası.",
+          "url": "https://volt.veilo.tr/"
+        },
+        {
+          "name": "Gateway",
+          "description": "Kurum içi çok faktörlü kimlik doğrulama (MFA) sunucusu.",
+          "url": "https://gateway.veilo.tr/"
+        },
+        {
+          "name": "Axon",
+          "description": "Cihaz ve sunucu yönetimi.",
+          "url": "https://axon.veilo.tr/"
+        },
+        {
+          "name": "Radar",
+          "description": "Saldırı tespiti ve tepki.",
+          "url": "https://radar.veilo.tr/"
+        }
+      ]
+    },
+    {
+      "title": "Ücretsiz uygulamalar",
+      "projects": [
+        {
+          "name": "Veilo Authenticator",
+          "description": "İnternet izni olmayan, çevrimdışı 2FA uygulaması.",
+          "url": "https://auth.veilo.tr/"
+        },
+        {
+          "name": "Mümin Kur'an",
+          "description": "Android uygulaması (Google Play).",
+          "url": "https://play.google.com/store/apps/details?id=com.selbir.hafizapp"
+        },
+        {
+          "name": "Tecvid Okulu",
+          "description": "Android uygulaması (Google Play).",
+          "url": "https://play.google.com/store/apps/details?id=com.selbir.tecvidokulu"
+        }
+      ]
+    }
+  ]
+}

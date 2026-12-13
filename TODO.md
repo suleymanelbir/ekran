@@ -2,8 +2,17 @@
 
 ## Bekleyen
 
-- [ ] **"Diğer projelerimiz" bölümü**: kurulumun (setup.exe) son sayfasına ve Hakkında penceresine eklenecek.
-  Kurucu 2. adımda, Hakkında penceresi arayüzle birlikte gelecek.
+- [x] **"Diğer projelerimiz"**: içerik `src/ekran/data/projects.json`'da (internetten çekilmez).
+  Hakkında penceresi, kurucunun son sayfası (tek satır + tek bağlantı) ve README bu dosyadan beslenir.
+- [x] **Kurulum (2. adım)**: `installer/build.ps1` → PyInstaller klasörü + portable zip + Inno Setup `setup.exe`.
+  Yönetici izni yok (`%LOCALAPPDATA%\Programs\ekran`), Başlat menüsü kısayolu, isteğe bağlı masaüstü
+  kısayolu ve "Windows açılınca başlat". FFmpeg ve lisans bildirimleri (`licenses\`) pakette.
+- [ ] **GitHub deposu**: `projects.json`'daki `app.github` (`github.com/suleymanelbir/ekran`) henüz yoksa
+  depo açılmalı ya da adres düzeltilmeli.
+- [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
+  kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
+  derlemesi boyutu ciddi küçültür.
+- [ ] **Kod imzalama**: imzasız setup.exe'de SmartScreen uyarısı çıkar.
 - [x] **Yakalama yöntemi seçimi**: ddagrab, açılmazsa gdigrab (uyarıyla). Kodlayıcı: NVENC → QSV → AMF → libx264.
 - [x] **ddagrab monitörün bağlı olduğu karta yönlendiriliyor** (DXGI ile monitör → kart/çıkış eşlemesi,
   `-init_hw_device d3d11va=…:N -filter_hw_device … -filter_complex ddagrab=…`).
@@ -42,11 +51,23 @@
   `%APPDATA%\ekran\ayarlar.json` dosyasına yazılıyor.
 - [ ] Ayarlara fps ve fare imleci seçenekleri
 - [ ] Alan seçiminde farklı ölçekli (DPI) monitörü gerçek makinede dene (bu makinede iki ekran da %100)
-- [ ] Hakkında penceresi (+ "Diğer projelerimiz")
-- [ ] Tek kopya: ikinci kez açılınca yeni tepsi simgesi açmasın
-- [ ] Başlangıçta otomatik açılma (isteğe bağlı)
+- [x] Hakkında penceresi: sürüm, MIT, lisans metinleri klasörü, GitHub, "Diğer projelerimiz" (üç grup)
+- [x] Tek kopya: kullanıcıya özel QLocalServer kanalı; ikinci açılış çalışan kopyaya "show" gönderip çıkar,
+  çalışan kopya açık penceresini öne getirir ya da "zaten açık" bildirimi gösterir
+- [x] Başlangıçta otomatik açılma: kurucuda seçenek (HKCU\...\Run), kaldırınca silinir
+- [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-13 — setup.exe kurulum testi (0.1.0.dev0)
+
+- Sessiz kurulum (`/VERYSILENT /TASKS="autostart"`): yönetici modu yok, `%LOCALAPPDATA%\Programs\ekran`'a kurdu;
+  Başlat menüsü kısayolu, HKCU Run değeri, Uygulamalar listesinde sürüm ve `licenses\` (7 dosya) tamam.
+- Kurulu `ekran.exe` açıldı; ikinci açılış 1 sn içinde çıktı, çalışan kopya isteği aldı, tek süreç kaldı.
+- Kurulu `ekran-cli.exe record --duration 4`: gömülü FFmpeg ile 1920×1080 H.264 + AAC, 4,9 sn.
+- Arayüzle yeniden kurulum: çalışan ekran'ı algılayıp Restart Manager ile düzgün kapattı (günlükte "kapandı (0)"),
+  önceki görev seçimlerini hatırladı, "Bitti"den sonra yeniden başlattı.
+- Bulunan hata: son sayfadaki metin/bağlantı RunList'in altında kalıp görünmüyordu; RunList kısaltılarak düzeltildi.
 
 ### 2026-12-13 — 5 saniyelik tam ekran kaydı (`ekran record --duration 5`)
 

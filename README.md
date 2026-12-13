@@ -2,8 +2,19 @@
 
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
-> Durum: erken geliştirme (0.1.0.dev0). Tepsi uygulaması ve komut satırı çalışıyor;
-> alan/pencere seçici, GIF ve paylaşım henüz yok.
+> Durum: erken geliştirme (0.1.0.dev0). Tepsi uygulaması, alan seçici, komut satırı ve
+> kurucu (setup.exe / portable zip) çalışıyor; pencere seçici, GIF ve paylaşım henüz yok.
+
+## Kurulum
+
+`ekran-<sürüm>-setup.exe`: yönetici izni istemez, kullanıcı klasörüne kurar
+(`%LOCALAPPDATA%\Programs\ekran`). Başlat menüsü kısayolu ve isteğe bağlı
+"Windows açılınca başlat" seçeneği var. FFmpeg pakete gömülüdür.
+
+`ekran-<sürüm>-portable.zip`: kurulumsuz; açıp `ekran.exe`'yi çalıştır. Ayarlar zip'in
+açıldığı klasördeki `veri\` klasörüne yazılır.
+
+Paketi üretmek için: [installer/README.md](installer/README.md)
 
 ## Kullanım
 
@@ -21,11 +32,14 @@ Tepsi uygulaması:
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
   dosya adına tıklamak videoyu açar
 - Tepside **Ayarlar…**: kayıt klasörü, kalite (Düşük/Orta/Yüksek), kısayollar, ses.
+- Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
+- Uygulama tek kopya çalışır: ikinci kez açılınca yeni simge açılmaz, çalışan kopya
+  açık penceresini öne getirir ya da hazır olduğunu bildirir.
 - Sağ tık menüsü: **Ses** (sistem sesi / mikrofon / ikisi / ses yok), kayıt klasörü, çıkış.
   Ses seçimi `%APPDATA%\ekran\ayarlar.json` dosyasında saklanır. Mikrofon açıkken kayıt
   çubuğunda kırmızı **Mikrofon** etiketi görünür. Günlük: `%APPDATA%\ekran\ekran.log`
 
-Komut satırı:
+Komut satırı (kurulu pakette `ekran-cli.exe`):
 
 ```powershell
 .\.venv\Scripts\ekran.exe record --duration 10
@@ -81,3 +95,28 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md)
 ## Lisans
 
 MIT. FFmpeg ayrı bir projedir ve kendi lisansıyla (LGPL/GPL) dağıtılır.
+
+## Diğer projelerimiz
+
+**Süleyman Elbir · Veilo** — [veilo.tr](https://veilo.tr/) · [github.com/suleymanelbir](https://github.com/suleymanelbir)
+
+_Söylediğiniz kurumda kalır_
+
+### Belediye çözümleri
+
+- **[Cepte](https://kentnabzi.veilo.tr/mobil-uygulamalar/#sehir)**: Belediye hizmetlerini tek mobil uygulamada toplayan altyapı.
+- **[KentNabzı](https://kentnabzi.veilo.tr/)**: Uydu verisiyle kentsel büyümeyi izleyen, belediye müdürlükleri için web aracı.
+
+### Kurumsal güvenlik
+
+- **[Veilo Messenger](https://veilo.tr/)**: Kendi sunucunuzda çalışan şifreli kurumsal mesajlaşma ve arama.
+- **[Voltbox](https://volt.veilo.tr/)**: Kurumsal şifre kasası.
+- **[Gateway](https://gateway.veilo.tr/)**: Kurum içi çok faktörlü kimlik doğrulama (MFA) sunucusu.
+- **[Axon](https://axon.veilo.tr/)**: Cihaz ve sunucu yönetimi.
+- **[Radar](https://radar.veilo.tr/)**: Saldırı tespiti ve tepki.
+
+### Ücretsiz uygulamalar
+
+- **[Veilo Authenticator](https://auth.veilo.tr/)**: İnternet izni olmayan, çevrimdışı 2FA uygulaması.
+- **[Mümin Kur'an](https://play.google.com/store/apps/details?id=com.selbir.hafizapp)**: Android uygulaması (Google Play).
+- **[Tecvid Okulu](https://play.google.com/store/apps/details?id=com.selbir.tecvidokulu)**: Android uygulaması (Google Play).

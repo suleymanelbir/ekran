@@ -41,7 +41,16 @@ def videos_dir() -> Path:
     return Path.home() / "Videos"
 
 
+PORTABLE_MARKER = "portable.txt"
+
+
 def config_dir() -> Path:
+    """Ayar ve günlük klasörü. Taşınabilir pakette (exe yanında portable.txt) uygulamanın yanında."""
+    from ekran.project import app_dir
+
+    app = app_dir()
+    if getattr(sys, "frozen", False) and (app / PORTABLE_MARKER).is_file():
+        return app / "veri"
     base = os.environ.get("APPDATA") or str(Path.home() / ".config")
     return Path(base) / "ekran"
 

@@ -1,0 +1,54 @@
+ekran - Üçüncü taraf bileşenler ve lisansları
+=============================================
+
+ekran'ın kendisi MIT Lisansı ile dağıtılır (bkz. LICENSE.txt). Paket aşağıdaki
+bileşenleri de içerir; her biri kendi lisansına tabidir.
+
+
+FFmpeg
+------
+Dosya:    ffmpeg\ffmpeg.exe
+Lisans:   GNU General Public License v3 (bkz. FFmpeg-LICENSE.txt)
+Derleme:  www.gyan.dev statik Windows derlemesi. Sürüm, yapılandırma ve kaynak kodun
+          tam commit bağlantısı FFmpeg-README.txt dosyasındadır.
+Kaynak:   https://ffmpeg.org/download.html
+          https://github.com/FFmpeg/FFmpeg
+
+FFmpeg ayrı bir programdır; ekran onu ayrı bir süreç olarak çalıştırır ve ona
+bağlanmaz (link edilmez). ffmpeg.exe'yi FFmpeg lisansına uygun başka bir derlemeyle
+değiştirebilirsiniz. Bu derlemenin karşılık gelen kaynak kodu, FFmpeg-README.txt
+içindeki "Source Code" satırında verilen commit'tir; derlemede kullanılan dış
+kitaplıkların listesi ve sürümleri de aynı dosyadadır.
+
+
+Qt ve PySide6 (Qt for Python)
+-----------------------------
+Dosyalar: _internal\PySide6\, _internal\shiboken6\ (Qt6*.dll vb.)
+Lisans:   GNU Lesser General Public License v3 (LGPL v3)
+          https://www.gnu.org/licenses/lgpl-3.0.html
+          (LGPL v3, FFmpeg-LICENSE.txt içindeki GPL v3 metnine ek izinlerdir.)
+Kaynak:   https://code.qt.io/  ·  https://download.qt.io/official_releases/QtForPython/
+
+Qt kitaplıkları ayrı DLL dosyaları olarak dağıtılır ve değiştirilmiş sürümleriyle
+değiştirilebilir.
+
+
+Python
+------
+Dosyalar: _internal\python312.dll ve standart kitaplık
+Lisans:   Python Software Foundation License (bkz. Python-LICENSE.txt)
+
+
+PyAudioWPatch ve PortAudio
+--------------------------
+Dosyalar: _internal\pyaudiowpatch\
+Lisans:   PyAudioWPatch: Apache License 2.0 (bkz. PyAudioWPatch-LICENSE.txt)
+          PortAudio: MIT benzeri PortAudio lisansı, http://www.portaudio.com/license.html
+Kaynak:   https://github.com/s0d3s/PyAudioWPatch
+
+
+PyInstaller önyükleyicisi
+-------------------------
+ekran.exe ve ekran-cli.exe PyInstaller ile üretilmiştir. Önyükleyici GPL v2'ye
+"bootloader istisnası" ile tabidir; bu istisna, üretilen programın kendi lisansıyla
+dağıtılmasına izin verir. https://pyinstaller.org/en/stable/license.html

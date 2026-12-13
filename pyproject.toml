@@ -21,6 +21,10 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
 ]
+build = [
+    # setup.exe ve portable zip: installer/build.ps1
+    "pyinstaller>=6.10",
+]
 
 [project.scripts]
 ekran = "ekran.cli:main"
@@ -30,6 +34,9 @@ ekran-gui = "ekran.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+ekran = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

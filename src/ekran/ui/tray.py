@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from ekran.config import DEFAULT_HOTKEY, DEFAULT_REGION_HOTKEY, Settings
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
 from ekran.ui import theme
+from ekran.ui.about import AboutDialog
 from ekran.ui.controller import IDLE, RECORDING, STARTING, STOPPING, RecordingController
 from ekran.ui.hotkey import GlobalHotkey
 from ekran.ui.notify import DoneToast, open_file
@@ -22,6 +23,14 @@ log = logging.getLogger(__name__)
 
 # Seçim katmanı kapandıktan sonra kayda başlamadan önce bekleme (karartma videoya girmesin)
 REGION_START_DELAY_MS = 150
+
+
+def _bring_to_front(widget) -> None:
+    if widget.isMinimized():
+        widget.showNormal()
+    widget.show()
+    widget.raise_()
+    widget.activateWindow()
 
 
 def _make_hotkey(text: str, default: str, hotkey_id: int) -> GlobalHotkey:
@@ -44,6 +53,7 @@ class TrayApp(QObject):
         self._shown_warnings: set[str] = set()
         self._toast: DoneToast | None = None
         self._settings_dlg: SettingsDialog | None = None
+        self._about_dlg: AboutDialog | None = None
         self.selector = RegionSelector()
         self.selector.selected.connect(self._on_region_selected)
         self.frame = RegionFrame()
@@ -88,6 +98,10 @@ class TrayApp(QObject):
         act_settings.setIcon(theme.glyph("settings"))
         act_settings.triggered.connect(self.open_settings)
         self.menu.addAction(act_settings)
+        act_about = QAction("Hakkında", self.menu)
+        act_about.setIcon(theme.glyph("info"))
+        act_about.triggered.connect(self.open_about)
+        self.menu.addAction(act_about)
         self.menu.addSeparator()
         act_quit = QAction("Çık", self.menu)
         act_quit.triggered.connect(self.quit)
@@ -206,6 +220,41 @@ class TrayApp(QObject):
             )
         return not busy
 
+    # --- hakkında / tek kopya --------------------------------------------
+
+    def open_about(self) -> None:
+        if self._about_dlg is None:
+            dlg = self._about_dlg = AboutDialog()
+            dlg.finished.connect(self._on_about_closed)
+        _bring_to_front(self._about_dlg)
+
+    def _on_about_closed(self, _code: int) -> None:
+        dlg, self._about_dlg = self._about_dlg, None
+        if dlg:
+            dlg.deleteLater()
+
+    def bring_forward(self) -> None:
+        """Uygulama ikinci kez açıldı: açık pencereyi öne getir, yoksa hazır olduğunu söyle."""
+        log.info("İkinci açılış isteği")
+        windows = [w for w in (self._settings_dlg, self._about_dlg) if w and w.isVisible()]
+        if windows:
+            for w in windows:
+                _bring_to_front(w)
+            return
+        if self.ctrl.state in (RECORDING, STOPPING):
+            self.tray.showMessage(
+                "ekran zaten açık", "Kayıt sürüyor; durdurmak için çubuktaki Durdur'a bas.",
+                theme.tray_icon(True), 4000,
+            )
+            return
+        self.tray.showMessage(
+            "ekran zaten açık",
+            f"Tam ekran: {self.settings.hotkey} · Alan: {self.settings.region_hotkey} "
+            "· ya da tepsi simgesine tıkla.",
+            theme.tray_icon(False),
+            4000,
+        )
+
     # --- ses -------------------------------------------------------------
 
     def _on_audio_chosen(self, act: QAction) -> None:
@@ -262,6 +311,8 @@ class TrayApp(QObject):
             if result:
                 log.info("Kapanışta kayıt kaydedildi: %s", result.path)
         self.selector.cancel()
+        if self._about_dlg:
+            self._about_dlg.close()
         self.hotkey.unregister()
         self.region_hotkey.unregister()
         self.tray.hide()
