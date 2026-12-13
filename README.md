@@ -18,13 +18,18 @@ Tepsi uygulaması:
   (sürüklenebilir, videoya girmez)
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
   dosya adına tıklamak videoyu açar
-- Sağ tık menüsü: kayıt klasörü, çıkış. Günlük: `%APPDATA%\ekran\ekran.log`
+- Sağ tık menüsü: **Ses** (sistem sesi / mikrofon / ikisi / ses yok), kayıt klasörü, çıkış.
+  Ses seçimi `%APPDATA%\ekran\ayarlar.json` dosyasında saklanır. Mikrofon açıkken kayıt
+  çubuğunda kırmızı **Mikrofon** etiketi görünür. Günlük: `%APPDATA%\ekran\ekran.log`
 
 Komut satırı:
 
 ```powershell
 .\.venv\Scripts\ekran.exe record --duration 10
 ```
+
+Ses: `--audio none|mic|system|both` (varsayılan `system`: sistem sesi açık, mikrofon kapalı).
+Mikrofonu adıyla seçmek için `--mic "AD"`; aygıt listesi `ekran doctor` çıktısında.
 
 ```powershell
 .\.venv\Scripts\ekran.exe doctor

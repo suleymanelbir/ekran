@@ -16,7 +16,14 @@
 - [x] **"Tam ekran" = birincil monitör.** Tüm masaüstü (birden çok monitör) seçeneği ileride eklenebilir.
 - [ ] Sıfır kopya yol: ddagrab karelerini `hwdownload` yerine doğrudan donanım kodlayıcıya ver
   (şu an kareler önce belleğe indiriliyor; çalışır ama işlemciye biraz yük bindirir).
-- [ ] Ses: bu makinede dshow ses aygıtı görmüyor; sistem sesi için WASAPI loopback gerekecek.
+- [x] **Ses**: `--audio none|mic|system|both`, varsayılan sistem sesi. Mikrofon FFmpeg dshow;
+  sistem sesi WASAPI loopback (PyAudioWPatch) → adlandırılmış kanal → FFmpeg. Tüm girişler duvar
+  saatiyle zamanlanıp ortak sıfıra kaydırılıyor. Tepsi menüsünde Ses alt menüsü, çubukta mikrofon etiketi.
+- [ ] **Mikrofon yolunu gerçek bir mikrofonla dene** (bu makinede kayıt aygıtı yok; yalnız birim testleri var).
+  `both` (amix) da mikrofonsuz denenemedi.
+- [ ] Mikrofon için ses seviyesi göstergesi (çubuktaki etikette canlı seviye) ve sessize alma düğmesi.
+- [ ] Varsayılan hoparlör kayıt sırasında değişirse (kulaklık takılırsa) loopback eski aygıtta kalıyor;
+  aygıt değişimini izleyip yeniden bağlanmak gerekebilir.
 
 ### Arayüz
 
@@ -102,3 +109,21 @@ Ekranda saniyede 60 kez değişen sayaç + kayan kare gösteren bir test pencere
 - Bitti bildirimi sağ altta doğru konumda; süre ve boyut doğru.
 - Sahte Ctrl+Shift+R basışları, ön plandaki pencere yönetici VS Code iken kayboldu (UIPI).
   Gerçek klavyeyle denenmeli.
+
+### 2026-12-13 — Ses senkron testi (30 sn, sistem sesi)
+
+Test penceresi her saniye ekranın ortasını 250 ms beyaz yakıp aynı anda 1 kHz bip çaldı. Videoda
+parlamanın ilk göründüğü kare (signalstats) ile sesteki bip başlangıcı (silencedetect) karşılaştırıldı.
+
+| Yol | Eşleşen | Ses − görüntü (ort.) | Sapma | İlk yarı / son yarı | Süre (görüntü / ses) |
+|---|---|---|---|---|---|
+| Birincil, gdigrab 15 fps | 29 | +93 ms | 73 ms | +95 / +92 ms | 30,47 / 30,56 sn |
+| İkinci, ddagrab 30 fps | 29 | +59 ms | 61 ms | +60 / +58 ms | 30,20 / 30,16 sn |
+
+- **Kayma yok**: 30 saniyede ilk ve son yarı arasındaki fark 2-3 ms.
+- Ölçülen farkın çoğu test penceresinin kendi ses tamponu: bip'in yazılmasından loopback'te
+  görünmesine kadar ayrıca ölçülen gecikme ortalama **92 ms** (PortAudio çıkış gecikmesi 96 ms).
+  Bunu çıkarınca kaydedicinin kendi kayması gdigrab'da ~0 ms, ddagrab'da ~−33 ms (yaklaşık bir kare;
+  ses birkaç on ms önde). Duyulamayacak düzeyde (dudak senkronu eşiği ~±45 ms içinde).
+- Sapmanın büyük kısmı gerçek kare hızından: birincilde ~12, ikincide ~10 gerçek kare/sn (kare aralığı kadar belirsizlik).
+- Mikrofon yolu denenemedi (makinede mikrofon yok).

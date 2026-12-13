@@ -94,6 +94,13 @@ def machine(monkeypatch):
         lambda ff, a=0, o=0: None if (a, o) in state["dda_ok"] else "Failed creating texture",
     )
     monkeypatch.setattr(probe, "encoder_works", lambda ff, name: name in state["encoders"])
+    # Ses: bu testler görüntü yolunu sınar; gerçek ses aygıtı yoklanmasın
+    from ekran.recorder import audio
+
+    monkeypatch.setattr(
+        audio, "loopback_device", lambda: audio.LoopbackDevice("Hoparlör", 1, 48000, 2)
+    )
+    monkeypatch.setattr(audio, "pick_mic", lambda ff: None)
     return state
 
 

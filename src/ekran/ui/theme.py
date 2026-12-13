@@ -57,6 +57,12 @@ QPushButton#stop {{
 }}
 QPushButton#stop:hover {{ background: #ff6b6d; }}
 QPushButton#stop:disabled {{ background: #4a3335; border-color: #4a3335; color: {TEXT_DIM}; }}
+QFrame#micChip {{
+    background: #3d2426;
+    border: 1px solid {RECORD};
+    border-radius: 11px;
+}}
+QLabel#micText {{ color: #ffc2c3; font-size: 8.5pt; font-weight: 600; background: transparent; }}
 QPushButton#close {{
     background: transparent; border: none; padding: 2px; color: {TEXT_DIM};
     font-size: 11pt;
@@ -154,6 +160,34 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         p.setPen(Qt.NoPen)
         p.setBrush(c)
         p.drawEllipse(QRectF(s * 0.2, s * 0.2, s * 0.6, s * 0.6))
+    elif kind == "mic":
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        p.drawRoundedRect(QRectF(s * 0.36, s * 0.10, s * 0.28, s * 0.48), s * 0.14, s * 0.14)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawArc(QRectF(s * 0.24, s * 0.26, s * 0.52, s * 0.44), 180 * 16, 180 * 16)
+        p.drawLine(QPointF(s * 0.5, s * 0.70), QPointF(s * 0.5, s * 0.86))
+        p.drawLine(QPointF(s * 0.34, s * 0.88), QPointF(s * 0.66, s * 0.88))
+    elif kind == "speaker":
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        path = QPainterPath()
+        path.moveTo(s * 0.12, s * 0.38)
+        path.lineTo(s * 0.30, s * 0.38)
+        path.lineTo(s * 0.52, s * 0.18)
+        path.lineTo(s * 0.52, s * 0.82)
+        path.lineTo(s * 0.30, s * 0.62)
+        path.lineTo(s * 0.12, s * 0.62)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawArc(QRectF(s * 0.46, s * 0.30, s * 0.24, s * 0.40), -60 * 16, 120 * 16)
+        p.drawArc(QRectF(s * 0.46, s * 0.16, s * 0.40, s * 0.68), -60 * 16, 120 * 16)
+    elif kind == "mute":
+        p.setPen(pen)
+        p.drawLine(QPointF(s * 0.2, s * 0.2), QPointF(s * 0.8, s * 0.8))
     elif kind == "play":
         p.setPen(Qt.NoPen)
         p.setBrush(c)

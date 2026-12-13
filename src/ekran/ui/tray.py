@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QObject, QTimer
-from PySide6.QtGui import QAction, QGuiApplication
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from ekran.config import Settings
@@ -19,10 +19,22 @@ from ekran.ui.overlay import RecordingBar, format_elapsed
 log = logging.getLogger(__name__)
 
 
+AUDIO_LABELS = {
+    "system": "Sistem sesi",
+    "mic": "Mikrofon",
+    "both": "Sistem sesi + mikrofon",
+    "none": "Ses yok",
+}
+
+
 class TrayApp(QObject):
+    _mic_probed = Signal(bool)  # ön yoklama iş parçacığından
+
     def __init__(self, settings: Settings | None = None):
         super().__init__()
-        self.settings = settings or Settings()
+        self.settings = settings or Settings.load()
+        self._has_mic: bool | None = None  # None: henüz bilinmiyor
+        self._mic_probed.connect(self._on_mic_probe)
         self.ctrl = RecordingController(self._make_recorder)
         self._shown_warnings: set[str] = set()
         self._toast: DoneToast | None = None
@@ -35,6 +47,25 @@ class TrayApp(QObject):
         self.act_toggle.triggered.connect(self.ctrl.toggle)
         self.menu.addAction(self.act_toggle)
         self.menu.addSeparator()
+
+        # Ses alt menüsü (seçim ayarlar.json'a yazılır, sonraki kayıtta geçerli)
+        self.audio_menu = QMenu("Ses", self.menu)
+        theme.style_menu(self.audio_menu)
+        self.audio_group = QActionGroup(self.audio_menu)
+        self.audio_group.setExclusive(True)
+        self.audio_actions: dict[str, QAction] = {}
+        for mode, label in AUDIO_LABELS.items():
+            act = QAction(label, self.audio_menu)
+            act.setCheckable(True)
+            act.setData(mode)
+            act.setChecked(mode == self.settings.audio)
+            self.audio_group.addAction(act)
+            self.audio_menu.addAction(act)
+            self.audio_actions[mode] = act
+        self.audio_group.triggered.connect(self._on_audio_chosen)
+        self.menu.addMenu(self.audio_menu)
+        self._update_audio_menu()
+
         act_folder = QAction("Kayıt klasörünü aç", self.menu)
         act_folder.setIcon(theme.glyph("folder"))
         act_folder.triggered.connect(self.open_folder)
@@ -64,7 +95,35 @@ class TrayApp(QObject):
         self._on_state(IDLE)
 
     def _make_recorder(self) -> Recorder:
-        return Recorder(RecordOptions())
+        return Recorder(RecordOptions(audio=self.settings.audio))
+
+    # --- ses -------------------------------------------------------------
+
+    def _on_audio_chosen(self, act: QAction) -> None:
+        self.settings.audio = act.data()
+        log.info("Ses seçimi: %s", self.settings.audio)
+        try:
+            self.settings.save()
+        except OSError:
+            log.warning("Ayarlar kaydedilemedi", exc_info=True)
+        self._update_audio_menu()
+
+    def _update_audio_menu(self) -> None:
+        mode = self.settings.audio
+        self.audio_menu.setTitle(f"Ses: {AUDIO_LABELS[mode]}")
+        icon = {"none": "mute", "system": "speaker"}.get(mode, "mic")
+        color = theme.RECORD if mode in ("mic", "both") else theme.TEXT
+        self.audio_menu.setIcon(theme.glyph(icon, color))
+        has_mic = self._has_mic
+        for m in ("mic", "both"):
+            act = self.audio_actions[m]
+            act.setEnabled(has_mic is not False or act.isChecked())
+            suffix = "  (mikrofon bulunamadı)" if has_mic is False else ""
+            act.setText(AUDIO_LABELS[m] + suffix)
+
+    def _on_mic_probe(self, has_mic: bool) -> None:
+        self._has_mic = has_mic
+        self._update_audio_menu()
 
     # --- yaşam döngüsü ---------------------------------------------------
 
@@ -93,7 +152,8 @@ class TrayApp(QObject):
 
         def work():
             try:
-                Recorder(RecordOptions())
+                rec = Recorder(RecordOptions(audio="both"))  # ses aygıtlarını da yokla
+                self._mic_probed.emit(rec.plan.mic is not None)
             except Exception:
                 log.warning("Ön yoklama başarısız", exc_info=True)
 
@@ -172,7 +232,10 @@ class TrayApp(QObject):
                     screen = s
                     break
         self.bar.set_recording(0)
+        self.bar.set_audio(rec.plan.system_audio, rec.plan.mic is not None)
         self.bar.place_top_center(screen.geometry())
+        if rec.plan.mic:
+            self.tray.setToolTip("ekran - kaydediliyor · mikrofon açık")
         new = [w for w in rec.warnings if w not in self._shown_warnings]
         if new:
             # Aynı uyarıyı her kayıtta tekrar gösterme

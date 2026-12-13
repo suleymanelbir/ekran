@@ -19,8 +19,10 @@ Kullanım:
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import subprocess
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,6 +30,7 @@ from pathlib import Path
 
 from ekran.config import Settings
 from ekran.ffmpeg import find_ffmpeg
+from ekran.recorder import audio as audio_mod
 from ekran.recorder import probe
 from ekran.recorder.probe import Monitor
 
@@ -75,6 +78,8 @@ class RecordOptions:
     backend: str = "auto"               # auto | ddagrab | gdigrab
     encoder: str = "auto"               # auto | h264_nvenc | h264_qsv | h264_amf | libx264
     x264_preset: str = "ultrafast"      # işlemciyi az yormak için
+    audio: str = "system"               # none | mic | system | both
+    mic_device: str | None = None       # None: Windows'un varsayılan mikrofonu
 
 
 @dataclass(frozen=True)
@@ -90,6 +95,16 @@ class CapturePlan:
     adapter: int = 0             # ddagrab: ekran kartı (d3d11va aygıt numarası)
     output: int = 0              # ddagrab: kartın çıkışı (output_idx)
     window: str | None = None    # gdigrab: pencere başlığı
+    # ses
+    system_audio: bool = False   # WASAPI loopback (adlandırılmış kanal üzerinden)
+    mic: str | None = None       # dshow mikrofon adı
+    audio_rate: int = 48000      # loopback örnekleme hızı
+    audio_channels: int = 2      # loopback kanal sayısı
+    pipe_path: str | None = None # loopback'in FFmpeg'e aktığı kanal
+
+    @property
+    def has_audio(self) -> bool:
+        return self.system_audio or self.mic is not None
 
 
 @dataclass
@@ -123,9 +138,16 @@ def encoder_args(encoder: str, quality: int, x264_preset: str = "ultrafast") -> 
     return ["-c:v", encoder, *args, "-pix_fmt", probe.pix_fmt_for(encoder)]
 
 
+AUDIO_CODEC = ["-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2"]
+
+
 def build_command(
-    opts: RecordOptions, plan: CapturePlan, ffmpeg: Path, output: Path
+    opts: RecordOptions, plan: CapturePlan, ffmpeg: Path, output: Path,
+    base: float | None = None,
 ) -> list[str]:
+    """`base`: sesli kayıtta ortak sıfır noktası (Unix zamanı, sn). Verilmezse şimdi."""
+    if plan.has_audio:
+        return _build_with_audio(opts, plan, ffmpeg, output, base or time.time())
     mouse = "1" if opts.draw_mouse else "0"
     # -nostdin YOK: durdurmak için stdin'e 'q' yazıyoruz
     cmd = [str(ffmpeg), "-hide_banner", "-y", "-loglevel", "info"]
@@ -150,6 +172,77 @@ def build_command(
     if opts.duration:
         cmd += ["-t", f"{opts.duration:g}"]
     cmd += encoder_args(plan.encoder, opts.quality, opts.x264_preset)
+    cmd += ["-fps_mode", "cfr", "-movflags", "+faststart", str(output)]
+    return cmd
+
+
+def _build_with_audio(
+    opts: RecordOptions, plan: CapturePlan, ffmpeg: Path, output: Path, base: float
+) -> list[str]:
+    """Sesli kayıt: tek filtre grafiği, tüm girişler duvar saatiyle zamanlanır.
+
+    Senkron: her giriş duvar saati (Unix zamanı) zaman damgası alır; ddagrab'da setpts=RTCTIME.
+    -copyts FFmpeg'in her girişi ayrı ayrı sıfıra çekmesini engeller. Filtrelerde hepsinden aynı
+    `base` (kayıt başlarkenki Unix zamanı) çıkarılır: akışlar ortak bir sıfıra göre hizalanır.
+    Ses başı sessizlikle (first_pts=0), görüntü başı ilk kareyle doldurulur.
+    """
+    mouse = "1" if opts.draw_mouse else "0"
+    even = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
+    shift = f"PTS-{base:.6f}/TB"
+    r = plan.region
+    cmd = [str(ffmpeg), "-hide_banner", "-y", "-loglevel", "info"]
+    graph: list[str] = []
+    idx = 0
+
+    if plan.backend == "ddagrab":
+        src = f"ddagrab=output_idx={plan.output}:framerate={plan.fps}:draw_mouse={mouse}"
+        if r:
+            src += f":offset_x={r.x}:offset_y={r.y}:video_size={r.width}x{r.height}"
+        cmd += [
+            "-init_hw_device", f"d3d11va=ekran_gpu:{plan.adapter}",
+            "-filter_hw_device", "ekran_gpu",
+        ]
+        graph.append(
+            f"{src},hwdownload,format=bgra,{even},"
+            f"setpts=(RTCTIME-{base * 1e6:.0f})/(1000000*TB)[v]"
+        )
+    else:
+        cmd += ["-f", "gdigrab", "-framerate", str(plan.fps), "-draw_mouse", mouse,
+                "-use_wallclock_as_timestamps", "1"]
+        if r and not plan.window:
+            cmd += [
+                "-offset_x", str(r.x), "-offset_y", str(r.y),
+                "-video_size", f"{r.width}x{r.height}",
+            ]
+        cmd += ["-i", f"title={plan.window}" if plan.window else "desktop"]
+        graph.append(f"[0:v]{even},setpts={shift}[v]")
+        idx = 1
+
+    labels: list[str] = []
+    if plan.system_audio:
+        cmd += audio_mod.pipe_input_args(plan.pipe_path or "", plan.audio_rate, plan.audio_channels)
+        labels.append(f"[{idx}:a]")
+        idx += 1
+    if plan.mic:
+        cmd += audio_mod.mic_input_args(plan.mic)
+        labels.append(f"[{idx}:a]")
+        idx += 1
+
+    # Ortak sıfıra kaydır; boşlukları sessizlikle doldur (başı dahil), taşmayı kırp;
+    # karıştırmadan önce biçimleri eşitle
+    norm = (
+        f"asetpts={shift},aresample=async=1:min_hard_comp=0.100:first_pts=0,"
+        "aformat=sample_rates=48000:channel_layouts=stereo"
+    )
+    if len(labels) == 1:
+        graph.append(f"{labels[0]}{norm}[a]")
+    else:
+        graph += [f"{lbl}{norm}[a{i}]" for i, lbl in enumerate(labels)]
+        graph.append("[a0][a1]amix=inputs=2:duration=longest:normalize=0[a]")
+
+    cmd += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]", "-copyts"]
+    cmd += encoder_args(plan.encoder, opts.quality, opts.x264_preset)
+    cmd += AUDIO_CODEC
     cmd += ["-fps_mode", "cfr", "-movflags", "+faststart", str(output)]
     return cmd
 
@@ -183,11 +276,17 @@ class Recorder:
             raise RecorderError(f"Bilinmeyen yakalama yöntemi: {self.opts.backend}")
         self.ffmpeg = ffmpeg or find_ffmpeg()
         self.output = self.opts.output or default_output()
+        if self.opts.audio not in audio_mod.AUDIO_MODES:
+            raise RecorderError(f"Bilinmeyen ses seçeneği: {self.opts.audio}")
         self.warnings: list[str] = []
         self.monitor: Monitor | None = None
-        self.plan = self._plan()
+        self.plan = self._with_audio(self._plan())
         self._proc: subprocess.Popen[bytes] | None = None
+        self._loopback: audio_mod.LoopbackStream | None = None
+        self._timer: threading.Timer | None = None
+        self._q_sent = False
         self._t0 = 0.0
+        self._base: float | None = None
 
     # --- seçim -----------------------------------------------------------
 
@@ -259,6 +358,26 @@ class Recorder:
         )
         return plan
 
+    def _with_audio(self, plan: CapturePlan) -> CapturePlan:
+        mode = self.opts.audio
+        system = mode in ("system", "both")
+        want_mic = mode in ("mic", "both")
+        changes: dict = {}
+        if system:
+            dev = audio_mod.loopback_device()
+            if dev:
+                changes.update(system_audio=True, audio_rate=dev.rate,
+                               audio_channels=dev.channels, pipe_path=audio_mod.new_pipe_path())
+            else:
+                self.warnings.append("Hoparlör bulunamadı; sistem sesi kaydedilmeyecek.")
+        if want_mic:
+            mic = self.opts.mic_device or audio_mod.pick_mic(str(self.ffmpeg))
+            if mic:
+                changes["mic"] = mic
+            else:
+                self.warnings.append("Mikrofon bulunamadı; mikrofon kaydedilmeyecek.")
+        return dataclasses.replace(plan, **changes) if changes else plan
+
     def _encoder(self) -> str:
         if self.opts.encoder != "auto":
             return self.opts.encoder
@@ -279,40 +398,96 @@ class Recorder:
         return self._proc is not None and self._proc.poll() is None
 
     def command(self) -> list[str]:
-        return build_command(self.opts, self.plan, self.ffmpeg, self.output)
+        return build_command(self.opts, self.plan, self.ffmpeg, self.output, self._base)
 
     def start(self) -> None:
         if self.running:
             raise RecorderError("Kayıt zaten sürüyor.")
         self.output.parent.mkdir(parents=True, exist_ok=True)
+        p = self.plan
+        if p.system_audio:
+            dev = audio_mod.loopback_device()
+            if dev is None:
+                raise RecorderError("Hoparlör bulunamadı; sistem sesi kaydedilemiyor.")
+            # Kanal FFmpeg başlamadan var olmalı; FFmpeg onu dosya gibi açar
+            self._loopback = audio_mod.LoopbackStream(dev, p.pipe_path or "")
+            self._loopback.open()
         self._t0 = time.monotonic()
-        self._proc = subprocess.Popen(
-            self.command(),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            creationflags=_NO_WINDOW,
+        self._base = time.time()  # sesli kayıtta tüm akışların ortak sıfırı
+        try:
+            self._proc = subprocess.Popen(
+                self.command(),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                creationflags=_NO_WINDOW,
+            )
+        except OSError:
+            self._close_audio()
+            raise
+        # stderr'i ayrı iş parçacığında oku: kanal dolup FFmpeg tıkanmasın, ve wait()
+        # communicate() kullanmasın (communicate stdin'i kapatır; 'q' gönderilemez olur)
+        self._stderr_chunks: list[bytes] = []
+        self._stderr_thread = threading.Thread(
+            target=self._drain_stderr, name="ekran-ffmpeg-log", daemon=True
         )
+        self._stderr_thread.start()
+        if self._loopback:
+            self._loopback.start()
+        if p.has_audio and self.opts.duration:
+            # Sesli kayıtta -t kullanılamıyor (duvar saati zaman damgaları); süreyi biz uygularız
+            self._timer = threading.Timer(self.opts.duration, self._send_quit)
+            self._timer.daemon = True
+            self._timer.start()
 
-    def stop(self, timeout: float = 15) -> RecordResult:
-        """Kaydı düzgünce bitir: FFmpeg'e 'q' gönder ki MP4 dosyası kapansın."""
+    def _send_quit(self) -> None:
+        if self._q_sent:
+            return
+        self._q_sent = True
         if self._proc and self._proc.poll() is None and self._proc.stdin:
             try:
                 self._proc.stdin.write(b"q")
                 self._proc.stdin.flush()
-            except OSError:
-                pass  # süreç zaten kapanıyor
+            except (OSError, ValueError):
+                pass  # süreç zaten kapanıyor ya da giriş kapandı
+
+    def _drain_stderr(self) -> None:
+        stream = self._proc.stderr if self._proc else None
+        if stream is None:
+            return
+        for chunk in iter(lambda: stream.read(4096), b""):
+            self._stderr_chunks.append(chunk)
+
+    def _close_audio(self) -> None:
+        if self._timer:
+            self._timer.cancel()
+        if self._loopback:
+            self._loopback.close()
+            if self._loopback.error:
+                self.warnings.append(f"Sistem sesi kaydında sorun: {self._loopback.error}")
+
+    def stop(self, timeout: float = 15) -> RecordResult:
+        """Kaydı düzgünce bitir: FFmpeg'e 'q' gönder ki MP4 dosyası kapansın."""
+        self._send_quit()
         return self.wait(timeout)
 
     def wait(self, timeout: float | None = None) -> RecordResult:
         if not self._proc:
             raise RecorderError("Kayıt başlatılmadı.")
         try:
-            _, err = self._proc.communicate(timeout=timeout)
+            self._proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             self._proc.kill()
-            _, err = self._proc.communicate()
-        log = err.decode("utf-8", "replace") if err else ""
+            self._proc.wait()
+        finally:
+            self._close_audio()
+        self._stderr_thread.join(5)
+        if self._proc.stdin:
+            try:
+                self._proc.stdin.close()
+            except OSError:
+                pass
+        log = b"".join(self._stderr_chunks).decode("utf-8", "replace")
         frames, drop, dup = _parse_stats(log)
         result = RecordResult(
             path=self.output,

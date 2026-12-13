@@ -48,6 +48,19 @@ def cmd_doctor(_: argparse.Namespace) -> int:
         )
     if exe:
         print(f"Kodlayıcı: {probe.pick_encoder(exe)}")
+
+    from ekran.recorder import audio
+
+    lb = audio.loopback_device()
+    print(f"Sistem sesi: {lb.name} ({lb.rate} Hz, {lb.channels} kanal)" if lb else "Sistem sesi: YOK")
+    mics = audio.dshow_audio_devices(str(exe)) if exe else ()
+    if mics:
+        chosen = audio.pick_mic(str(exe))
+        print("Mikrofonlar:")
+        for m in mics:
+            print(f"  {'*' if m == chosen else ' '} {m}")
+    else:
+        print("Mikrofon: YOK")
     return 0 if ok else 1
 
 
@@ -70,6 +83,8 @@ def cmd_record(args: argparse.Namespace) -> int:
         window=args.window,
         backend=args.backend,
         encoder=args.encoder,
+        audio=args.audio,
+        mic_device=args.mic,
     )
     try:
         rec = Recorder(opts)
@@ -77,6 +92,8 @@ def cmd_record(args: argparse.Namespace) -> int:
         print(f"Kayıt: {rec.output}")
         where = f", kart {p.adapter} çıkış {p.output}" if p.backend == "ddagrab" else ""
         print(f"Yakalama: {p.backend}{where}, {p.fps} kare/sn, kodlayıcı: {p.encoder}")
+        sources = (["sistem sesi"] if p.system_audio else []) + ([f"mikrofon ({p.mic})"] if p.mic else [])
+        print(f"Ses: {', '.join(sources) if sources else 'yok'}")
         for w in rec.warnings:
             print(f"UYARI: {w}", file=sys.stderr)
         rec.start()
@@ -136,6 +153,14 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--encoder", default="auto",
         help="auto | h264_nvenc | h264_qsv | h264_amf | libx264",
+    )
+    r.add_argument(
+        "--audio", choices=["none", "mic", "system", "both"], default="system",
+        help="Ses: none (yok), mic (mikrofon), system (sistem sesi, varsayılan), both (ikisi)",
+    )
+    r.add_argument(
+        "--mic", metavar="AD",
+        help="Mikrofon adı (varsayılan: Windows'un varsayılanı; liste: ekran doctor)",
     )
     r.set_defaults(func=cmd_record)
     return p

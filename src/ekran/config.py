@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from dataclasses import dataclass, field
@@ -45,11 +46,40 @@ def config_dir() -> Path:
     return Path(base) / "ekran"
 
 
+SETTINGS_FILE = "ayarlar.json"
+# Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
+_SAVED_FIELDS = ("audio",)
+
+
 @dataclass
 class Settings:
     output_dir: Path = field(default_factory=lambda: videos_dir() / "ekran")
     hotkey: str = "Ctrl+Shift+R"
     fps: int = 30
+    audio: str = "system"  # none | mic | system | both
     # Paylaşım (webhook) varsayılan olarak kapalı; 3. adımda doldurulacak
     share_enabled: bool = False
     webhook_url: str = ""
+
+    @classmethod
+    def load(cls, folder: Path | None = None) -> Settings:
+        s = cls()
+        path = (folder or config_dir()) / SETTINGS_FILE
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return s  # dosya yok ya da bozuk: varsayılanlar
+        for key in _SAVED_FIELDS:
+            if isinstance(data.get(key), str):
+                setattr(s, key, data[key])
+        if s.audio not in ("none", "mic", "system", "both"):
+            s.audio = "system"
+        return s
+
+    def save(self, folder: Path | None = None) -> None:
+        folder = folder or config_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        data = {key: getattr(self, key) for key in _SAVED_FIELDS}
+        (folder / SETTINGS_FILE).write_text(
+            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+        )

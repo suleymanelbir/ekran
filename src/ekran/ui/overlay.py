@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ekran.ui import theme
 
@@ -77,7 +77,29 @@ class RecordingBar(theme.FloatingCard):
         texts.addWidget(self.status)
         texts.addWidget(self.timer)
         row.addLayout(texts)
-        row.addSpacing(6)
+        row.addSpacing(4)
+
+        # Ses göstergeleri: mikrofon açıkken belirgin kırmızı etiket, sistem sesi için simge
+        self.speaker = QLabel()
+        self.speaker.setPixmap(theme.glyph("speaker", theme.TEXT_DIM, 16).pixmap(16, 16))
+        self.speaker.setToolTip("Sistem sesi kaydediliyor")
+        self.speaker.hide()
+        row.addWidget(self.speaker)
+        self.mic_chip = QFrame()
+        self.mic_chip.setObjectName("micChip")
+        self.mic_chip.setToolTip("Mikrofon açık: sesin de kaydediliyor")
+        chip = QHBoxLayout(self.mic_chip)
+        chip.setContentsMargins(6, 2, 9, 2)
+        chip.setSpacing(4)
+        mic_icon = QLabel()
+        mic_icon.setPixmap(theme.glyph("mic", "#ffc2c3", 14).pixmap(14, 14))
+        mic_text = QLabel("Mikrofon")
+        mic_text.setObjectName("micText")
+        chip.addWidget(mic_icon)
+        chip.addWidget(mic_text)
+        self.mic_chip.hide()
+        row.addWidget(self.mic_chip)
+        row.addSpacing(2)
 
         self.stop_btn = QPushButton(" Durdur")
         self.stop_btn.setObjectName("stop")
@@ -91,6 +113,11 @@ class RecordingBar(theme.FloatingCard):
         self.setCursor(Qt.SizeAllCursor)
         self.stop_btn.setCursor(Qt.PointingHandCursor)
         theme.exclude_from_capture(self)
+
+    def set_audio(self, system: bool, mic: bool) -> None:
+        self.speaker.setVisible(system)
+        self.mic_chip.setVisible(mic)
+        self.adjustSize()
 
     def set_starting(self):
         self.dot.active = False
