@@ -75,6 +75,7 @@ New-Item -ItemType Directory -Force $Lic | Out-Null
 Copy-Item (Join-Path $Root "LICENSE") (Join-Path $Lic "LICENSE")
 Copy-Item (Join-Path $Root "LICENSE") (Join-Path $Lic "LICENSE.txt")
 Copy-Item (Join-Path $Root "installer\licenses\THIRD_PARTY.txt") $Lic
+Copy-Item (Join-Path $Root "installer\licenses\LGPL-3.0.txt") $Lic
 Copy-Item (Join-Path $Vendor "LICENSE") (Join-Path $Lic "FFmpeg-LICENSE.txt")
 Copy-Item (Join-Path $Vendor "README.txt") (Join-Path $Lic "FFmpeg-README.txt")
 $base = (& $Py -I -c "import sys; print(sys.base_prefix)").Trim()

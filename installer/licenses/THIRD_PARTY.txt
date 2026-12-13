@@ -24,9 +24,8 @@ kitaplıkların listesi ve sürümleri de aynı dosyadadır.
 Qt ve PySide6 (Qt for Python)
 -----------------------------
 Dosyalar: _internal\PySide6\, _internal\shiboken6\ (Qt6*.dll vb.)
-Lisans:   GNU Lesser General Public License v3 (LGPL v3)
-          https://www.gnu.org/licenses/lgpl-3.0.html
-          (LGPL v3, FFmpeg-LICENSE.txt içindeki GPL v3 metnine ek izinlerdir.)
+Lisans:   GNU Lesser General Public License v3 (bkz. LGPL-3.0.txt)
+          LGPL v3, FFmpeg-LICENSE.txt içindeki GPL v3 metnine ek izinlerdir.
 Kaynak:   https://code.qt.io/  ·  https://download.qt.io/official_releases/QtForPython/
 
 Qt kitaplıkları ayrı DLL dosyaları olarak dağıtılır ve değiştirilmiş sürümleriyle

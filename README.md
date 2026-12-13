@@ -2,10 +2,13 @@
 
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
-> Durum: erken geliştirme (0.1.0.dev0). Tepsi uygulaması, alan seçici, komut satırı ve
+> Durum: erken sürüm (0.1.0). Tepsi uygulaması, alan seçici, komut satırı ve
 > kurucu (setup.exe / portable zip) çalışıyor; pencere seçici, GIF ve paylaşım henüz yok.
 
 ## Kurulum
+
+İndirme: [Releases](https://github.com/suleymanelbir/ekran/releases/latest) sayfasından
+`ekran-<sürüm>-setup.exe` ya da `ekran-<sürüm>-portable.zip`. Windows 10/11, 64 bit.
 
 `ekran-<sürüm>-setup.exe`: yönetici izni istemez, kullanıcı klasörüne kurar
 (`%LOCALAPPDATA%\Programs\ekran`). Başlat menüsü kısayolu ve isteğe bağlı
@@ -14,7 +17,22 @@ Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySid
 `ekran-<sürüm>-portable.zip`: kurulumsuz; açıp `ekran.exe`'yi çalıştır. Ayarlar zip'in
 açıldığı klasördeki `veri\` klasörüne yazılır.
 
-Paketi üretmek için: [installer/README.md](installer/README.md)
+Kaldırmak için: Ayarlar → Uygulamalar → ekran → Kaldır. Ayarların (`%APPDATA%\ekran`) silinmez.
+
+### "Windows bilgisayarınızı korudu" uyarısı (SmartScreen)
+
+setup.exe ve ekran.exe henüz kod imzalama sertifikasıyla imzalı değil. Bu yüzden Windows
+SmartScreen ilk çalıştırmada "Windows bilgisayarınızı korudu" uyarısı gösterebilir. Bu,
+dosyanın zararlı olduğu anlamına gelmez; yayıncısı doğrulanmamış ve henüz az indirilmiş
+olduğunu gösterir. Devam etmek için **Ek bilgi** → **Yine de çalıştır**'a tıkla.
+
+Dosyayı doğrulamak istersen Releases sayfasındaki SHA-256 özetiyle karşılaştır:
+
+```powershell
+Get-FileHash .\ekran-0.1.0-setup.exe -Algorithm SHA256
+```
+
+Kaynaktan derlemek ya da paketi kendin üretmek için: [installer/README.md](installer/README.md)
 
 ## Kullanım
 
@@ -94,7 +112,12 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md)
 
 ## Lisans
 
-MIT. FFmpeg ayrı bir projedir ve kendi lisansıyla (LGPL/GPL) dağıtılır.
+MIT (bkz. [LICENSE](LICENSE)).
+
+Paketle birlikte gelen FFmpeg ayrı bir projedir ve GPL v3 lisansıyla dağıtılır; ekran onu ayrı
+bir süreç olarak çalıştırır. Qt/PySide6 LGPL v3 lisanslıdır. Üçüncü taraf bileşenlerin lisans
+metinleri kurulum klasöründeki `licenses\` altında ve
+[installer/licenses/THIRD_PARTY.txt](installer/licenses/THIRD_PARTY.txt) dosyasında.
 
 ## Diğer projelerimiz
 

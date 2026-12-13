@@ -11,7 +11,8 @@
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
   kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
   derlemesi boyutu ciddi küçültür.
-- [ ] **Kod imzalama**: imzasız setup.exe'de SmartScreen uyarısı çıkar.
+- [ ] **Kod imzalama**: imzasız setup.exe'de SmartScreen uyarısı çıkar (README'de açıklandı).
+- [x] **0.1.0 yayını**: GitHub Release'te setup.exe, portable zip ve SHA-256 özetleri.
 - [x] **Yakalama yöntemi seçimi**: ddagrab, açılmazsa gdigrab (uyarıyla). Kodlayıcı: NVENC → QSV → AMF → libx264.
 - [x] **ddagrab monitörün bağlı olduğu karta yönlendiriliyor** (DXGI ile monitör → kart/çıkış eşlemesi,
   `-init_hw_device d3d11va=…:N -filter_hw_device … -filter_complex ddagrab=…`).
