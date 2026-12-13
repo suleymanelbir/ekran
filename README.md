@@ -13,11 +13,14 @@ Tepsi uygulaması:
 .\.venv\Scripts\ekran-gui.exe
 ```
 
-- `Ctrl+Shift+R` ya da tepsi simgesine sol tık: kaydı başlat / durdur
+- `Ctrl+Shift+R` ya da tepsi simgesine sol tık: tam ekran kaydını başlat / durdur
+- `Ctrl+Shift+A` ya da tepside **Alan kaydet**: ekran kararır, kaydedilecek alanı fareyle seç
+  (tıklamak o ekranın tamamını seçer, Esc iptal eder). Kayıttayken aynı kısayol durdurur.
 - Kayıt sürerken ekranın üstünde süre ve **Durdur** düğmesi olan bir çubuk durur
   (sürüklenebilir, videoya girmez)
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
   dosya adına tıklamak videoyu açar
+- Tepside **Ayarlar…**: kayıt klasörü, kalite (Düşük/Orta/Yüksek), kısayollar, ses.
 - Sağ tık menüsü: **Ses** (sistem sesi / mikrofon / ikisi / ses yok), kayıt klasörü, çıkış.
   Ses seçimi `%APPDATA%\ekran\ayarlar.json` dosyasında saklanır. Mikrofon açıkken kayıt
   çubuğunda kırmızı **Mikrofon** etiketi görünür. Günlük: `%APPDATA%\ekran\ekran.log`

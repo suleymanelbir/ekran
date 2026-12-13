@@ -66,11 +66,13 @@ class RecordingController(QObject):
             self.stop()
         # başlarken/dururken gelen basışlar yok sayılır
 
-    def start(self) -> None:
+    def start(self, make: Callable[[], Recorder] | None = None) -> None:
+        """Kaydı başlat. `make` verilirse bu kayıt için varsayılan fabrika yerine o kullanılır
+        (ör. alan seçilerek başlatılan kayıt)."""
         if self.state != IDLE:
             return
         self._set(STARTING)
-        threading.Thread(target=self._start_worker, daemon=True).start()
+        threading.Thread(target=self._start_worker, args=(make or self._make,), daemon=True).start()
 
     def stop(self) -> None:
         if self.state != RECORDING or not self.recorder:
@@ -92,9 +94,9 @@ class RecordingController(QObject):
 
     # --- iş parçacıkları -------------------------------------------------
 
-    def _start_worker(self) -> None:
+    def _start_worker(self, make: Callable[[], Recorder]) -> None:
         try:
-            rec = self._make()
+            rec = make()
             rec.start()
         except _ERRORS as e:
             log.exception("Kayıt başlatılamadı")

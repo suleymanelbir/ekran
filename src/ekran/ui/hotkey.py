@@ -63,6 +63,14 @@ class GlobalHotkey(QWidget):
         self.mods, self.vk = parse_hotkey(text)
         self.registered = False
 
+    def set_text(self, text: str) -> bool:
+        """Kısayolu değiştir; kayıtlıysa yenisiyle yeniden kaydet. Kayıt sonucu döner."""
+        mods, vk = parse_hotkey(text)  # geçersizse ValueError, eskisi kalır
+        was = self.registered
+        self.unregister()
+        self.text, self.mods, self.vk = text, mods, vk
+        return self.register() if was else True
+
     def register(self) -> bool:
         if sys.platform != "win32":
             return False

@@ -35,8 +35,13 @@
   Otomatik testte sahte tuş basışları UIPI yüzünden yönetici VS Code'a takıldı; uygulama içi yol
   WM_HOTKEY göndererek doğrulandı.
 - [ ] Bildirimde **GIF yap** düğmesi (4. adım)
-- [ ] Alan seçici (sürükleyerek dikdörtgen) ve pencere seçici
-- [ ] Ayarlar penceresi: kısayol, kayıt klasörü, fps, fare imleci
+- [x] **Alan seçici**: ekran kararır, sürükleyerek dikdörtgen (tıkla: tüm ekran, Esc/sağ tık: iptal).
+  Tepside "Alan kaydet" + Ctrl+Shift+A; kayıtta alanın dışında kırmızı çerçeve.
+- [ ] Pencere seçici (tıklanan pencereyi kaydet)
+- [x] **Ayarlar penceresi**: kayıt klasörü, kalite (Düşük/Orta/Yüksek = CRF 30/23/18), iki kısayol, ses.
+  `%APPDATA%\ekran\ayarlar.json` dosyasına yazılıyor.
+- [ ] Ayarlara fps ve fare imleci seçenekleri
+- [ ] Alan seçiminde farklı ölçekli (DPI) monitörü gerçek makinede dene (bu makinede iki ekran da %100)
 - [ ] Hakkında penceresi (+ "Diğer projelerimiz")
 - [ ] Tek kopya: ikinci kez açılınca yeni tepsi simgesi açmasın
 - [ ] Başlangıçta otomatik açılma (isteğe bağlı)
@@ -127,3 +132,12 @@ parlamanın ilk göründüğü kare (signalstats) ile sesteki bip başlangıcı 
   ses birkaç on ms önde). Duyulamayacak düzeyde (dudak senkronu eşiği ~±45 ms içinde).
 - Sapmanın büyük kısmı gerçek kare hızından: birincilde ~12, ikincide ~10 gerçek kare/sn (kare aralığı kadar belirsizlik).
 - Mikrofon yolu denenemedi (makinede mikrofon yok).
+
+### 2026-12-13 — Alan kaydı ve ayarlar penceresi
+
+- Uygulamaya WM_HOTKEY (id 2 = Alan) gönderildi, gerçek fare olaylarıyla (400,300)→(1000,640) sürüklendi.
+  Kayıt `Region(400, 300, 600, 340)` ile başladı; video **600×340**, 11,2 sn, sesli.
+- Kırmızı çerçeve alanın dışında: ekran görüntüsünde var, video karesinde yok. Kayıt çubuğu kayıttan hariç.
+- Karartma, seçim, boyut etiketi ve ayarlar penceresi ekran görüntüleriyle kontrol edildi.
+- Bulunan hata: `QRect(nokta, nokta)` köşeleri dahil saydığı için alan 1 piksel geniş çıkıyordu; düzeltildi.
+- Kısayolu gerçek klavyeyle deneme hâlâ bekliyor (bkz. yukarıdaki madde).

@@ -68,6 +68,42 @@ QPushButton#close {{
     font-size: 11pt;
 }}
 QPushButton#close:hover {{ color: {TEXT}; }}
+QDialog#settings {{ background: {SURFACE}; }}
+QLabel#section {{ color: {TEXT_DIM}; font-size: 8.5pt; font-weight: 600; letter-spacing: 0.5px; }}
+QLabel#error {{ color: #ff8a8b; font-size: 9pt; }}
+QLineEdit, QComboBox {{
+    background: #17181a;
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 9.5pt;
+    selection-background-color: {ACCENT};
+}}
+QLineEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
+QLineEdit[readOnly="true"] {{ color: {TEXT_DIM}; }}
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox QAbstractItemView {{
+    background: {SURFACE}; border: 1px solid {BORDER}; selection-background-color: {SURFACE_HOVER};
+    outline: none; padding: 4px;
+}}
+QPushButton#segment {{ border-radius: 0; padding: 7px 18px; background: #17181a; }}
+QPushButton#segment:checked {{ background: {ACCENT}; border-color: {ACCENT}; color: white; }}
+QPushButton#segmentLeft {{
+    border-top-right-radius: 0; border-bottom-right-radius: 0;
+    padding: 7px 18px; background: #17181a;
+}}
+QPushButton#segmentRight {{
+    border-top-left-radius: 0; border-bottom-left-radius: 0;
+    padding: 7px 18px; background: #17181a;
+}}
+QPushButton#segmentLeft:checked, QPushButton#segmentRight:checked {{
+    background: {ACCENT}; border-color: {ACCENT}; color: white;
+}}
+QPushButton#hotkey {{
+    background: #17181a; border-radius: 8px; padding: 6px 12px; min-width: 150px;
+    font-size: 9.5pt; font-weight: 600; text-align: left;
+}}
+QPushButton#hotkey:checked {{ border-color: {ACCENT}; color: {ACCENT_HOVER}; }}
 QMenu {{
     background: {SURFACE};
     border: 1px solid {BORDER};
@@ -188,6 +224,20 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
     elif kind == "mute":
         p.setPen(pen)
         p.drawLine(QPointF(s * 0.2, s * 0.2), QPointF(s * 0.8, s * 0.8))
+    elif kind == "region":
+        p.setPen(QPen(c, max(1.4, size / 11), Qt.DashLine, Qt.FlatCap, Qt.MiterJoin))
+        p.drawRect(QRectF(s * 0.14, s * 0.22, s * 0.72, s * 0.56))
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        for x, y in ((0.14, 0.22), (0.86, 0.22), (0.14, 0.78), (0.86, 0.78)):
+            p.drawEllipse(QPointF(s * x, s * y), s * 0.08, s * 0.08)
+    elif kind == "settings":
+        # üç kaydırıcı
+        p.setPen(pen)
+        for y, knob in ((0.25, 0.65), (0.5, 0.35), (0.75, 0.55)):
+            p.drawLine(QPointF(s * 0.12, s * y), QPointF(s * 0.88, s * y))
+            p.setBrush(QColor(SURFACE))
+            p.drawEllipse(QPointF(s * knob, s * y), s * 0.1, s * 0.1)
     elif kind == "play":
         p.setPen(Qt.NoPen)
         p.setBrush(c)
@@ -209,6 +259,25 @@ def style_menu(menu) -> None:
     menu.setWindowFlags(menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
     menu.setAttribute(Qt.WA_TranslucentBackground)
     menu.setStyleSheet(STYLE)
+
+
+def dark_title_bar(widget: QWidget) -> None:
+    """Windows 10 20H1+ / 11: pencere başlık çubuğunu koyu yap (olmazsa sessizce geç)."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    hwnd = wintypes.HWND(int(widget.winId()))
+    on = ctypes.c_int(1)
+    for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (eski derlemelerde 19)
+        try:
+            if ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, attr, ctypes.byref(on), ctypes.sizeof(on)
+            ) == 0:
+                return
+        except OSError:
+            return
 
 
 def exclude_from_capture(widget: QWidget) -> bool:

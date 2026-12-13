@@ -4,27 +4,32 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QRect, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ekran.config import Settings
-from ekran.recorder import Recorder, RecordOptions, RecordResult
+from ekran.config import DEFAULT_HOTKEY, DEFAULT_REGION_HOTKEY, Settings
+from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
 from ekran.ui import theme
 from ekran.ui.controller import IDLE, RECORDING, STARTING, STOPPING, RecordingController
 from ekran.ui.hotkey import GlobalHotkey
 from ekran.ui.notify import DoneToast, open_file
 from ekran.ui.overlay import RecordingBar, format_elapsed
+from ekran.ui.region import RegionFrame, RegionSelector
+from ekran.ui.settings import AUDIO_LABELS, SettingsDialog
 
 log = logging.getLogger(__name__)
 
+# Seçim katmanı kapandıktan sonra kayda başlamadan önce bekleme (karartma videoya girmesin)
+REGION_START_DELAY_MS = 150
 
-AUDIO_LABELS = {
-    "system": "Sistem sesi",
-    "mic": "Mikrofon",
-    "both": "Sistem sesi + mikrofon",
-    "none": "Ses yok",
-}
+
+def _make_hotkey(text: str, default: str, hotkey_id: int) -> GlobalHotkey:
+    try:
+        return GlobalHotkey(text, hotkey_id)
+    except ValueError:
+        log.warning("Geçersiz kısayol %r; varsayılan %s kullanılıyor", text, default)
+        return GlobalHotkey(default, hotkey_id)
 
 
 class TrayApp(QObject):
@@ -38,6 +43,11 @@ class TrayApp(QObject):
         self.ctrl = RecordingController(self._make_recorder)
         self._shown_warnings: set[str] = set()
         self._toast: DoneToast | None = None
+        self._settings_dlg: SettingsDialog | None = None
+        self.selector = RegionSelector()
+        self.selector.selected.connect(self._on_region_selected)
+        self.frame = RegionFrame()
+        self._region_rect: QRect | None = None  # kaydedilen alan (çerçeve için)
 
         # simge ve menü
         self.tray = QSystemTrayIcon(theme.tray_icon(False))
@@ -46,6 +56,10 @@ class TrayApp(QObject):
         self.act_toggle = QAction(self.menu)
         self.act_toggle.triggered.connect(self.ctrl.toggle)
         self.menu.addAction(self.act_toggle)
+        self.act_region = QAction(self.menu)
+        self.act_region.setIcon(theme.glyph("region"))
+        self.act_region.triggered.connect(self.select_region)
+        self.menu.addAction(self.act_region)
         self.menu.addSeparator()
 
         # Ses alt menüsü (seçim ayarlar.json'a yazılır, sonraki kayıtta geçerli)
@@ -70,6 +84,10 @@ class TrayApp(QObject):
         act_folder.setIcon(theme.glyph("folder"))
         act_folder.triggered.connect(self.open_folder)
         self.menu.addAction(act_folder)
+        act_settings = QAction("Ayarlar…", self.menu)
+        act_settings.setIcon(theme.glyph("settings"))
+        act_settings.triggered.connect(self.open_settings)
+        self.menu.addAction(act_settings)
         self.menu.addSeparator()
         act_quit = QAction("Çık", self.menu)
         act_quit.triggered.connect(self.quit)
@@ -77,9 +95,13 @@ class TrayApp(QObject):
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(self._on_tray_activated)
 
-        # kısayol
-        self.hotkey = GlobalHotkey(self.settings.hotkey)
+        # kısayollar
+        self.hotkey = _make_hotkey(self.settings.hotkey, DEFAULT_HOTKEY, 1)
         self.hotkey.activated.connect(self.ctrl.toggle)
+        self.region_hotkey = _make_hotkey(self.settings.region_hotkey, DEFAULT_REGION_HOTKEY, 2)
+        self.region_hotkey.activated.connect(self._on_region_hotkey)
+        self.settings.hotkey = self.hotkey.text
+        self.settings.region_hotkey = self.region_hotkey.text
 
         # kayıt çubuğu
         self.bar = RecordingBar(self.settings.hotkey)
@@ -94,8 +116,95 @@ class TrayApp(QObject):
         self.ctrl.failed.connect(self._on_failed)
         self._on_state(IDLE)
 
+    def options(self, region: Region | None = None) -> RecordOptions:
+        s = self.settings
+        return RecordOptions(
+            output=default_output(s), audio=s.audio, quality=s.crf, region=region
+        )
+
     def _make_recorder(self) -> Recorder:
-        return Recorder(RecordOptions(audio=self.settings.audio))
+        return Recorder(self.options())
+
+    # --- alan ------------------------------------------------------------
+
+    def select_region(self) -> None:
+        if self.ctrl.state != IDLE or self.selector.active:
+            return
+        self.selector.open()
+
+    def _on_region_hotkey(self) -> None:
+        if self.ctrl.state == RECORDING:
+            self.ctrl.stop()
+        elif self.selector.active:
+            self.selector.cancel()
+        else:
+            self.select_region()
+
+    def _on_region_selected(self, region: Region, logical: QRect) -> None:
+        self._region_rect = logical
+        opts = self.options(region)
+        # karartma pencereleri ekrandan silinsin, sonra başla
+        QTimer.singleShot(
+            REGION_START_DELAY_MS, lambda: self.ctrl.start(lambda: Recorder(opts))
+        )
+
+    # --- ayarlar ---------------------------------------------------------
+
+    def open_settings(self) -> None:
+        if self._settings_dlg:
+            self._settings_dlg.raise_()
+            self._settings_dlg.activateWindow()
+            return
+        # Pencere açıkken kısayolları bırak: yeni kısayol girilirken eskileri yutmasın
+        self.hotkey.unregister()
+        self.region_hotkey.unregister()
+        dlg = self._settings_dlg = SettingsDialog(self.settings, self._has_mic)
+        dlg.finished.connect(self._on_settings_closed)
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def _on_settings_closed(self, _code: int) -> None:
+        dlg, self._settings_dlg = self._settings_dlg, None
+        new = dlg.result_settings if dlg else None
+        if new:
+            self.apply_settings(new)
+        self._register_hotkeys(announce=False)
+        if dlg:
+            dlg.deleteLater()
+
+    def apply_settings(self, new: Settings) -> None:
+        self.settings = new
+        try:
+            new.save()
+        except OSError:
+            log.warning("Ayarlar kaydedilemedi", exc_info=True)
+        for hk, text in ((self.hotkey, new.hotkey), (self.region_hotkey, new.region_hotkey)):
+            if hk.text != text:
+                hk.set_text(text)  # kayıtlı değil; _register_hotkeys kaydeder
+        self.audio_actions[new.audio].setChecked(True)
+        self._update_audio_menu()
+        self._on_state(self.ctrl.state)
+        log.info("Ayarlar kaydedildi: %s", new)
+
+    def _register_hotkeys(self, announce: bool) -> bool:
+        busy = [hk.text for hk in (self.hotkey, self.region_hotkey) if not hk.register()]
+        if busy:
+            self.tray.showMessage(
+                "ekran",
+                f"{', '.join(busy)} kısayolu başka bir uygulama tarafından kullanılıyor. "
+                "Ayarlardan değiştirebilir ya da tepsi menüsünü kullanabilirsin.",
+                QSystemTrayIcon.Warning,
+            )
+        elif announce:
+            self.tray.showMessage(
+                "ekran hazır",
+                f"Tam ekran: {self.settings.hotkey} · Alan: {self.settings.region_hotkey} "
+                "· ya da tepsi simgesine tıkla.",
+                theme.tray_icon(False),
+                4000,
+            )
+        return not busy
 
     # --- ses -------------------------------------------------------------
 
@@ -129,21 +238,7 @@ class TrayApp(QObject):
 
     def show(self) -> None:
         self.tray.show()
-        if not self.hotkey.register():
-            self.tray.showMessage(
-                "ekran",
-                f"{self.settings.hotkey} kısayolu başka bir uygulama tarafından kullanılıyor. "
-                "Kaydı tepsi simgesinden başlatabilirsin.",
-                QSystemTrayIcon.Warning,
-            )
-        else:
-            self.tray.showMessage(
-                "ekran hazır",
-                f"Kaydı başlatmak/durdurmak için {self.settings.hotkey} "
-                "ya da tepsi simgesine tıkla.",
-                theme.tray_icon(False),
-                4000,
-            )
+        self._register_hotkeys(announce=True)
         # Yoklamaları (monitörler, ddagrab, kodlayıcı) önceden yap: ilk kayıt hızlı başlasın
         QTimer.singleShot(0, self._prewarm)
 
@@ -166,7 +261,9 @@ class TrayApp(QObject):
             result = self.ctrl.stop_blocking()
             if result:
                 log.info("Kapanışta kayıt kaydedildi: %s", result.path)
+        self.selector.cancel()
         self.hotkey.unregister()
+        self.region_hotkey.unregister()
         self.tray.hide()
         QApplication.quit()
 
@@ -192,13 +289,19 @@ class TrayApp(QObject):
         hk = self.settings.hotkey
         recording = state in (RECORDING, STOPPING)
         self.tray.setIcon(theme.tray_icon(recording))
+        self.act_region.setText(f"Alan kaydet\t{self.settings.region_hotkey}")
+        self.act_region.setEnabled(state == IDLE)
         if state == IDLE:
-            self.act_toggle.setText(f"Kaydı başlat\t{hk}")
+            self.act_toggle.setText(f"Tam ekranı kaydet\t{hk}")
             self.act_toggle.setIcon(theme.glyph("record", theme.RECORD))
             self.act_toggle.setEnabled(True)
-            self.tray.setToolTip(f"ekran - tıkla ya da {hk}: kaydı başlat")
+            self.tray.setToolTip(
+                f"ekran - tıkla ya da {hk}: tam ekran · {self.settings.region_hotkey}: alan"
+            )
             self._tick.stop()
             self.bar.hide()
+            self.frame.hide()
+            self._region_rect = None
         elif state == STARTING:
             self.act_toggle.setText("Başlatılıyor…")
             self.act_toggle.setEnabled(False)
@@ -221,7 +324,8 @@ class TrayApp(QObject):
     def _update_elapsed(self) -> None:
         e = self.ctrl.elapsed
         self.bar.set_recording(e)
-        self.tray.setToolTip(f"ekran - kaydediliyor {format_elapsed(e)}")
+        mic = " · mikrofon açık" if self.ctrl.recorder and self.ctrl.recorder.plan.mic else ""
+        self.tray.setToolTip(f"ekran - kaydediliyor {format_elapsed(e)}{mic}")
 
     def _on_started(self, rec: Recorder) -> None:
         # Çubuğu kaydedilen monitöre taşı (Qt ekran adı = \\.\DISPLAYn)
@@ -233,14 +337,30 @@ class TrayApp(QObject):
                     break
         self.bar.set_recording(0)
         self.bar.set_audio(rec.plan.system_audio, rec.plan.mic is not None)
-        self.bar.place_top_center(screen.geometry())
-        if rec.plan.mic:
-            self.tray.setToolTip("ekran - kaydediliyor · mikrofon açık")
+        area = self._region_rect if rec.opts.region else None
+        if area is not None:
+            self.frame.show_around(area)
+            self._place_bar_near(area, screen.geometry())
+        else:
+            self.bar.place_top_center(screen.geometry())
         new = [w for w in rec.warnings if w not in self._shown_warnings]
         if new:
             # Aynı uyarıyı her kayıtta tekrar gösterme
             self._shown_warnings.update(new)
             self.tray.showMessage("ekran", "\n".join(new), QSystemTrayIcon.Information, 8000)
+
+    def _place_bar_near(self, area: QRect, screen_geom: QRect, gap: int = 10) -> None:
+        """Çubuğu alanın üstüne, sığmazsa altına, o da olmazsa ekranın üstüne koy."""
+        self.bar.adjustSize()
+        h, w = self.bar.height(), self.bar.width()
+        x = area.center().x() - w // 2
+        x = max(screen_geom.left() + gap, min(x, screen_geom.right() - w - gap))
+        if area.top() - h - gap >= screen_geom.top():
+            self.bar.move(x, area.top() - h - gap)
+        elif area.bottom() + h + gap <= screen_geom.bottom():
+            self.bar.move(x, area.bottom() + gap)
+        else:
+            self.bar.place_top_center(screen_geom)
 
     def _on_finished(self, result: RecordResult) -> None:
         duration = result.frames / result.plan.fps if result.frames else None

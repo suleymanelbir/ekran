@@ -48,18 +48,30 @@ def config_dir() -> Path:
 
 SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
-_SAVED_FIELDS = ("audio",)
+_SAVED_FIELDS = ("audio", "quality", "hotkey", "region_hotkey", "output_dir")
+
+AUDIO_MODES = ("none", "mic", "system", "both")
+# Kalite → CRF/CQ (düşük sayı = daha net, daha büyük dosya)
+QUALITY_CRF = {"low": 30, "medium": 23, "high": 18}
+DEFAULT_HOTKEY = "Ctrl+Shift+R"
+DEFAULT_REGION_HOTKEY = "Ctrl+Shift+A"  # A: Alan
 
 
 @dataclass
 class Settings:
     output_dir: Path = field(default_factory=lambda: videos_dir() / "ekran")
-    hotkey: str = "Ctrl+Shift+R"
+    hotkey: str = DEFAULT_HOTKEY             # tam ekran kaydı başlat/durdur
+    region_hotkey: str = DEFAULT_REGION_HOTKEY  # alan seçip kaydet (kayıttayken durdurur)
     fps: int = 30
     audio: str = "system"  # none | mic | system | both
+    quality: str = "medium"  # low | medium | high
     # Paylaşım (webhook) varsayılan olarak kapalı; 3. adımda doldurulacak
     share_enabled: bool = False
     webhook_url: str = ""
+
+    @property
+    def crf(self) -> int:
+        return QUALITY_CRF.get(self.quality, QUALITY_CRF["medium"])
 
     @classmethod
     def load(cls, folder: Path | None = None) -> Settings:
@@ -69,17 +81,22 @@ class Settings:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return s  # dosya yok ya da bozuk: varsayılanlar
+        if not isinstance(data, dict):
+            return s
         for key in _SAVED_FIELDS:
-            if isinstance(data.get(key), str):
-                setattr(s, key, data[key])
-        if s.audio not in ("none", "mic", "system", "both"):
+            value = data.get(key)
+            if isinstance(value, str) and value.strip():
+                setattr(s, key, Path(value) if key == "output_dir" else value)
+        if s.audio not in AUDIO_MODES:
             s.audio = "system"
+        if s.quality not in QUALITY_CRF:
+            s.quality = "medium"
         return s
 
     def save(self, folder: Path | None = None) -> None:
         folder = folder or config_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        data = {key: getattr(self, key) for key in _SAVED_FIELDS}
+        data = {key: str(getattr(self, key)) for key in _SAVED_FIELDS}
         (folder / SETTINGS_FILE).write_text(
             json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
         )
