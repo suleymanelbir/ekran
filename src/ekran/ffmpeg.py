@@ -5,6 +5,7 @@ Arama sırası:
 2. Uygulamanın yanında gömülü kopya (setup.exe / portable zip: <uygulama>/ffmpeg/ffmpeg.exe)
 3. Geliştirme için vendor/ffmpeg/ffmpeg.exe
 4. PATH
+5. winget kısayol klasörü (%LOCALAPPDATA%\\Microsoft\\WinGet\\Links)
 """
 
 from __future__ import annotations
@@ -40,6 +41,10 @@ def candidates() -> list[Path]:
     on_path = shutil.which("ffmpeg")
     if on_path:
         found.append(Path(on_path))
+    # winget ile kurulmuş ama PATH bu süreçte henüz güncellenmemişse
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        found.append(Path(local) / "Microsoft" / "WinGet" / "Links" / EXE)
     return found
 
 

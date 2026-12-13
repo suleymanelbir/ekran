@@ -2,7 +2,8 @@
 
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
-> Durum: erken geliştirme (0.1.0.dev0). Kayıt motoru henüz yazılmadı.
+> Durum: erken geliştirme (0.1.0.dev0). Kayıt motoru komut satırından çalışıyor
+> (`ekran record --duration 5`); arayüz henüz yok.
 
 ## Hedeflenen özellikler
 
@@ -41,6 +42,8 @@ py -3.12 -m venv .venv
 2. `setup.exe` ve portable zip
 3. Webhook (n8n)
 4. Ekstralar: MinIO/SFTP, GIF, bulanıklaştırma kutuları, tuş gösterimi
+
+Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md)
 
 ## Lisans
 

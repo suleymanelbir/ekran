@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 
 from ekran import __version__
 from ekran.config import Settings
@@ -33,8 +34,51 @@ def cmd_doctor(_: argparse.Namespace) -> int:
 
 
 def cmd_record(args: argparse.Namespace) -> int:
-    print("Kayıt motoru henüz yazılmadı (yol haritası 1. adım).", file=sys.stderr)
-    return 2
+    from pathlib import Path
+
+    from ekran.recorder import Recorder, RecorderError, RecordOptions, Region
+
+    try:
+        region = Region.parse(args.region) if args.region else None
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    opts = RecordOptions(
+        output=Path(args.output) if args.output else None,
+        fps=args.fps,
+        duration=args.duration,
+        region=region,
+        window=args.window,
+        backend=args.backend,
+        encoder=args.encoder,
+    )
+    try:
+        rec = Recorder(opts)
+        print(f"Kayıt: {rec.output}")
+        print(f"Yakalama: {rec.backend}, kodlayıcı: {rec.encoder}")
+        for w in rec.warnings:
+            print(f"UYARI: {w}", file=sys.stderr)
+        rec.start()
+        if opts.duration:
+            print(f"{opts.duration:g} saniye kaydediliyor...")
+            result = rec.wait(timeout=opts.duration + 30)
+        else:
+            print("Kaydediliyor. Durdurmak için Ctrl+C.")
+            try:
+                while rec.running:
+                    time.sleep(0.2)
+                result = rec.wait()
+            except KeyboardInterrupt:
+                result = rec.stop()
+    except (RecorderError, FFmpegNotFound) as e:
+        print(e, file=sys.stderr)
+        return 1
+    size_mb = result.path.stat().st_size / 1_048_576
+    print(
+        f"Bitti: {result.path} ({size_mb:.1f} MB, {result.frames} kare, "
+        f"atlanan {result.dropped}, tekrarlanan {result.duplicated})"
+    )
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -50,7 +94,17 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--fps", type=int, default=30)
     r.add_argument("--duration", type=float, help="Saniye; verilmezse Ctrl+C ile durur")
     target = r.add_mutually_exclusive_group()
-    target.add_argument("--fullscreen", action="store_true", help="Tüm ekran (varsayılan)")
+    target.add_argument(
+        "--fullscreen", action="store_true", help="Birincil monitörün tamamı (varsayılan)"
+    )
+    r.add_argument(
+        "--backend", choices=["auto", "ddagrab", "gdigrab"], default="auto",
+        help="Yakalama yöntemi (auto: ddagrab, olmazsa gdigrab)",
+    )
+    r.add_argument(
+        "--encoder", default="auto",
+        help="auto | h264_nvenc | h264_qsv | h264_amf | libx264",
+    )
     target.add_argument("--window", metavar="BAŞLIK", help="Başlığa göre pencere")
     target.add_argument("--region", metavar="X,Y,G,Y", help="Alan: x,y,genişlik,yükseklik")
     r.set_defaults(func=cmd_record)
