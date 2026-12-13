@@ -2,14 +2,16 @@
 
 Yakalama yöntemi (backend):
 - ddagrab: Desktop Duplication API; görüntüyü ekran kartından alır, hızlı ve işlemciyi yormaz.
+  Monitörün bağlı olduğu ekran kartına yönlendirilir (çok kartlı makinelerde önemli).
 - gdigrab: eski GDI yöntemi; her yerde çalışır ama yavaştır. ddagrab açılmazsa
-  (Uzak Masaüstü, eski ekran kartı) buna düşülür ve uyarı verilir. Pencere kaydı da bununla yapılır.
+  (Uzak Masaüstü, eski ekran kartı) buna düşülür, uyarı verilir ve akıcı kalsın diye
+  kare hızı düşürülür. Pencere kaydı da bununla yapılır.
 
 Kodlayıcı: h264_nvenc / h264_qsv / h264_amf içinden çalışan ilki, yoksa libx264 (ultrafast).
 
 Kullanım:
     rec = Recorder(RecordOptions(duration=5))
-    print(rec.backend, rec.encoder, rec.warnings)
+    print(rec.plan, rec.warnings)
     rec.start()
     result = rec.wait()          # süre verildiyse kendiliğinden biter
     # ya da süresiz kayıtta: rec.stop()
@@ -27,6 +29,7 @@ from pathlib import Path
 from ekran.config import Settings
 from ekran.ffmpeg import find_ffmpeg
 from ekran.recorder import probe
+from ekran.recorder.probe import Monitor
 
 # Ayrı süreç grubu: Ctrl+C FFmpeg'e doğrudan gitmesin, biz 'q' ile düzgünce kapatalım
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
@@ -34,6 +37,10 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
 )
 
 BACKENDS = ("auto", "ddagrab", "gdigrab")
+DDAGRAB_FPS = 30
+# gdigrab eski makinelerde ~15 kare/sn'de tıkanıyor. Bu hızda yakalamak, 30 isteyip
+# düzensiz kopya kareler almaktan daha akıcı görünür.
+GDIGRAB_FPS = 15
 
 
 class RecorderError(RuntimeError):
@@ -54,25 +61,35 @@ class Region:
             raise ValueError("Alan biçimi: x,y,genişlik,yükseklik (ör. 0,0,1280,720)")
         return cls(*parts)
 
-    def inside(self, width: int, height: int) -> bool:
-        return (
-            self.x >= 0 and self.y >= 0
-            and self.x + self.width <= width and self.y + self.height <= height
-        )
-
 
 @dataclass
 class RecordOptions:
     output: Path | None = None          # None ise Videolar\ekran\ekran_<tarih>.mp4
-    fps: int = 30
+    fps: int | None = None              # None: ddagrab 30, gdigrab 15
     duration: float | None = None       # saniye; None ise stop() çağrılana kadar
-    region: Region | None = None        # None ve window None ise birincil monitör
+    monitor: int | None = None          # monitör sırası (0 = birincil); None ise birincil
+    region: Region | None = None        # sanal masaüstü koordinatı; monitör yerine
     window: str | None = None           # pencere başlığı (her zaman gdigrab)
     draw_mouse: bool = True
     quality: int = 23                   # CRF/CQ; düşük = daha kaliteli/büyük
     backend: str = "auto"               # auto | ddagrab | gdigrab
     encoder: str = "auto"               # auto | h264_nvenc | h264_qsv | h264_amf | libx264
     x264_preset: str = "ultrafast"      # işlemciyi az yormak için
+
+
+@dataclass(frozen=True)
+class CapturePlan:
+    """Çözülmüş yakalama ayarları: FFmpeg komutu bundan kurulur."""
+
+    backend: str                 # ddagrab | gdigrab
+    encoder: str
+    fps: int
+    # gdigrab: sanal masaüstü koordinatı. ddagrab: monitörün sol üst köşesine göre;
+    # None ise monitörün tamamı.
+    region: Region | None = None
+    adapter: int = 0             # ddagrab: ekran kartı (d3d11va aygıt numarası)
+    output: int = 0              # ddagrab: kartın çıkışı (output_idx)
+    window: str | None = None    # gdigrab: pencere başlığı
 
 
 @dataclass
@@ -83,8 +100,7 @@ class RecordResult:
     frames: int | None
     dropped: int | None
     duplicated: int | None
-    backend: str
-    encoder: str
+    plan: CapturePlan
     log: str
 
 
@@ -108,43 +124,32 @@ def encoder_args(encoder: str, quality: int, x264_preset: str = "ultrafast") -> 
 
 
 def build_command(
-    opts: RecordOptions,
-    ffmpeg: Path,
-    output: Path,
-    backend: str = "gdigrab",
-    encoder: str = "libx264",
-    region: Region | None = None,
+    opts: RecordOptions, plan: CapturePlan, ffmpeg: Path, output: Path
 ) -> list[str]:
-    """FFmpeg komutunu kur. `region` çözülmüş yakalama alanıdır (ddagrab'da monitöre göre)."""
     mouse = "1" if opts.draw_mouse else "0"
     # -nostdin YOK: durdurmak için stdin'e 'q' yazıyoruz
     cmd = [str(ffmpeg), "-hide_banner", "-y", "-loglevel", "info"]
-    # yuv420p/nv12 çift boyut ister
-    filters = ["crop=trunc(iw/2)*2:trunc(ih/2)*2"]
+    even = "crop=trunc(iw/2)*2:trunc(ih/2)*2"  # yuv420p/nv12 çift boyut ister
+    r = plan.region
 
-    if backend == "ddagrab":
-        src = f"ddagrab=output_idx=0:framerate={opts.fps}:draw_mouse={mouse}"
-        if region:
-            src += (
-                f":offset_x={region.x}:offset_y={region.y}"
-                f":video_size={region.width}x{region.height}"
-            )
-        cmd += ["-f", "lavfi", "-i", src]
+    if plan.backend == "ddagrab":
+        src = f"ddagrab=output_idx={plan.output}:framerate={plan.fps}:draw_mouse={mouse}"
+        if r:
+            src += f":offset_x={r.x}:offset_y={r.y}:video_size={r.width}x{r.height}"
         # Kareler ekran kartı belleğinde; kodlayıcıya vermeden önce indir
-        filters = ["hwdownload", "format=bgra", *filters]
+        cmd += probe.ddagrab_input_args(plan.adapter, src, ["hwdownload", "format=bgra", even])
     else:
-        cmd += ["-f", "gdigrab", "-framerate", str(opts.fps), "-draw_mouse", mouse]
-        if region and not opts.window:
+        cmd += ["-f", "gdigrab", "-framerate", str(plan.fps), "-draw_mouse", mouse]
+        if r and not plan.window:
             cmd += [
-                "-offset_x", str(region.x), "-offset_y", str(region.y),
-                "-video_size", f"{region.width}x{region.height}",
+                "-offset_x", str(r.x), "-offset_y", str(r.y),
+                "-video_size", f"{r.width}x{r.height}",
             ]
-        cmd += ["-i", f"title={opts.window}" if opts.window else "desktop"]
+        cmd += ["-i", f"title={plan.window}" if plan.window else "desktop", "-vf", even]
 
     if opts.duration:
         cmd += ["-t", f"{opts.duration:g}"]
-    cmd += ["-vf", ",".join(filters)]
-    cmd += encoder_args(encoder, opts.quality, opts.x264_preset)
+    cmd += encoder_args(plan.encoder, opts.quality, opts.x264_preset)
     cmd += ["-fps_mode", "cfr", "-movflags", "+faststart", str(output)]
     return cmd
 
@@ -163,6 +168,14 @@ def _parse_stats(log: str) -> tuple[int | None, int | None, int | None]:
     return frames, drop, dup
 
 
+def _fallback_monitors() -> list[Monitor]:
+    """DXGI okunamazsa: yalnız birincil monitör, ilk kartın ilk çıkışı varsayılır."""
+    size = probe.primary_monitor_size()
+    if not size:
+        return []
+    return [Monitor(0, 0, 0, "?", "", 0, 0, size[0], size[1], primary=True)]
+
+
 class Recorder:
     def __init__(self, opts: RecordOptions | None = None, ffmpeg: Path | None = None):
         self.opts = opts or RecordOptions()
@@ -171,52 +184,92 @@ class Recorder:
         self.ffmpeg = ffmpeg or find_ffmpeg()
         self.output = self.opts.output or default_output()
         self.warnings: list[str] = []
-        self.backend, self.region = self._resolve_capture()
-        self.encoder = self._resolve_encoder()
+        self.monitor: Monitor | None = None
+        self.plan = self._plan()
         self._proc: subprocess.Popen[bytes] | None = None
         self._t0 = 0.0
 
     # --- seçim -----------------------------------------------------------
 
-    def _resolve_capture(self) -> tuple[str, Region | None]:
+    def _pick_monitor(self, monitors: list[Monitor]) -> Monitor | None:
+        o = self.opts
+        if o.monitor is not None:
+            if not 0 <= o.monitor < len(monitors):
+                raise RecorderError(
+                    f"Monitör {o.monitor} yok; {len(monitors)} monitör bulundu (0-{len(monitors) - 1})."
+                )
+            return monitors[o.monitor]
+        if o.region:
+            r = o.region
+            return next((m for m in monitors if m.contains(r.x, r.y, r.width, r.height)), None)
+        return monitors[0] if monitors else None
+
+    def _gdigrab(self, region: Region | None, window: str | None = None) -> CapturePlan:
+        return CapturePlan(
+            backend="gdigrab",
+            encoder=self._encoder(),
+            fps=self.opts.fps or GDIGRAB_FPS,
+            region=region,
+            window=window,
+        )
+
+    def _plan(self) -> CapturePlan:
         o = self.opts
         if o.window:
-            return "gdigrab", None
-        size = probe.primary_monitor_size()
-        monitor = Region(0, 0, *size) if size else None
-        # Tam ekran = birincil monitör
-        region = o.region or monitor
+            return self._gdigrab(None, o.window)
 
-        if o.backend == "gdigrab":
-            return "gdigrab", region
-        if o.region and monitor and not o.region.inside(monitor.width, monitor.height):
-            msg = "Alan birincil monitörün dışına taşıyor; gdigrab kullanılıyor."
+        monitors = probe.list_monitors() or _fallback_monitors()
+        mon = self.monitor = self._pick_monitor(monitors)
+
+        if mon is None:
+            if o.region is None:
+                raise RecorderError("Monitör bulunamadı.")
+            msg = "Alan tek bir monitörün içinde değil; gdigrab kullanılıyor."
             if o.backend == "ddagrab":
                 raise RecorderError(msg)
             self.warnings.append(msg)
-            return "gdigrab", region
+            return self._gdigrab(o.region)
 
-        err = probe.ddagrab_error(str(self.ffmpeg), 0)
+        # Sanal masaüstü koordinatı (gdigrab) ve monitöre göre koordinat (ddagrab)
+        desktop = o.region or Region(mon.x, mon.y, mon.width, mon.height)
+        if o.backend == "gdigrab":
+            return self._gdigrab(desktop)
+
+        err = probe.ddagrab_error(str(self.ffmpeg), mon.adapter, mon.output)
         if err is None:
-            # ddagrab monitöre göre çalışır; tam ekranda alan vermeye gerek yok
-            return "ddagrab", o.region
+            local = (
+                Region(o.region.x - mon.x, o.region.y - mon.y, o.region.width, o.region.height)
+                if o.region else None
+            )
+            return CapturePlan(
+                backend="ddagrab",
+                encoder=self._encoder(),
+                fps=o.fps or DDAGRAB_FPS,
+                region=local,
+                adapter=mon.adapter,
+                output=mon.output,
+            )
         if o.backend == "ddagrab":
-            raise RecorderError(f"ddagrab açılamadı: {err}")
+            raise RecorderError(f"ddagrab açılamadı ({mon.adapter_name}): {err}")
+        plan = self._gdigrab(desktop)
         self.warnings.append(
-            "ddagrab (Desktop Duplication) açılamadı; gdigrab'a geçildi. Kare hızı düşük olabilir. "
-            f"Olası sebep: Uzak Masaüstü ya da Direct3D 11 desteklemeyen ekran kartı. ({err})"
+            f"ddagrab bu monitörün ekran kartında açılamadı ({mon.adapter_name}: {err}). "
+            f"gdigrab'a geçildi; akıcı kalsın diye {plan.fps} kare/sn kaydediliyor. "
+            "Olası sebep: Uzak Masaüstü ya da Direct3D 11 desteklemeyen ekran kartı."
         )
-        return "gdigrab", region
+        return plan
 
-    def _resolve_encoder(self) -> str:
+    def _encoder(self) -> str:
         if self.opts.encoder != "auto":
             return self.opts.encoder
         enc = probe.pick_encoder(self.ffmpeg)
         if enc == probe.SW_ENCODER:
-            self.warnings.append(
+            msg = (
                 "Donanım kodlayıcı (NVENC/QSV/AMF) bulunamadı; libx264 kullanılıyor "
                 "(işlemci kullanımı daha yüksek)."
             )
+            if msg not in self.warnings:
+                self.warnings.append(msg)
         return enc
 
     # --- çalışma ---------------------------------------------------------
@@ -226,9 +279,7 @@ class Recorder:
         return self._proc is not None and self._proc.poll() is None
 
     def command(self) -> list[str]:
-        return build_command(
-            self.opts, self.ffmpeg, self.output, self.backend, self.encoder, self.region
-        )
+        return build_command(self.opts, self.plan, self.ffmpeg, self.output)
 
     def start(self) -> None:
         if self.running:
@@ -270,8 +321,7 @@ class Recorder:
             frames=frames,
             dropped=drop,
             duplicated=dup,
-            backend=self.backend,
-            encoder=self.encoder,
+            plan=self.plan,
             log=log,
         )
         if result.returncode != 0 or not self.output.is_file():

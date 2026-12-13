@@ -5,10 +5,14 @@
 - [ ] **"Diğer projelerimiz" bölümü**: kurulumun (setup.exe) son sayfasına ve Hakkında penceresine eklenecek.
   Kurucu 2. adımda, Hakkında penceresi arayüzle birlikte gelecek.
 - [x] **Yakalama yöntemi seçimi**: ddagrab, açılmazsa gdigrab (uyarıyla). Kodlayıcı: NVENC → QSV → AMF → libx264.
-- [ ] **ddagrab + donanım kodlayıcı yolunu destekleyen bir makinede dene.** Bu makinede hiçbiri açılmıyor,
-  yani o kod yolu henüz gerçek donanımda hiç çalıştırılmadı (yalnızca birim testleri var).
-- [ ] **Eski donanımda 25 fps**: gdigrab bu makinede ~13-15 fps tavanında. Seçenekler: gfxcapture
-  (Windows Graphics Capture) yoklaması, varsayılanı 1080p'den düşük ölçek/15 fps yapmak, ya da kabul etmek.
+- [x] **ddagrab monitörün bağlı olduğu karta yönlendiriliyor** (DXGI ile monitör → kart/çıkış eşlemesi,
+  `-init_hw_device d3d11va=…:N -filter_hw_device … -filter_complex ddagrab=…`).
+- [x] **gdigrab'a düşünce 15 fps + libx264 ultrafast** (`--fps` ile değiştirilebilir).
+- [ ] **ddagrab + donanım kodlayıcı yolunu modern bir makinede dene.** Bu makinede donanım kodlayıcı yok;
+  ddagrab yalnız Intel'e bağlı ikinci monitörde (libx264 ile) çalıştırılabildi.
+- [ ] **ddagrab + libx264 zayıf işlemcide gdigrab'dan yavaş kalabiliyor** (aşağıdaki ölçüme bakın).
+  Donanım kodlayıcı yoksa ve işlemci zayıfsa gdigrab'ı tercih etmek ya da ddagrab'da da fps düşürmek düşünülebilir;
+  önce modern bir makinede ölçülmeli.
 - [x] **"Tam ekran" = birincil monitör.** Tüm masaüstü (birden çok monitör) seçeneği ileride eklenebilir.
 - [ ] Sıfır kopya yol: ddagrab karelerini `hwdownload` yerine doğrudan donanım kodlayıcıya ver
   (şu an kareler önce belleğe indiriliyor; çalışır ama işlemciye biraz yük bindirir).
@@ -44,3 +48,30 @@ Ekranda saniyede 60 kez değişen sayaç + kayan kare gösteren bir test pencere
   (mpdecimate 22 fps saydı; kodlayıcının kopya karelerdeki küçük farkları yüzünden fazla sayıyor, güvenilmez.)
 - **Netlik**: iyi. Sayaç rakamları keskin, fare imleci görünüyor, yırtılma/bozulma yok.
 - **Önceki duruma göre**: 5 fps → 13-15 fps (tüm masaüstü yerine yalnız birincil monitör + ultrafast).
+
+### 2026-12-13 — Teşhis: ddagrab ve QSV neden açılmıyor
+
+- Yerel oturum (Uzak Masaüstü değil), sanal makine değil.
+- **ddagrab, birincil monitör**: "Failed creating internal buffer texture". Monitör Radeon HD 3450'ye bağlı:
+  sürücü 8.970.100.9001 (2015), **WDDM 1.1**, özellik düzeyi en fazla **10_1**. Desktop Duplication
+  WDDM 1.2 + D3D11 ister; bu kart için Windows 10'da daha yeni sürücü yok.
+- **ddagrab, ikinci monitör**: Intel HD 4400'de (WDDM 2.0, 11_1) çalışıyor, ama yalnızca karta yönlendirilince.
+  `-f lavfi -i ddagrab` biçiminde `-filter_hw_device` yok sayılıyor ve ddagrab her zaman ilk karta (Radeon) gidiyor.
+- **h264_qsv**: "Error creating a MFX session: -9" (MFX_ERR_UNSUPPORTED). FFmpeg 9.1 oneVPL ile oturum açıyor;
+  Haswell (4. nesil) Intel ile açılmıyor. Eski Media SDK çalışma dosyası (libmfxhw64.dll 7.16) yüklü. Karar: libx264 kalsın.
+
+### 2026-12-13 — Kart yönlendirmesi + gdigrab 15 fps sonrası ölçüm (10 sn, 60 Hz sayaçlı test penceresi)
+
+| Kayıt | Yöntem | Ayar | Kare / kopya | Gerçek fps |
+|---|---|---|---|---|
+| Birincil (Radeon), varsayılan | gdigrab (geri dönüş) | 15 fps | 150 / 34 | ~11,6 |
+| Birincil (Radeon) | gdigrab | 20 fps | 200 / 76 | ~12,4 |
+| İkinci (Intel), varsayılan | ddagrab, kart 1 | 30 fps | 300 / 195 | ~10,5 |
+| İkinci (Intel) | gdigrab | 30 fps | 299 / 154 | ~14,5 |
+
+- **Birincil, 15 fps**: ardışık 12 karede hiç kopya yok; sayaç her karede 4-5 artıyor (ideal 4). Düzenli, akıcı.
+  20 fps biraz daha fazla gerçek kare veriyor ama kopyalar %38'e çıkıyor, hareket düzensizleşiyor. 15 seçildi.
+- **İkinci monitörde ddagrab**: kareler düzensiz (949, 957, 957, 962, 962, 963…). Kodlamasız ddagrab bu monitörde
+  ~20 yeni kare/sn görüyor; yani ekranın kendisi ~20 fps güncelleniyor (test penceresi büyük olasılıkla Radeon'da
+  çiziliyor ve kartlar arası kopyalanıyor). libx264 + hwdownload ile i3-4170'te ~10,5'e düşüyor.
+- **Netlik**: tüm kayıtlarda iyi; rakamlar keskin.

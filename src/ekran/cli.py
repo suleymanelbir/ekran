@@ -15,6 +15,7 @@ def cmd_doctor(_: argparse.Namespace) -> int:
     print(f"ekran {__version__}")
     print(f"Python {sys.version.split()[0]}")
     ok = True
+    exe = None
     try:
         exe = find_ffmpeg()
         print(f"FFmpeg: {exe}")
@@ -30,6 +31,23 @@ def cmd_doctor(_: argparse.Namespace) -> int:
         print("PySide6: YOK")
         ok = False
     print(f"Kayıt klasörü: {Settings().output_dir}")
+
+    from ekran.recorder import probe
+
+    print("Monitörler:")
+    for m in probe.list_monitors():
+        if exe:
+            err = probe.ddagrab_error(str(exe), m.adapter, m.output)
+            dda = "ddagrab çalışıyor" if err is None else f"ddagrab YOK ({err})"
+        else:
+            dda = "?"
+        tag = " (birincil)" if m.primary else ""
+        print(
+            f"  [{m.index}] {m.width}x{m.height} @ {m.x},{m.y}{tag} - "
+            f"kart {m.adapter}: {m.adapter_name} - {dda}"
+        )
+    if exe:
+        print(f"Kodlayıcı: {probe.pick_encoder(exe)}")
     return 0 if ok else 1
 
 
@@ -47,6 +65,7 @@ def cmd_record(args: argparse.Namespace) -> int:
         output=Path(args.output) if args.output else None,
         fps=args.fps,
         duration=args.duration,
+        monitor=args.monitor,
         region=region,
         window=args.window,
         backend=args.backend,
@@ -54,8 +73,10 @@ def cmd_record(args: argparse.Namespace) -> int:
     )
     try:
         rec = Recorder(opts)
+        p = rec.plan
         print(f"Kayıt: {rec.output}")
-        print(f"Yakalama: {rec.backend}, kodlayıcı: {rec.encoder}")
+        where = f", kart {p.adapter} çıkış {p.output}" if p.backend == "ddagrab" else ""
+        print(f"Yakalama: {p.backend}{where}, {p.fps} kare/sn, kodlayıcı: {p.encoder}")
         for w in rec.warnings:
             print(f"UYARI: {w}", file=sys.stderr)
         rec.start()
@@ -86,16 +107,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"ekran {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    d = sub.add_parser("doctor", help="Ortamı denetle (FFmpeg, PySide6, klasörler)")
+    d = sub.add_parser("doctor", help="Ortamı denetle (FFmpeg, monitörler, kodlayıcı)")
     d.set_defaults(func=cmd_doctor)
 
     r = sub.add_parser("record", help="Ekranı kaydet")
     r.add_argument("-o", "--output", help="Çıktı dosyası")
-    r.add_argument("--fps", type=int, default=30)
+    r.add_argument(
+        "--fps", type=int, default=None,
+        help="Kare/sn (varsayılan: ddagrab 30, gdigrab 15)",
+    )
     r.add_argument("--duration", type=float, help="Saniye; verilmezse Ctrl+C ile durur")
     target = r.add_mutually_exclusive_group()
     target.add_argument(
         "--fullscreen", action="store_true", help="Birincil monitörün tamamı (varsayılan)"
+    )
+    target.add_argument(
+        "--monitor", type=int, metavar="N",
+        help="N numaralı monitörün tamamı (numaralar: ekran doctor)",
+    )
+    target.add_argument("--window", metavar="BAŞLIK", help="Başlığa göre pencere")
+    target.add_argument(
+        "--region", metavar="X,Y,G,Y", help="Alan: x,y,genişlik,yükseklik (masaüstü koordinatı)"
     )
     r.add_argument(
         "--backend", choices=["auto", "ddagrab", "gdigrab"], default="auto",
@@ -105,8 +137,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--encoder", default="auto",
         help="auto | h264_nvenc | h264_qsv | h264_amf | libx264",
     )
-    target.add_argument("--window", metavar="BAŞLIK", help="Başlığa göre pencere")
-    target.add_argument("--region", metavar="X,Y,G,Y", help="Alan: x,y,genişlik,yükseklik")
     r.set_defaults(func=cmd_record)
     return p
 
