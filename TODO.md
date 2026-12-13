@@ -7,8 +7,7 @@
 - [x] **Kurulum (2. adım)**: `installer/build.ps1` → PyInstaller klasörü + portable zip + Inno Setup `setup.exe`.
   Yönetici izni yok (`%LOCALAPPDATA%\Programs\ekran`), Başlat menüsü kısayolu, isteğe bağlı masaüstü
   kısayolu ve "Windows açılınca başlat". FFmpeg ve lisans bildirimleri (`licenses\`) pakette.
-- [ ] **GitHub deposu**: `projects.json`'daki `app.github` (`github.com/suleymanelbir/ekran`) henüz yoksa
-  depo açılmalı ya da adres düzeltilmeli.
+- [x] **GitHub deposu**: https://github.com/suleymanelbir/ekran (herkese açık), `projects.json` ile aynı.
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
   kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
   derlemesi boyutu ciddi küçültür.
