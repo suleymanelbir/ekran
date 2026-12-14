@@ -21,11 +21,13 @@
 - [ ] **Webhook'u gerçek bir n8n kurulumuyla dene** (şu an yerel test sunucusuyla doğrulandı).
 - [x] Webhook belirteci ve S3 gizli anahtarı diskte **DPAPI ile şifreli** (`dpapi:` önekli; kullanıcı hesabına bağlı,
   başka hesap/bilgisayarda çözülemez → boş gelir, yeniden girilir). Eski düz metin değerler okunur, sonraki kayıtta şifrelenir.
-- [ ] **Ağır yükte sesli kayıt tamamen kayboluyor**: işlemci %100 / boş bellek ~1 GB iken WASAPI loopback
-  saniyede 48000 yerine ~1000 örnek veriyor (sessizlik çalma çalışırken bile). FFmpeg "Could not open encoder
-  before EOF … at least one of its streams received no packets" ile dosya yazmıyor (6/6 deneme). Ekran'dan
-  bağımsız: PyAudioWPatch ile doğrudan okuma da aynı. Çözüm fikri: ses akışı boşsa sesi sessizlikle
-  doldurmak (kanala Python tarafından sessizlik yazmak) ya da sessiz kayda düşmek; görüntü kaybolmasın.
+- [x] **Ağır yükte sesli kayıt tamamen kayboluyor** (çözüldü, 0.7.0): işlemci %100 iken WASAPI loopback saniyede
+  48000 yerine ~1000 örnek verebiliyor, aygıtı açmak da saniyeler sürüyor; FFmpeg ses paketi alamayınca dosya
+  yazmıyordu. Artık ses duvar saatine bağlı (`audio.Pacer`): FFmpeg kanala bağlandığı andan itibaren geride
+  kalan süre sessizlikle doldurulur, ileri kaçan birikmiş ses atılır. %100 yükte 6/6 + 6/6 deneme dosya ve
+  sesle yazıldı (önce 2/4 kayıp). FFmpeg hata özeti artık kodlayıcı istatistiği değil hata satırlarını gösterir.
+- [ ] Komut satırında `--duration` ile sesli kayıt %100 yükte ~2 sn uzun çıkıyor (FFmpeg `q`'yu geç işliyor).
+  Süre artık görüntü girişi açılınca sayılıyor (önce başlatma anından sayılıyor, kayıt 1 sn'ye düşebiliyordu).
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
   kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
   derlemesi boyutu ciddi küçültür.

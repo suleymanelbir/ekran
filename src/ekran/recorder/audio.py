@@ -21,6 +21,8 @@ import re
 import subprocess
 import sys
 import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -294,6 +296,55 @@ class PcmConverter:
 # --- adlandırılmış kanal + loopback akışı ---------------------------------
 
 
+class Pacer:
+    """Kanala giden sesi duvar saatine bağlı tutar.
+
+    Ağır yükte Windows loopback'i saniyede 48000 yerine ~1000 örnek verebiliyor; FFmpeg ses paketi
+    alamayınca dosyayı hiç yazmıyor. Ses `slack` saniyeden fazla geride kalırsa araya sessizlik
+    konur, geç gelen birikmiş ses ileri kaçırırsa fazlası atılır. Böylece görüntü kaybolmaz,
+    ses de görüntüyle aynı zamanda kalır.
+    """
+
+    def __init__(self, rate: int, channels: int, slack: float = 0.25,
+                 clock: Callable[[], float] = time.monotonic):
+        self.frame = 2 * channels
+        self.bytes_per_sec = rate * self.frame
+        self.slack = slack
+        self.clock = clock
+        self.start_at: float | None = None
+        self.sent = 0          # kanala yazılan bayt (gerçek ses + eklenen sessizlik)
+        self.padded = 0        # eklenen sessizlik (bayt)
+        self.dropped = 0       # atılan fazla ses (bayt)
+
+    def _expected(self) -> int:
+        if self.start_at is None:
+            self.start_at = self.clock()
+        due = round((self.clock() - self.start_at) * self.bytes_per_sec)
+        return due - due % self.frame
+
+    def fit(self, data: bytes) -> bytes:
+        """Gelen ses; saatin `slack` kadar önüne geçen kısmı atılır."""
+        limit = self._expected() + int(self.slack * self.bytes_per_sec)
+        room = max(0, limit - self.sent)
+        room -= room % self.frame
+        if len(data) > room:
+            self.dropped += len(data) - room
+            data = data[:room]
+        self.sent += len(data)
+        return data
+
+    def padding(self) -> bytes:
+        """Ses `slack`'ten fazla gerideyse saate yetişecek kadar sessizlik (değilse boş)."""
+        due = self._expected()
+        if due - self.sent <= self.slack * self.bytes_per_sec:
+            return b""
+        gap = due - self.sent
+        gap -= gap % self.frame
+        self.sent += gap
+        self.padded += gap
+        return bytes(gap)
+
+
 class _NamedPipe:
     """Tek bağlantılık, yalnızca yazılan Windows adlandırılmış kanalı."""
 
@@ -363,6 +414,9 @@ class LoopbackStream:
         self.error: str | None = None
         self.bytes_written = 0
         self.switches = 0  # kayıt sırasında kaç kez yeni hoparlöre geçildi
+        self.pacer = Pacer(device.rate, device.channels)
+        self._lock = threading.Lock()       # kanala yazan iki iş parçacığı: okuyucu ve dolgu
+        self._filling = threading.Event()   # aygıt açılırken saat ilerlesin, sessizlik gitsin
 
     def open(self) -> None:
         self._pipe = _NamedPipe(self.path)
@@ -376,6 +430,12 @@ class LoopbackStream:
             self._pipe.connect()
             if self._stop.is_set():
                 return
+            self.pacer.start_at = time.monotonic()  # FFmpeg kanala bağlandı: saat başlar
+            # Ağır yükte aygıtı açmak saniyeler sürebilir; bu sırada ses hiç gitmezse FFmpeg dosyayı
+            # yazmaz. Aygıt okunmaya başlayana kadar ayrı bir iş parçacığı sessizlik yazar.
+            self._filling.set()
+            filler = threading.Thread(target=self._fill, name="ekran-ses-dolgu", daemon=True)
+            filler.start()
             watcher = DefaultDeviceWatcher()
             watcher.start()
             try:
@@ -413,7 +473,7 @@ class LoopbackStream:
             except (OSError, LookupError):
                 info = None
             if info is None:
-                # Hoparlör yok (ör. çıkarıldı): değişmesini bekle, bu arada aresample sessizlik koyar
+                # Hoparlör yok (ör. çıkarıldı): değişmesini bekle; dolgu sessizlik yazar
                 device_changed.wait(1.0)
                 return not self._stop.is_set()
             rate, ch = int(info["defaultSampleRate"]), max(1, int(info["maxInputChannels"]))
@@ -437,22 +497,36 @@ class LoopbackStream:
             if not conv.identity:
                 log.info("Hoparlör biçimi %d Hz/%d kanal; %d Hz/%d kanala çevriliyor",
                          rate, ch, target.rate, target.channels)
+            lagging = False
+            self._filling.clear()  # bundan sonra okuyucu kendisi dolduruyor
             while not self._stop.is_set():
                 if device_changed.is_set():
                     return True
                 try:
-                    data = stream.read(frames, exception_on_overflow=False)
+                    # bekletmeyen okuma: ses gelmiyorsa saat yine ilerlesin, sessizlik konsun
+                    ready = stream.get_read_available() >= frames
+                    data = stream.read(frames, exception_on_overflow=False) if ready else b""
                 except OSError as e:
                     if self._stop.is_set():
                         return False
                     # aygıt kayboldu (kulaklık çıkarıldı): yeniden açmayı dene
                     log.info("Loopback okunamadı (%s); yeniden açılıyor", e)
                     return True
-                data = conv.convert(data)
-                self._pipe.write(data)
-                self.bytes_written += len(data)
+                if data:
+                    data = conv.convert(data)
+                    with self._lock:
+                        self._write(self.pacer.fit(data))
+                    continue
+                with self._lock:
+                    pad = self.pacer.padding()
+                    self._write(pad)
+                if pad and not lagging:
+                    lagging = True
+                    log.warning("Sistem sesi gecikiyor (bilgisayar yoğun); boşluklar sessizlikle dolduruluyor")
+                self._stop.wait(CHUNK_MS / 2000)
             return False
         finally:
+            self._filling.set()  # aygıt yeniden açılırken de dolgu sürsün
             for st in (stream, keepalive):
                 if st is not None:
                     try:
@@ -462,8 +536,25 @@ class LoopbackStream:
                         pass
             p.terminate()
 
+    def _fill(self) -> None:
+        try:
+            while not self._stop.wait(0.05):
+                if self._filling.is_set():
+                    with self._lock:
+                        self._write(self.pacer.padding())
+        except OSError:
+            pass  # kanal kapandı: okuyucu iş parçacığı durumu bildirir
+
+    def _write(self, data: bytes) -> None:
+        if data:
+            self._pipe.write(data)
+            self.bytes_written += len(data)
+
     def close(self, timeout: float = 3) -> None:
         self._stop.set()
+        if self.pacer.padded or self.pacer.dropped:
+            log.info("Sistem sesi: %.1f sn sessizlik eklendi, %.1f sn fazla ses atıldı",
+                     self.pacer.padded / self.pacer.bytes_per_sec, self.pacer.dropped / self.pacer.bytes_per_sec)
         if self._pipe:
             self._pipe.unblock_connect()
         if self._thread:

@@ -249,6 +249,7 @@ def test_mic_mute_and_level_with_real_ffmpeg(tmp_path):
     rec._q_sent = False
     rec._stdin_lock = threading.Lock()
     rec.mic_level, rec.mic_muted = None, False
+    rec._stop_at = None
     rec._proc = subprocess.Popen(
         [str(ff), "-hide_banner", "-y", "-loglevel", "info", "-re", "-f", "lavfi",
          "-i", "sine=f=440:r=48000", "-filter_complex", f"[0:a]{MIC_METER},volume@mic=1[a]",
@@ -295,3 +296,158 @@ def test_bar_mic_chip(qapp):
     bar.set_mic_muted(True)
     assert bar.mic_chip.text.text() == "Sessiz"
     bar.close()
+
+
+# --- saate bağlı ses (ağır yükte ses kaybı) --------------------------------------------
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_pacer_pads_when_audio_stalls():
+    from ekran.recorder.audio import Pacer
+
+    clock = _Clock()
+    p = Pacer(1000, 2, slack=0.25, clock=clock)    # 4000 bayt/sn
+    assert p.fit(bytes(400)) == bytes(400)          # 0,1 sn ses, saatin önünde ama payın içinde
+    clock.now += 0.3
+    assert p.padding() == b""                       # 0,2 sn geride: pay içinde, dokunma
+    clock.now += 0.5                                # 0,7 sn geride
+    pad = p.padding()
+    assert len(pad) == 4000 * 0.8 - 400 and set(pad) == {0} and len(pad) % 4 == 0
+    assert p.sent == 3200 and p.padded == 2800
+    assert p.padding() == b""
+
+
+def test_pacer_drops_audio_running_ahead():
+    from ekran.recorder.audio import Pacer
+
+    clock = _Clock()
+    p = Pacer(1000, 2, slack=0.25, clock=clock)
+    p.padding()  # saati başlat
+    clock.now += 1.0
+    out = p.fit(bytes(8000))                        # 2 sn birikmiş ses, 1 sn geçti
+    assert len(out) == 4000 + 1000                  # saat + 0,25 sn pay
+    assert p.dropped == 3000 and len(out) % 4 == 0
+    assert p.fit(bytes(40)) == b""                  # hâlâ önde
+    clock.now += 0.5
+    assert len(p.fit(bytes(4000))) == 2000
+
+
+def test_pacer_keeps_frames_whole():
+    from ekran.recorder.audio import Pacer
+
+    clock = _Clock()
+    p = Pacer(48000, 2, slack=0.0, clock=clock)
+    p.padding()
+    clock.now += 0.0123457
+    assert len(p.padding()) % 4 == 0
+    assert len(p.fit(bytes(4 * 1000))) % 4 == 0
+
+
+def test_slow_loopback_gets_filled(monkeypatch):
+    """Saniyede ~1000 örnek veren aygıt: kanala yine gerçek zamanlı ses gider."""
+    import threading
+
+    from ekran.recorder import audio
+
+    written = []
+
+    class Pipe:
+        def write(self, data):
+            written.append(len(data))
+
+    class Stream:
+        def __init__(self):
+            self.t0 = time.monotonic()
+            self.given = 0
+
+        def get_read_available(self):
+            return int((time.monotonic() - self.t0) * 1000) - self.given
+
+        def read(self, n, exception_on_overflow=False):
+            self.given += n
+            return bytes(4 * n)
+
+        def stop_stream(self):
+            pass
+
+        def close(self):
+            pass
+
+    class PA:
+        paWASAPI = 13
+        paInt16 = 8
+        paContinue = 0
+
+        class PyAudio:
+            def get_default_wasapi_loopback(self):
+                return {"defaultSampleRate": 48000, "maxInputChannels": 2, "index": 1}
+
+            def get_host_api_info_by_type(self, _):
+                return {"defaultOutputDevice": 0}
+
+            def get_device_info_by_index(self, _):
+                return {"maxOutputChannels": 2, "defaultSampleRate": 48000, "index": 0}
+
+            def open(self, **kw):
+                return Stream()
+
+            def terminate(self):
+                pass
+
+    import sys as _sys
+    monkeypatch.setitem(_sys.modules, "pyaudiowpatch", PA)
+    dev = audio.LoopbackDevice("Hoparlör", 1, 48000, 2)
+    ls = audio.LoopbackStream(dev, "kanal")
+    ls._pipe = Pipe()
+    ls.pacer.start_at = time.monotonic()
+    t = threading.Thread(target=ls._capture, args=(threading.Event(),))
+    t.start()
+    time.sleep(1.0)
+    ls._stop.set()
+    t.join(2)
+    secs = sum(written) / (48000 * 4)
+    assert 0.6 < secs < 1.3, secs               # ~1 sn ses (gelen yalnız ~0,02 sn)
+    assert ls.pacer.padded > 0
+
+
+def test_stderr_lines_split_on_carriage_return():
+    import io
+
+    from ekran.recorder.engine import _lines
+
+    data = b"Input #0\nframe=  1 time=00:00:00.10\rframe=  2 time=00:00:00.20\rPress [q]\n" + b"x" * 5000
+    assert list(_lines(io.BytesIO(data))) == [
+        b"Input #0\n", b"frame=  1 time=00:00:00.10\r", b"frame=  2 time=00:00:00.20\r", b"Press [q]\n",
+        b"x" * 5000]
+
+
+def test_duration_counts_from_input_open():
+    import io
+
+    from ekran.recorder.engine import Recorder
+
+    rec = Recorder.__new__(Recorder)
+    rec._stop_at, rec._q_sent, rec.mic_level = 0.3, False, None
+    rec._timer_cancel = threading.Event()
+    rec._stderr_chunks = []
+    sent = []
+    rec._send_quit = lambda: sent.append(time.monotonic())
+
+    class P:
+        stderr = io.BytesIO(b"ffmpeg version x\nInput #0, gdigrab, from 'desktop':\n  Duration: N/A\n")
+
+    rec._proc = P()
+    t0 = time.monotonic()
+    rec._drain_stderr()
+    assert rec._timer_cancel.is_set() and rec._stop_at is None and not sent
+    end = time.monotonic() + 3
+    while not sent and time.monotonic() < end:
+        time.sleep(0.02)
+    assert len(sent) == 1 and 0.25 < sent[0] - t0 < 1.5  # yük altında geç uyanabilir

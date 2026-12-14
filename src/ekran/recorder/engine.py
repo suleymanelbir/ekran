@@ -269,6 +269,29 @@ def _build_with_audio(
     return cmd
 
 
+STARTUP_WAIT = 20.0  # ilerleme satırı hiç gelmezse süreden bu kadar sonra yine durdur
+
+
+def _lines(stream):
+    """\n ya da \r ile biten satırlar (FFmpeg ilerleme satırını \r ile yeniler)."""
+    buf = b""
+    while chunk := stream.read1(4096) if hasattr(stream, "read1") else stream.read(1):
+        buf += chunk
+        *done, buf = re.split(rb"(?<=[\r\n])", buf)
+        yield from (x for x in done if x)
+    if buf:
+        yield buf
+
+
+def error_tail(log: str, limit: int = 8) -> str:
+    """Hata mesajı için FFmpeg çıktısının özü: kodlayıcı istatistikleri değil, hata satırları."""
+    lines = [x for x in log.strip().splitlines()
+             if x.strip() and not re.match(r"\[(libx264|aac|h264_\w+|hevc_\w+) @ [0-9a-fx]+\]", x)]
+    errors = [x for x in lines if re.search(r"error|failed|invalid|could not|cannot|unable", x, re.IGNORECASE)]
+    picked = errors[-limit:] or lines[-limit:]
+    return "\n".join(picked)
+
+
 def _parse_stats(log: str) -> tuple[int | None, int | None, int | None]:
     """Son ilerleme satırından (kare, atlanan, tekrarlanan)."""
     frames = dup = drop = None
@@ -306,7 +329,9 @@ class Recorder:
         self.plan = self._with_audio(self._plan())
         self._proc: subprocess.Popen[bytes] | None = None
         self._loopback: audio_mod.LoopbackStream | None = None
-        self._timer: threading.Timer | None = None
+        self._timer: threading.Thread | None = None
+        self._timer_cancel = threading.Event()
+        self._stop_at: float | None = None  # sesli kayıtta: görüntü girişi açılınca bu kadar sn sonra dur
         self._q_sent = False
         self._stdin_lock = threading.Lock()
         self.mic_level: float | None = None   # son ölçülen mikrofon seviyesi (dBFS)
@@ -472,9 +497,14 @@ class Recorder:
         if self._loopback:
             self._loopback.start()
         if p.has_audio and self.opts.duration:
-            # Sesli kayıtta -t kullanılamıyor (duvar saati zaman damgaları); süreyi biz uygularız
-            self._timer = threading.Timer(self.opts.duration, self._send_quit)
-            self._timer.daemon = True
+            # Sesli kayıtta -t kullanılamıyor (duvar saati zaman damgaları); süreyi biz uygularız.
+            # Saat görüntü girişi açılınca ("Input #0") başlar: ağır yükte FFmpeg'in açılışı saniyeler
+            # sürebildiği için başlatma anından saymak kaydı kısa bırakıyordu. İlerleme satırındaki
+            # "time=" de olmaz: kodlama geride kalınca yakalanandan az gösterir, kayıt uzar.
+            self._stop_at = self.opts.duration
+            self._timer = threading.Thread(target=self._quit_after,
+                                           args=(self.opts.duration + STARTUP_WAIT,),
+                                           name="ekran-sure", daemon=True)  # ilerleme gelmezse yedek
             self._timer.start()
 
     def _write_stdin(self, data: bytes) -> bool:
@@ -504,22 +534,31 @@ class Recorder:
             return True
         return False
 
+    def _quit_after(self, seconds: float, cancel: threading.Event | None = None) -> None:
+        if not (cancel or self._timer_cancel).wait(seconds):
+            self._send_quit()
+
     def _drain_stderr(self) -> None:
         stream = self._proc.stderr if self._proc else None
         if stream is None:
             return
-        # Satır satır: seviye satırları saklanmaz (uzun kayıtta günlük şişmesin), değeri tutulur
-        for line in iter(stream.readline, b""):
+        # Satır satır (\r ile biten ilerleme satırları dahil): seviye satırları saklanmaz
+        # (uzun kayıtta günlük şişmesin), değeri tutulur
+        for line in _lines(stream):
             if b"Parsed_ametadata" in line:
                 if m := _LEVEL_RE.search(line):
                     v = m.group(1)
                     self.mic_level = -120.0 if v.endswith(b"inf") else max(-120.0, float(v))
                 continue
+            if self._stop_at is not None and line.startswith(b"Input #0"):
+                seconds, self._stop_at = self._stop_at, None
+                self._timer_cancel.set()  # yedek zamanlayıcı gerekmedi
+                threading.Thread(target=self._quit_after, args=(seconds, threading.Event()),
+                                 name="ekran-sure", daemon=True).start()
             self._stderr_chunks.append(line)
 
     def _close_audio(self) -> None:
-        if self._timer:
-            self._timer.cancel()
+        self._timer_cancel.set()
         if self._loopback:
             self._loopback.close()
             if self._loopback.error:
@@ -564,7 +603,7 @@ class Recorder:
             cut_at=self._cut_at,
         )
         if result.returncode != 0 or not self.output.is_file():
-            tail = "\n".join(log.strip().splitlines()[-8:])
+            tail = error_tail(log)
             raise RecorderError(t(f"FFmpeg hata verdi (kod {result.returncode}):\n{tail}",
                                    f"FFmpeg failed (code {result.returncode}):\n{tail}"))
         return result
