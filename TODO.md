@@ -101,6 +101,19 @@
 
 ## Test notları
 
+### 2026-12-14 — 0.5.0: İngilizce arayüz, güncelleme bildirimi, winget
+
+- **Dil:** `i18n.t(tr, en)`; metin ve karşılığı yan yana. Dil sırası: `EKRAN_LANG` → `ayarlar.json` `language`
+  → Windows arayüz dili. Testler `EKRAN_LANG=tr` ile (conftest). İngilizce görünüm: ayarlar, kayıt kartı,
+  kayıt çubuğu ve Hakkında ekran dışında görüntüye alınıp bakıldı; taşma yok. CLI `--help` İngilizce.
+  `projects.json`'da `_en` alanları; README bölümü ve kurucu metni `load_projects(lang="tr")` ile Türkçe kalır.
+- **Kurucu:** `english` + `turkish`, dil sorulmaz (Windows dili; Türkçe değilse İngilizce). `AppPublisher` eklendi.
+- **Güncelleme:** `update.py`; açılıştan 30 sn sonra ve saatte bir "24 saat geçti mi" bakılır. Canlı GitHub
+  API'den 0.4.0 doğru okundu. Testler ağa çıkmaz (conftest `fetch_latest`'i engeller).
+- **winget:** `packaging/winget/` manifestleri `winget validate` ile geçti; winget-pkgs'e gönderilmedi.
+- [ ] winget-pkgs'e pull request (kullanıcının GitHub hesabıyla)
+- [ ] Kurucuyu İngilizce Windows'ta dene (bu makine Türkçe)
+
 ### 2026-12-14 — GitHub Actions
 
 - [x] Her push'ta Windows'ta ruff + pytest (`.github/workflows/ci.yml`).
