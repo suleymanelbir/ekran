@@ -70,7 +70,12 @@
   "yalnız kısayollar" kipi düz yazıyı ve AltGr karakterlerini göstermez.
 - [ ] Tuş gösterimini yönetici olarak çalışan bir pencere öndeyken dene (UIPI: düşük düzey kancalar
   yüksek bütünlüklü pencerelerin girişini görür mü?)
-- [ ] Pencere seçici (tıklanan pencereyi kaydet)
+- [x] **Pencere seçici**: Ctrl+Shift+E / tepside "Pencere kaydet". Görünür pencereler Z sırasıyla
+  (DWM gerçek sınırı, gizli/araç/kabuk pencereleri hariç), üzerine gelince vurgu + başlık + boyut;
+  tıklanan pencere öne gelir, merkezinin olduğu monitörle kırpılıp alan olarak kaydedilir.
+- [ ] Pencere taşınınca kaydın onu izlemesi (Windows Graphics Capture / gfxcapture ile pencere yakalama)
+- [ ] Test turunda bir kez Python çöktü, bir kez de tur asılı kaldı; 5 tekrarda yeniden üretilemedi.
+  faulthandler açık; tekrarlarsa yığın izine bak.
 - [x] **Ayarlar penceresi**: kayıt klasörü, kalite (Düşük/Orta/Yüksek = CRF 30/23/18), iki kısayol, ses.
   `%APPDATA%\ekran\ayarlar.json` dosyasına yazılıyor.
 - [ ] Ayarlara fps ve fare imleci seçenekleri

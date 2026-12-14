@@ -58,7 +58,7 @@ def config_dir() -> Path:
 SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
-    "audio", "quality", "hotkey", "region_hotkey", "output_dir",
+    "audio", "quality", "hotkey", "region_hotkey", "window_hotkey", "output_dir",
     "webhook_url", "webhook_token", "show_keys", "share_target",
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
@@ -74,6 +74,8 @@ AUDIO_MODES = ("none", "mic", "system", "both")
 QUALITY_CRF = {"low": 30, "medium": 23, "high": 18}
 DEFAULT_HOTKEY = "Ctrl+Shift+R"
 DEFAULT_REGION_HOTKEY = "Ctrl+Shift+A"  # A: Alan
+# Ctrl+Shift+W tarayıcılarda pencere kapatır; onun yerine E
+DEFAULT_WINDOW_HOTKEY = "Ctrl+Shift+E"
 
 
 @dataclass
@@ -81,6 +83,7 @@ class Settings:
     output_dir: Path = field(default_factory=lambda: videos_dir() / "ekran")
     hotkey: str = DEFAULT_HOTKEY             # tam ekran kaydı başlat/durdur
     region_hotkey: str = DEFAULT_REGION_HOTKEY  # alan seçip kaydet (kayıttayken durdurur)
+    window_hotkey: str = DEFAULT_WINDOW_HOTKEY  # pencere seçip kaydet (kayıttayken durdurur)
     fps: int = 30
     audio: str = "system"  # none | mic | system | both
     quality: str = "medium"  # low | medium | high

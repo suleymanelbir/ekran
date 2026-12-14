@@ -3,7 +3,7 @@
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
 > Durum: erken sürüm (0.1.0). Tepsi uygulaması, alan seçici, komut satırı ve
-> kurucu (setup.exe / portable zip) webhook (n8n) paylaşımı ve GIF çalışıyor; pencere seçici henüz yok.
+> kurucu (setup.exe / portable zip) pencere seçici, GIF, bulanıklaştırma, tuş/tıklama gösterimi ve paylaşım (webhook, MinIO/S3, SFTP) çalışıyor.
 
 ## Kurulum
 
@@ -45,6 +45,9 @@ Tepsi uygulaması:
 - `Ctrl+Shift+R` ya da tepsi simgesine sol tık: tam ekran kaydını başlat / durdur
 - `Ctrl+Shift+A` ya da tepside **Alan kaydet**: ekran kararır, kaydedilecek alanı fareyle seç
   (tıklamak o ekranın tamamını seçer, Esc iptal eder). Kayıttayken aynı kısayol durdurur.
+- `Ctrl+Shift+E` ya da tepside **Pencere kaydet**: imlecin altındaki pencere aydınlanır; tıklanan
+  pencere öne gelir ve alanı kaydedilir (boş yere tıklamak o ekranın tamamı). Pencere kayıt
+  sırasında taşınırsa alan yerinde kalır.
 - Kayıt sürerken ekranın üstünde süre ve **Durdur** düğmesi olan bir çubuk durur
   (sürüklenebilir, videoya girmez)
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);

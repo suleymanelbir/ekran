@@ -174,7 +174,7 @@ def test_settings_dialog_rejects_same_hotkeys(qapp, tmp_path):
     dlg = SettingsDialog(Settings(output_dir=tmp_path))
     dlg.hk_region.set_value(dlg.hk_full.value)
     dlg._save()
-    assert dlg.result_settings is None and "aynı" in dlg.error.text()
+    assert dlg.result_settings is None and "farklı" in dlg.error.text()
 
 
 # --- tepsi ----------------------------------------------------------------

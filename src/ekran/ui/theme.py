@@ -266,6 +266,16 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         p.setBrush(c)
         for x, y in ((0.14, 0.22), (0.86, 0.22), (0.14, 0.78), (0.86, 0.78)):
             p.drawEllipse(QPointF(s * x, s * y), s * 0.08, s * 0.08)
+    elif kind == "window":
+        # başlık çubuklu pencere
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(QRectF(s * 0.12, s * 0.2, s * 0.76, s * 0.6), s * 0.08, s * 0.08)
+        p.drawLine(QPointF(s * 0.12, s * 0.36), QPointF(s * 0.88, s * 0.36))
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        for x in (0.2, 0.28):
+            p.drawEllipse(QPointF(s * x, s * 0.28), s * 0.03, s * 0.03)
     elif kind == "gif":
         # film karesi: çerçeve + iki yanda delikler
         p.setPen(pen)

@@ -198,9 +198,11 @@ class SettingsDialog(QDialog):
         grid.setVerticalSpacing(8)
         self.hk_full = HotkeyButton(self.draft.hotkey)
         self.hk_region = HotkeyButton(self.draft.region_hotkey)
+        self.hk_window = HotkeyButton(self.draft.window_hotkey)
         for i, (label, btn) in enumerate(
             (("Tam ekran kaydı başlat / durdur", self.hk_full),
-             ("Alan seçip kaydet", self.hk_region))
+             ("Alan seçip kaydet", self.hk_region),
+             ("Pencere seçip kaydet", self.hk_window))
         ):
             grid.addWidget(QLabel(label), i, 0)
             grid.addWidget(btn, i, 1)
@@ -492,8 +494,9 @@ class SettingsDialog(QDialog):
         self.error.setText(text)
 
     def _validate(self) -> bool:
-        if self.hk_full.value.lower() == self.hk_region.value.lower():
-            self.error.setText("İki kısayol aynı olamaz.")
+        keys = [b.value.lower() for b in (self.hk_full, self.hk_region, self.hk_window)]
+        if len(set(keys)) != len(keys):
+            self.error.setText("Kısayollar birbirinden farklı olmalı.")
             return False
         if self.share_enabled.isChecked():
             try:
@@ -517,6 +520,7 @@ class SettingsDialog(QDialog):
             quality=self.selected_quality(),
             hotkey=self.hk_full.value,
             region_hotkey=self.hk_region.value,
+            window_hotkey=self.hk_window.value,
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),
