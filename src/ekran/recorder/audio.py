@@ -143,6 +143,152 @@ def new_pipe_path() -> str:
     return rf"\\.\pipe\ekran_ses_{os.getpid()}_{next(_pipe_counter)}"
 
 
+# --- varsayılan hoparlör değişimi ----------------------------------------
+
+
+def default_render_id() -> str | None:
+    """Windows'un varsayılan çalma aygıtının kimliği (Core Audio, IMMDeviceEnumerator).
+
+    Çağıran iş parçacığında COM'u (MTA) başlatır; PortAudio'nun iş parçacığından çağırma.
+    """
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    import uuid
+    from ctypes import POINTER, byref, c_void_p, c_wchar_p
+
+    ole32 = ctypes.windll.ole32
+    ole32.CoInitializeEx(None, 0)  # zaten başlatılmışsa S_FALSE; sorun değil
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("b", ctypes.c_ubyte * 16)]
+
+    def guid(text: str) -> GUID:
+        g = GUID()
+        ctypes.memmove(byref(g), uuid.UUID(text).bytes_le, 16)
+        return g
+
+    clsid = guid("BCDE0395-E52F-467C-8E3D-C4579291692E")  # MMDeviceEnumerator
+    iid = guid("A95664D2-9614-4F35-A746-DE8DB63617E6")    # IMMDeviceEnumerator
+    enum = c_void_p()
+    if ole32.CoCreateInstance(byref(clsid), None, 0x17, byref(iid), byref(enum)) != 0 or not enum:
+        return None
+
+    def method(obj: c_void_p, index: int, *argtypes):
+        vtbl = ctypes.cast(obj, POINTER(POINTER(c_void_p))).contents
+        return ctypes.WINFUNCTYPE(ctypes.c_long, c_void_p, *argtypes)(vtbl[index])
+
+    device = c_void_p()
+    try:
+        # GetDefaultAudioEndpoint(eRender=0, eConsole=0)
+        if method(enum, 4, ctypes.c_int, ctypes.c_int, POINTER(c_void_p))(
+                enum, 0, 0, byref(device)) != 0 or not device:
+            return None
+        ident = c_wchar_p()
+        try:
+            if method(device, 5, POINTER(c_wchar_p))(device, byref(ident)) != 0:  # GetId
+                return None
+            value = ident.value
+            ole32.CoTaskMemFree(ident)
+            return value
+        finally:
+            method(device, 2)(device)  # Release
+    finally:
+        method(enum, 2)(enum)
+
+
+class DefaultDeviceWatcher:
+    """Varsayılan hoparlörü saniyede bir yoklar; değişince `changed` olayını kurar."""
+
+    def __init__(self, interval: float = 1.0, probe=default_render_id):
+        self.interval = interval
+        self._probe = probe
+        self.changed = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.current: str | None = None
+
+    def start(self) -> None:
+        try:
+            self.current = self._probe()
+        except OSError:
+            self.current = None
+        self._thread = threading.Thread(target=self._run, name="ekran-aygit", daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.interval):
+            try:
+                now = self._probe()
+            except OSError:
+                continue
+            if now and now != self.current:
+                log.info("Varsayılan hoparlör değişti")
+                self.current = now
+                self.changed.set()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+
+class PcmConverter:
+    """s16 PCM'i (kanal sayısı, örnekleme hızı) hedef biçime çevirir; parçalar arası durumlu.
+
+    Aygıt değişince yeni hoparlörün biçimi FFmpeg'e söylenenden farklı olabilir.
+    Doğrusal ara değerleme yeterli: konuşma ve sistem sesleri için duyulur fark yok.
+    """
+
+    def __init__(self, in_rate: int, in_ch: int, out_rate: int, out_ch: int):
+        self.in_rate, self.in_ch, self.out_rate, self.out_ch = in_rate, in_ch, out_rate, out_ch
+        self._pos = 0.0           # bir sonraki çıktı örneğinin girişteki konumu
+        self._last: list[int] | None = None  # önceki parçanın son karesi (sınırda ara değer için)
+
+    @property
+    def identity(self) -> bool:
+        return self.in_rate == self.out_rate and self.in_ch == self.out_ch
+
+    def _channels(self, frame: list[int]) -> list[int]:
+        if self.in_ch == self.out_ch:
+            return frame
+        if self.out_ch == 1:
+            return [sum(frame) // len(frame)]
+        if self.in_ch == 1:
+            return frame * self.out_ch
+        # çok kanallıdan stereoya: ilk iki kanal (ön sol/sağ); az kanaldan çoğa: tekrar
+        out = frame[: self.out_ch]
+        while len(out) < self.out_ch:
+            out.append(frame[len(out) % len(frame)])
+        return out
+
+    def convert(self, data: bytes) -> bytes:
+        if self.identity:
+            return data
+        from array import array
+
+        src = array("h")
+        src.frombytes(data[: len(data) - len(data) % (2 * self.in_ch)])
+        n = len(src) // self.in_ch
+        frames = [self._channels(list(src[i * self.in_ch:(i + 1) * self.in_ch])) for i in range(n)]
+        if self.in_rate == self.out_rate:
+            out = array("h", [v for f in frames for v in f])
+            return out.tobytes()
+        prev = self._last or (frames[0] if frames else [0] * self.out_ch)
+        seq = [prev, *frames]  # seq[k] girişteki (k-1). kare
+        step = self.in_rate / self.out_rate
+        out = array("h")
+        pos = self._pos  # seq[1]'e göre konum (0 = bu parçanın ilk karesi)
+        while pos < n - 1 + 1e-9 and n:
+            k = int(pos + 1)          # seq indeksi (pos -1..)
+            t = pos + 1 - k
+            a, b = seq[k], seq[min(k + 1, len(seq) - 1)]
+            out.extend(int(a[c] + (b[c] - a[c]) * t) for c in range(self.out_ch))
+            pos += step
+        self._pos = pos - n
+        if frames:
+            self._last = frames[-1]
+        return out.tobytes()
+
+
 # --- adlandırılmış kanal + loopback akışı ---------------------------------
 
 
@@ -214,6 +360,7 @@ class LoopbackStream:
         self._stop = threading.Event()
         self.error: str | None = None
         self.bytes_written = 0
+        self.switches = 0  # kayıt sırasında kaç kez yeni hoparlöre geçildi
 
     def open(self) -> None:
         self._pipe = _NamedPipe(self.path)
@@ -223,16 +370,53 @@ class LoopbackStream:
         self._thread.start()
 
     def _run(self) -> None:
-        import pyaudiowpatch as pa
-
-        d = self.device
-        frames = d.rate * CHUNK_MS // 1000
-        p = pa.PyAudio()
-        keepalive = stream = None
         try:
             self._pipe.connect()
             if self._stop.is_set():
                 return
+            watcher = DefaultDeviceWatcher()
+            watcher.start()
+            try:
+                while not self._stop.is_set():
+                    switched = self._capture(watcher.changed)
+                    if not switched:
+                        break
+                    watcher.changed.clear()
+                    self.switches += 1
+                    log.info("Sistem sesi yeni hoparlöre geçiyor")
+                    self._stop.wait(0.2)  # aygıt hata verip duruyorsa döngü işlemciyi yemesin
+            finally:
+                watcher.stop()
+        except OSError as e:
+            # FFmpeg kapanınca kanal kapanır (109 kırık kanal, 232 kanal kapanıyor): normal bitiş
+            if self._stop.is_set() or e.errno in (109, 232):
+                log.info("Sistem sesi akışı bitti")
+            else:
+                self.error = str(e)
+                log.warning("Sistem sesi akışı kesildi: %s", e)
+
+    def _capture(self, device_changed: threading.Event) -> bool:
+        """Varsayılan hoparlörü yakala; aygıt değişirse True döner (yeniden açılmalı).
+
+        Her açılışta yeni PyAudio: PortAudio aygıt listesini ancak yeniden başlatılınca yeniler.
+        """
+        import pyaudiowpatch as pa
+
+        target = self.device  # FFmpeg'e söylenen biçim (kanal açıkken değişemez)
+        p = pa.PyAudio()
+        keepalive = stream = None
+        try:
+            try:
+                info = p.get_default_wasapi_loopback()
+            except (OSError, LookupError):
+                info = None
+            if info is None:
+                # Hoparlör yok (ör. çıkarıldı): değişmesini bekle, bu arada aresample sessizlik koyar
+                device_changed.wait(1.0)
+                return not self._stop.is_set()
+            rate, ch = int(info["defaultSampleRate"]), max(1, int(info["maxInputChannels"]))
+            conv = PcmConverter(rate, ch, target.rate, target.channels)
+            frames = rate * CHUNK_MS // 1000
             # Hoparlöre sessizlik: loopback hiç susmasın
             out = p.get_device_info_by_index(
                 p.get_host_api_info_by_type(pa.paWASAPI)["defaultOutputDevice"]
@@ -246,25 +430,32 @@ class LoopbackStream:
             keepalive = p.open(format=pa.paInt16, channels=out_ch, rate=int(out["defaultSampleRate"]),
                                output=True, output_device_index=out["index"],
                                frames_per_buffer=frames, stream_callback=feed)
-            stream = p.open(format=pa.paInt16, channels=d.channels, rate=d.rate, input=True,
-                            input_device_index=d.index, frames_per_buffer=frames)
+            stream = p.open(format=pa.paInt16, channels=ch, rate=rate, input=True,
+                            input_device_index=int(info["index"]), frames_per_buffer=frames)
+            if not conv.identity:
+                log.info("Hoparlör biçimi %d Hz/%d kanal; %d Hz/%d kanala çevriliyor",
+                         rate, ch, target.rate, target.channels)
             while not self._stop.is_set():
-                data = stream.read(frames, exception_on_overflow=False)
+                if device_changed.is_set():
+                    return True
+                try:
+                    data = stream.read(frames, exception_on_overflow=False)
+                except OSError as e:
+                    if self._stop.is_set():
+                        return False
+                    # aygıt kayboldu (kulaklık çıkarıldı): yeniden açmayı dene
+                    log.info("Loopback okunamadı (%s); yeniden açılıyor", e)
+                    return True
+                data = conv.convert(data)
                 self._pipe.write(data)
                 self.bytes_written += len(data)
-        except OSError as e:
-            # FFmpeg kapanınca kanal kapanır (109 kırık kanal, 232 kanal kapanıyor): normal bitiş
-            if self._stop.is_set() or e.errno in (109, 232):
-                log.info("Sistem sesi akışı bitti")
-            else:
-                self.error = str(e)
-                log.warning("Sistem sesi akışı kesildi: %s", e)
+            return False
         finally:
-            for s in (stream, keepalive):
-                if s is not None:
+            for st in (stream, keepalive):
+                if st is not None:
                     try:
-                        s.stop_stream()
-                        s.close()
+                        st.stop_stream()
+                        st.close()
                     except OSError:
                         pass
             p.terminate()

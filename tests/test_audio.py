@@ -142,3 +142,76 @@ def test_bar_mic_indicator(qapp):
     bar.set_audio(system=False, mic=True)
     assert bar.mic_chip.isVisibleTo(bar) and not bar.speaker.isVisibleTo(bar)
     bar.close()
+
+
+# --- hoparlör değişimi ------------------------------------------------------
+
+import threading
+from array import array
+
+from ekran.recorder.audio import DefaultDeviceWatcher, PcmConverter
+
+
+def _pcm(samples):
+    return array("h", samples).tobytes()
+
+
+def _samples(data):
+    a = array("h")
+    a.frombytes(data)
+    return list(a)
+
+
+def test_converter_identity_passthrough():
+    c = PcmConverter(48000, 2, 48000, 2)
+    data = _pcm([1, 2, 3, 4])
+    assert c.identity and c.convert(data) is data
+
+
+def test_converter_channels():
+    assert _samples(PcmConverter(48000, 1, 48000, 2).convert(_pcm([5, -7]))) == [5, 5, -7, -7]
+    assert _samples(PcmConverter(48000, 2, 48000, 1).convert(_pcm([10, 20, -4, 0]))) == [15, -2]
+    # 5.1 → stereo: ön sol/sağ
+    assert _samples(PcmConverter(48000, 6, 48000, 2).convert(_pcm([1, 2, 3, 4, 5, 6]))) == [1, 2]
+
+
+def test_converter_rate_keeps_duration_over_many_chunks():
+    # 44,1 kHz mono 10 ms'lik parçalar → 48 kHz stereo: 10 saniyede kayma olmamalı
+    c = PcmConverter(44100, 1, 48000, 2)
+    total = 0
+    for i in range(1000):
+        chunk = _pcm([(i * 441 + k) % 2000 - 1000 for k in range(441)])
+        total += len(c.convert(chunk)) // 4
+    assert abs(total - 480000) <= 2
+
+
+def test_converter_rate_interpolates_smoothly():
+    # doğrusal rampa, yarıya indirilince yine rampa kalmalı
+    c = PcmConverter(48000, 1, 24000, 1)
+    out = _samples(c.convert(_pcm(list(range(0, 960, 2)))))
+    assert out[:5] == [0, 4, 8, 12, 16]
+
+
+def test_watcher_detects_change():
+    ids = iter(["A", "A", "B", "B"])
+    w = DefaultDeviceWatcher(interval=0.01, probe=lambda: next(ids, "B"))
+    w.start()
+    assert w.changed.wait(2)
+    assert w.current == "B"
+    w.stop()
+
+
+def test_watcher_ignores_errors_and_none():
+    calls = []
+
+    def probe():
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError("geçici")
+        return None if len(calls) > 2 else "A"
+
+    w = DefaultDeviceWatcher(interval=0.01, probe=probe)
+    w.start()
+    threading.Event().wait(0.15)
+    w.stop()
+    assert not w.changed.is_set() and len(calls) > 3

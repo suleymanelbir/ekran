@@ -43,8 +43,10 @@
 - [ ] **Mikrofon yolunu gerçek bir mikrofonla dene** (bu makinede kayıt aygıtı yok; yalnız birim testleri var).
   `both` (amix) da mikrofonsuz denenemedi.
 - [ ] Mikrofon için ses seviyesi göstergesi (çubuktaki etikette canlı seviye) ve sessize alma düğmesi.
-- [ ] Varsayılan hoparlör kayıt sırasında değişirse (kulaklık takılırsa) loopback eski aygıtta kalıyor;
-  aygıt değişimini izleyip yeniden bağlanmak gerekebilir.
+- [x] **Kayıt sırasında varsayılan hoparlör değişirse** (kulaklık takıldı/çıkarıldı) sistem sesi yeni aygıta
+  geçiyor: Core Audio'dan (IMMDeviceEnumerator) saniyede bir varsayılan aygıt kimliği okunuyor; değişince
+  loopback yeniden açılıyor, biçim farklıysa (Hz / kanal) FFmpeg'e söylenen biçime çevriliyor.
+- [ ] Hoparlör değişimini gerçek bir kulaklıkla dene (yalnız zorlanmış değişimle sınandı).
 
 ### Arayüz
 
@@ -87,6 +89,12 @@
 - [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-14 — Hoparlör değişimi
+
+- Gözcüye kaydın 2. saniyesinde farklı aygıt kimliği döndürtüldü: 5 sn'lik sesli kayıtta 1 geçiş, hata yok,
+  ses 5,25 sn / görüntü 5,27 sn (kesinti yok). Normal sesli kayıt (değişimsiz) da yeniden denendi.
+- Dönüştürücü: 44,1 kHz mono → 48 kHz stereo 1000 parçada ±2 örnek; 5.1 → stereo; doğrusal ara değer.
 
 ### 2026-12-14 — MinIO / S3 ve SFTP
 
