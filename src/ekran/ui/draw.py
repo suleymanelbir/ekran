@@ -4,7 +4,9 @@ Tuval kaydedilen alanın üstünde saydam bir penceredir ve videoya girer; araç
 dışlanır. Çizim kipinde fare tuvale gider (alttaki uygulamalara tıklanmaz); kipten çıkınca çizimler
 ekranda kalır ama tıklamalar alttaki uygulamaya geçer. Temizle ya da kayıt bitince silinir.
 
-Kısayollar (çizim kipinde): P kalem · A ok · B kutu · Ctrl+Z geri al · Delete temizle · Esc bitir.
+Çizimden çıkış: Esc (çizim kipinde sistem genelinde dinlenir; odak nerede olursa olsun çalışır),
+sağ tık, araç çubuğunda Bitti ya da çizim kısayolu / kayıt çubuğundaki kalem.
+Öbür tuşlar (tuval odaktayken): P kalem · A ok · B kutu · Ctrl+Z geri al · Delete temizle.
 """
 
 from __future__ import annotations
@@ -18,10 +20,12 @@ from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QWidget
 
 from ekran.i18n import t
 from ekran.ui import theme
+from ekran.ui.hotkey import GlobalHotkey
 
 TOOLS = ("pen", "arrow", "box")
 COLORS = ("#e5484d", "#ffd60a", "#30d158", "#0a84ff", "#ffffff")
 WIDTH = 5
+ESC_HOTKEY_ID = 7  # tepsideki kısayollar 1–6
 
 
 @dataclass
@@ -115,7 +119,7 @@ class DrawCanvas(QWidget):
         if not self.drawing:
             return
         if e.button() == Qt.RightButton:
-            self.undo()
+            self.finished.emit()  # sağ tık: çizimden çık
             return
         if e.button() == Qt.LeftButton:
             p = e.position()
@@ -225,15 +229,15 @@ class DrawToolbar(theme.FloatingCard):
             row.addWidget(b)
         row.addSpacing(6)
         self.undo_btn = QPushButton(t("Geri al", "Undo"))
-        self.undo_btn.setToolTip(t("Son çizimi sil (Ctrl+Z, sağ tık)", "Remove the last drawing (Ctrl+Z, right-click)"))
+        self.undo_btn.setToolTip(t("Son çizimi sil (Ctrl+Z)", "Remove the last drawing (Ctrl+Z)"))
         self.undo_btn.clicked.connect(canvas.undo)
         self.clear_btn = QPushButton(t("Temizle", "Clear"))
         self.clear_btn.setToolTip(t("Bütün çizimleri sil (Delete)", "Remove all drawings (Delete)"))
         self.clear_btn.clicked.connect(canvas.clear)
-        self.done_btn = QPushButton(t("Bitti", "Done"))
+        self.done_btn = QPushButton(t("Bitti  ·  Esc", "Done  ·  Esc"))
         self.done_btn.setObjectName("primary")
-        self.done_btn.setToolTip(t("Çizimden çık; çizimler ekranda kalır (Esc)",
-                                     "Leave drawing mode; drawings stay on screen (Esc)"))
+        self.done_btn.setToolTip(t("Çizimden çık; çizimler ekranda kalır (Esc ya da sağ tık)",
+                                     "Leave drawing mode; drawings stay on screen (Esc or right-click)"))
         self.done_btn.clicked.connect(on_done)
         for b in (self.undo_btn, self.clear_btn, self.done_btn):
             if b is not self.done_btn:
@@ -270,6 +274,7 @@ class DrawOverlay(QObject):
         self.canvas: DrawCanvas | None = None
         self.toolbar: DrawToolbar | None = None
         self.area = QRect()
+        self.esc: GlobalHotkey | None = None  # yalnız çizim kipinde kayıtlı
 
     @property
     def drawing(self) -> bool:
@@ -289,6 +294,7 @@ class DrawOverlay(QObject):
             self.area = QRect(area)
             self.canvas.setGeometry(self.area)
         self.canvas.set_drawing(on)
+        self._set_esc(on)
         if on:
             self.toolbar.adjustSize()
             x = self.area.center().x() - self.toolbar.width() // 2
@@ -300,9 +306,21 @@ class DrawOverlay(QObject):
             self.toolbar.hide()
         self.mode_changed.emit(on)
 
+    def _set_esc(self, on: bool) -> None:
+        """Esc'i çizim kipinde sistem genelinde al; kipten çıkınca öbür uygulamalara bırak."""
+        if self.esc is None:
+            self.esc = GlobalHotkey("Esc", ESC_HOTKEY_ID, allow_bare=True)
+            self.esc.activated.connect(lambda: self.set_drawing(False))
+        if on and not self.esc.registered:
+            self.esc.register()
+        elif not on:
+            self.esc.unregister()
+
     def stop(self) -> None:
         """Kayıt bitti: çizimleri sil, pencereleri kapat."""
         was = self.drawing
+        if self.esc:
+            self.esc.unregister()
         if self.canvas:
             self.canvas.close()
             self.canvas.deleteLater()

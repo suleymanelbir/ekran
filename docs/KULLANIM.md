@@ -62,9 +62,10 @@ Geliştirme ortamında: `.\.venv\Scripts\ekran-gui.exe`.
   kayıt bitince kapanır. "İlk bulunan kamera" ya da adıyla belirli bir kamera seçilebilir; boyut
   Küçük / Orta / Büyük.
 - **Ekrana çizim** (kayıt çubuğundaki kalem ya da `Ctrl+Shift+F8`): kaydedilen alanın üstüne kalem, ok ve
-  kutu çizilir; 5 renk. Çizimler videoya girer, araç çubuğu girmez. Çizim kipinde fare tuvale gider;
-  **Bitti** (ya da `Esc`) ile çıkınca çizimler ekranda kalır, tıklamalar yeniden uygulamalara geçer.
-  Çizim kipinde: `P` kalem, `A` ok, `B` kutu, `Ctrl+Z` ya da sağ tık geri al, `Delete` temizle.
+  kutu çizilir; 5 renk. Çizimler videoya girer, araç çubuğu girmez. Çizim kipinde fare tuvale gider.
+  Çıkmak için **`Esc`** (hangi pencere önde olursa olsun çalışır), **sağ tık**, araç çubuğunda **Bitti**
+  ya da `Ctrl+Shift+F8`. Çıkınca çizimler ekranda kalır, tıklamalar yeniden uygulamalara geçer.
+  Çizim kipinde: `P` kalem, `A` ok, `B` kutu, `Ctrl+Z` geri al, `Delete` temizle.
   Kayıt bitince çizimler silinir.
 - Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
   **Güncellemeleri denetle** düğmesi son sürümü hemen sorar.

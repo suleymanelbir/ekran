@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtTest import QTest
@@ -54,14 +55,14 @@ def test_canvas_tools_undo_clear(qapp):
         assert edge.blue() > 200 and edge.red() < 80
         QTest.keyClick(c, Qt.Key_Z, Qt.ControlModifier)
         assert [s.tool for s in c.shapes] == ["pen", "arrow"]
-        QTest.mouseClick(c, Qt.RightButton, pos=QPoint(10, 10))  # sağ tık: geri al
-        assert len(c.shapes) == 1
-        QTest.keyClick(c, Qt.Key_Delete)
-        assert c.shapes == []
         got = []
         c.finished.connect(lambda: got.append(1))
+        QTest.mouseClick(c, Qt.RightButton, pos=QPoint(10, 10))  # sağ tık: çizimden çık
+        assert got == [1] and len(c.shapes) == 2                # çizimler silinmez
+        QTest.keyClick(c, Qt.Key_Delete)
+        assert c.shapes == []
         QTest.keyClick(c, Qt.Key_Escape)
-        assert got == [1]
+        assert got == [1, 1]
     finally:
         c.close()
 
@@ -80,7 +81,12 @@ def test_canvas_leaves_drawings_click_through(qapp):
     c.close()
 
 
-def test_overlay_toggle_and_stop(qapp):
+def test_overlay_toggle_and_stop(qapp, monkeypatch):
+    from ekran.ui.hotkey import GlobalHotkey
+
+    # ekransız (offscreen) Qt'de gerçek kısayol kaydı olmaz: kaydı taklit et
+    monkeypatch.setattr(GlobalHotkey, "register", lambda self: setattr(self, "registered", True) or True)
+    monkeypatch.setattr(GlobalHotkey, "unregister", lambda self: setattr(self, "registered", False))
     o = DrawOverlay()
     modes = []
     o.mode_changed.connect(modes.append)
@@ -96,13 +102,19 @@ def test_overlay_toggle_and_stop(qapp):
     o.canvas.shapes.append(Shape("pen", COLORS[0], [QPointF(1, 1), QPointF(50, 50)]))
     o.canvas.changed.emit()
     assert o.toolbar.undo_btn.isEnabled()
+    assert o.esc.registered and o.esc.text == "Esc"  # çizim kipinde Esc her yerde çalışır
     o.toolbar.done_btn.click()
     assert not o.drawing and not o.toolbar.isVisible() and o.canvas.isVisible()
+    assert not o.esc.registered  # kipten çıkınca Esc öbür uygulamalara kalır
     o.toggle(area)
     assert o.drawing
+    o.esc.activated.emit()  # sistem genelindeki Esc
+    assert not o.drawing and not o.esc.registered
+    o.toggle(area)
     o.stop()
+    assert not o.esc.registered
     assert o.canvas is None and o.toolbar is None
-    assert modes == [True, False, True, False]
+    assert modes == [True, False, True, False, True, False]
 
 
 def test_tray_draw_only_while_recording(qapp, tmp_path, monkeypatch):
@@ -143,3 +155,12 @@ def test_settings_draw_hotkey(qapp):
     dlg._save()
     assert dlg.result_settings.draw_hotkey == "Ctrl+Alt+D"
     dlg.close()
+
+
+def test_bare_esc_hotkey_only_when_allowed():
+    from ekran.ui.hotkey import parse_hotkey
+
+    assert parse_hotkey("Esc", allow_bare=True) == (0, 0x1B)
+    assert parse_hotkey("Ctrl+Escape") == (0x0002, 0x1B)
+    with pytest.raises(ValueError):
+        parse_hotkey("Esc")  # kalıcı kısayollar değiştiricisiz olamaz

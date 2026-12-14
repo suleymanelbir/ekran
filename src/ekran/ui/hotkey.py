@@ -31,8 +31,11 @@ _MODS = {
 }
 
 
-def parse_hotkey(text: str) -> tuple[int, int]:
-    """'Ctrl+Shift+R' → (değiştiriciler, sanal tuş kodu)."""
+def parse_hotkey(text: str, allow_bare: bool = False) -> tuple[int, int]:
+    """'Ctrl+Shift+R' → (değiştiriciler, sanal tuş kodu).
+
+    `allow_bare`: değiştiricisiz tuşa izin ver (yalnız geçici kısayollar için, ör. çizim kipinde Esc).
+    """
     parts = [p.strip().lower() for p in text.split("+") if p.strip()]
     if not parts:
         raise ValueError(t("Kısayol boş.", "Shortcut is empty."))
@@ -42,10 +45,12 @@ def parse_hotkey(text: str) -> tuple[int, int]:
         if name not in _MODS:
             raise ValueError(t(f"Bilinmeyen değiştirici: {name}", f"Unknown modifier: {name}"))
         mods |= _MODS[name]
-    if not mods:
+    if not mods and not allow_bare:
         raise ValueError(t("Kısayolda en az bir değiştirici (Ctrl, Shift, Alt, Win) olmalı.",
                            "Shortcut needs at least one modifier (Ctrl, Shift, Alt, Win)."))
-    if len(key) == 1 and key.isascii() and key.isalnum():
+    if key in ("esc", "escape"):
+        vk = 0x1B  # VK_ESCAPE
+    elif len(key) == 1 and key.isascii() and key.isalnum():
         vk = ord(key.upper())
     elif key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
         vk = 0x70 + int(key[1:]) - 1  # VK_F1 = 0x70
@@ -59,11 +64,11 @@ class GlobalHotkey(QWidget):
 
     activated = Signal()
 
-    def __init__(self, text: str, hotkey_id: int = 1):
+    def __init__(self, text: str, hotkey_id: int = 1, allow_bare: bool = False):
         super().__init__()
         self.text = text
         self._id = hotkey_id
-        self.mods, self.vk = parse_hotkey(text)
+        self.mods, self.vk = parse_hotkey(text, allow_bare)
         self.registered = False
 
     def set_text(self, text: str) -> bool:
