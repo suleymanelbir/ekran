@@ -8,12 +8,15 @@ from PySide6.QtCore import QObject, QRect, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
+from ekran import convert
 from ekran.config import DEFAULT_HOTKEY, DEFAULT_REGION_HOTKEY, Settings
+from ekran.ffmpeg import FFmpegNotFound
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
 from ekran.ui import theme
 from ekran.ui.about import AboutDialog
 from ekran.ui.controller import IDLE, RECORDING, STARTING, STOPPING, RecordingController
 from ekran.ui.hotkey import GlobalHotkey
+from ekran.ui.jobs import BackgroundJob
 from ekran.ui.notify import DoneToast, open_file
 from ekran.ui.overlay import RecordingBar, format_elapsed
 from ekran.ui.region import RegionFrame, RegionSelector
@@ -55,7 +58,7 @@ class TrayApp(QObject):
         self._toast: DoneToast | None = None
         self._settings_dlg: SettingsDialog | None = None
         self._about_dlg: AboutDialog | None = None
-        self._share_jobs: list[ShareJob] = []  # sürenler (çöp toplayıcı silmesin)
+        self._jobs: list = []  # süren arka plan işleri (çöp toplayıcı silmesin)
         self.selector = RegionSelector()
         self.selector.selected.connect(self._on_region_selected)
         self.frame = RegionFrame()
@@ -423,21 +426,20 @@ class TrayApp(QObject):
         toast = self._toast = DoneToast(result.path, duration, can_share)
         toast.destroyed.connect(lambda *_: self._toast is toast and setattr(self, "_toast", None))
         toast.share_requested.connect(lambda: self.share(result.path, duration, toast))
+        toast.gif_requested.connect(lambda: self.make_gif(result.path, toast))
         toast.popup()
         if can_share and self.settings.share_auto:
             self.share(result.path, duration, toast)
 
-    # --- paylaşım --------------------------------------------------------
+    # --- kayıt sonrası işler (paylaşım, GIF) -----------------------------
 
-    def share(self, path, duration: float | None, toast: DoneToast | None = None) -> ShareJob | None:
-        """Videoyu webhook'a gönder. İlerleme bildirimde; bildirim kapandıysa tepside."""
-        if not share_ready(self.settings):
-            return None
-        job = ShareJob(self.settings, path, duration)
-        self._share_jobs.append(job)
+    def _attach(self, job, toast: DoneToast | None, *, progress, done, failed,
+                done_msg, fail_title: str) -> None:
+        """İşi bildirime bağla; bildirim kapandıysa sonucu tepsi balonunda göster."""
+        self._jobs.append(job)
         alive = {"toast": toast}
 
-        def toast_alive() -> DoneToast | None:
+        def live() -> DoneToast | None:
             t = alive["toast"]
             try:
                 return t if t is not None and t.isVisible() else None
@@ -445,32 +447,60 @@ class TrayApp(QObject):
                 return None
 
         def on_progress(pct: int) -> None:
-            if t := toast_alive():
-                t.set_sharing(pct)
+            if t := live():
+                progress(t, pct)
 
         def on_done(res) -> None:
-            self._share_jobs.remove(job)
-            if t := toast_alive():
-                t.set_shared(res.link)
+            self._jobs.remove(job)
+            if t := live():
+                done(t, res)
             else:
-                extra = f"\n{res.link}" if res.link else ""
-                self.tray.showMessage("Gönderildi", f"{path.name}{extra}", theme.tray_icon(False), 5000)
+                title, text = done_msg(res)
+                self.tray.showMessage(title, text, theme.tray_icon(False), 5000)
 
         def on_failed(msg: str) -> None:
-            self._share_jobs.remove(job)
-            if t := toast_alive():
-                t.set_share_failed(msg)
+            self._jobs.remove(job)
+            if t := live():
+                failed(t, msg)
             else:
-                self.tray.showMessage("Gönderilemedi", f"{path.name}: {msg}"[:400],
-                                      QSystemTrayIcon.Warning, 10000)
+                self.tray.showMessage(fail_title, msg[:400], QSystemTrayIcon.Warning, 10000)
 
         job.progress.connect(on_progress)
         job.done.connect(on_done)
         job.failed.connect(on_failed)
         if toast:
             toast.destroyed.connect(lambda *_: alive.update(toast=None))
-            toast.set_sharing(0)
+            progress(toast, 0)
         job.start()
+
+    def share(self, path, duration: float | None, toast: DoneToast | None = None) -> ShareJob | None:
+        """Videoyu webhook'a gönder. İlerleme bildirimde; bildirim kapandıysa tepside."""
+        if not share_ready(self.settings):
+            return None
+        job = ShareJob(self.settings, path, duration)
+        self._attach(
+            job, toast,
+            progress=lambda t, pct: t.set_sharing(pct),
+            done=lambda t, res: t.set_shared(res.link),
+            failed=lambda t, msg: t.set_share_failed(msg),
+            done_msg=lambda res: ("Gönderildi", path.name + (f"\n{res.link}" if res.link else "")),
+            fail_title="Gönderilemedi",
+        )
+        return job
+
+    def make_gif(self, path, toast: DoneToast | None = None) -> BackgroundJob:
+        job = BackgroundJob(
+            lambda progress: convert.make_gif(path, progress=progress),
+            expected=(convert.ConvertError, FFmpegNotFound, OSError),
+        )
+        self._attach(
+            job, toast,
+            progress=lambda t, pct: t.set_gif_progress(pct),
+            done=lambda t, gif: t.set_gif_done(gif),
+            failed=lambda t, msg: t.set_gif_failed(msg),
+            done_msg=lambda gif: ("GIF hazır", str(gif)),
+            fail_title="GIF yapılamadı",
+        )
         return job
 
     def _on_failed(self, message: str) -> None:

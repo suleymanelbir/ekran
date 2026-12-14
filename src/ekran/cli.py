@@ -1,4 +1,4 @@
-"""Komut satırı: `ekran doctor`, `ekran record ...`, `ekran share DOSYA`."""
+"""Komut satırı: `ekran doctor`, `ekran record ...`, `ekran share DOSYA`, `ekran gif DOSYA`."""
 
 from __future__ import annotations
 
@@ -160,6 +160,28 @@ def cmd_share(args: argparse.Namespace) -> int:
     return _share(path, None, args.url, args.token)
 
 
+def cmd_gif(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from ekran.convert import ConvertError, make_gif
+
+    last = [-1]
+
+    def progress(pct: int) -> None:
+        if pct // 10 != last[0]:
+            last[0] = pct // 10
+            print(f"  %{pct}", flush=True)
+
+    try:
+        gif = make_gif(Path(args.file), Path(args.output) if args.output else None,
+                       fps=args.fps, max_width=args.width, progress=progress)
+    except (ConvertError, FFmpegNotFound) as e:
+        print(f"GIF yapılamadı: {e}", file=sys.stderr)
+        return 1
+    print(f"GIF: {gif} ({gif.stat().st_size / 1_048_576:.1f} MB)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ekran", description="Açık kaynak ekran kaydedici")
     p.add_argument("--version", action="version", version=f"ekran {__version__}")
@@ -212,6 +234,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("file", metavar="DOSYA")
     _share_args(s)
     s.set_defaults(func=cmd_share)
+
+    from ekran.convert import GIF_FPS, GIF_MAX_WIDTH
+
+    g = sub.add_parser("gif", help="Videodan GIF üret")
+    g.add_argument("file", metavar="DOSYA")
+    g.add_argument("-o", "--output", help="Çıktı (varsayılan: videonun yanında .gif)")
+    g.add_argument("--fps", type=int, default=GIF_FPS, help=f"Kare/sn (varsayılan {GIF_FPS})")
+    g.add_argument("--width", type=int, default=GIF_MAX_WIDTH,
+                   help=f"En fazla genişlik, piksel (varsayılan {GIF_MAX_WIDTH}; büyütmez)")
+    g.set_defaults(func=cmd_gif)
     return p
 
 

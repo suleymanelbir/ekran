@@ -214,7 +214,7 @@ def test_tray_auto_share(qapp, tmp_path, server, video, wait_until, monkeypatch)
     app._on_finished(RecordResult(video, 0, 2.0, 30, 0, 0, plan, ""))
     assert wait_until(lambda: app._toast and app._toast.link == "https://paylas/1")
     assert parse_multipart(server.requests[0])["duration"][1] == b"2.00"
-    assert not app._share_jobs
+    assert not app._jobs
     app._toast.close()
     app.bar.close()
     app.frame.close()

@@ -63,6 +63,11 @@ QFrame#micChip {{
     border-radius: 11px;
 }}
 QLabel#micText {{ color: #ffc2c3; font-size: 8.5pt; font-weight: 600; background: transparent; }}
+QPushButton#flat {{
+    background: transparent; border: none; padding: 3px 6px; color: {TEXT_DIM}; font-size: 8.5pt;
+}}
+QPushButton#flat:hover {{ color: {TEXT}; background: {SURFACE_HOVER}; }}
+QPushButton#flat:disabled {{ color: #6b6d73; }}
 QPushButton#close {{
     background: transparent; border: none; padding: 2px; color: {TEXT_DIM};
     font-size: 11pt;
@@ -261,6 +266,29 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         p.setBrush(c)
         for x, y in ((0.14, 0.22), (0.86, 0.22), (0.14, 0.78), (0.86, 0.78)):
             p.drawEllipse(QPointF(s * x, s * y), s * 0.08, s * 0.08)
+    elif kind == "gif":
+        # film karesi: çerçeve + iki yanda delikler
+        p.setPen(pen)
+        p.drawRoundedRect(QRectF(s * 0.14, s * 0.20, s * 0.72, s * 0.60), s * 0.08, s * 0.08)
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        for y in (0.32, 0.50, 0.68):
+            p.drawRect(QRectF(s * 0.20, s * (y - 0.04), s * 0.08, s * 0.08))
+            p.drawRect(QRectF(s * 0.72, s * (y - 0.04), s * 0.08, s * 0.08))
+        path = QPainterPath()
+        path.moveTo(s * 0.42, s * 0.36)
+        path.lineTo(s * 0.62, s * 0.50)
+        path.lineTo(s * 0.42, s * 0.64)
+        path.closeSubpath()
+        p.drawPath(path)
+    elif kind == "blur":
+        # büyükten küçüğe nokta ızgarası (bulanık/pikselli görünüm)
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        for i, x in enumerate((0.22, 0.5, 0.78)):
+            for j, y in enumerate((0.22, 0.5, 0.78)):
+                r = (0.11, 0.08, 0.05)[max(i, j) if (i + j) % 2 == 0 else min(2, i + j)] * s
+                p.drawEllipse(QPointF(s * x, s * y), r, r)
     elif kind == "send":
         # kağıt uçak
         p.setPen(pen)

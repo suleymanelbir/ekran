@@ -49,7 +49,9 @@
 - [ ] **Kısayolu gerçek klavyeyle dene** (yönetici olarak açık bir pencere öndeyken de).
   Otomatik testte sahte tuş basışları UIPI yüzünden yönetici VS Code'a takıldı; uygulama içi yol
   WM_HOTKEY göndererek doğrulandı.
-- [ ] Bildirimde **GIF yap** düğmesi (4. adım)
+- [x] Bildirimde **GIF yap** (tek geçiş palettegen/paletteuse, 10 fps, ≤960 px; ilerleme bildirimde).
+  CLI: `ekran gif`. Bitince "GIF'i kopyala" / "klasörde göster".
+- [ ] GIF ayarları (fps, genişlik) arayüzde; uzun videoda boyut uyarısı ya da kırpma
 - [x] **Alan seçici**: ekran kararır, sürükleyerek dikdörtgen (tıkla: tüm ekran, Esc/sağ tık: iptal).
   Tepside "Alan kaydet" + Ctrl+Shift+A; kayıtta alanın dışında kırmızı çerçeve.
 - [ ] Pencere seçici (tıklanan pencereyi kaydet)
@@ -64,6 +66,13 @@
 - [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-14 — GIF
+
+- 4 sn'lik gerçek ekran kaydı (1920×1080, 925 KB) → 960×540 GIF, 0,75 MB; kare kontrol edildi:
+  yazılar okunuyor, renk bantlaşması yok.
+- Birim testleri: boyut (büyütmeme), ilerleme, aynı adlı GIF'in üstüne yazmama, bozuk dosyada hata,
+  bildirimde GIF düğmesinden uçtan uca.
 
 ### 2026-12-14 — Webhook paylaşımı
 

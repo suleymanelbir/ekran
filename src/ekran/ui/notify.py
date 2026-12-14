@@ -4,6 +4,7 @@
     ekran_2026-12-13_21-04-10.mp4
     0:10 · 1,2 MB
     [Klasörü aç]  [Kopyala]  [Gönder]
+    GIF yap · Bulanıklaştır
     Gönderiliyor… %42
 
 Dosya adına tıklamak videoyu açar. Fare üstündeyken ve gönderim sürerken kapanmaz.
@@ -16,6 +17,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 from PySide6.QtCore import QMimeData, QPropertyAnimation, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QGuiApplication
@@ -58,14 +60,41 @@ def open_file(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(path)])
 
 
+class StatusLine(QLabel):
+    """Bildirimde bir işin (gönderim, GIF…) durum satırı."""
+
+    COLORS: ClassVar[dict[str, str | None]] = {"busy": None, "ok": theme.SUCCESS, "error": "#ff8a8b"}
+
+    def __init__(self):
+        super().__init__("")
+        self.setObjectName("dim")
+        self.setWordWrap(True)
+        self.setMaximumWidth(360)
+        self.hide()
+        self.state: str | None = None
+
+    def set(self, text: str, state: str) -> None:
+        self.state = state
+        color = self.COLORS[state]
+        self.setStyleSheet(f"color: {color};" if color else "")
+        self.setText(text)
+
+
+def _link(text: str) -> str:
+    return f'<a href="#" style="color:{theme.ACCENT_HOVER}">{text}</a>'
+
+
 class DoneToast(theme.FloatingCard):
     share_requested = Signal()
+    gif_requested = Signal()
+    blur_requested = Signal()
 
-    def __init__(self, path: Path, duration: float | None, can_share: bool = False):
+    def __init__(self, path: Path, duration: float | None, can_share: bool = False,
+                 can_blur: bool = False):
         super().__init__()
         self.path = path
-        self.sharing = False
         self.link: str | None = None
+        self.gif_path: Path | None = None
         self.setAttribute(Qt.WA_DeleteOnClose)
 
         root = QHBoxLayout(self.card)
@@ -133,14 +162,33 @@ class DoneToast(theme.FloatingCard):
         buttons.addStretch()
         col.addLayout(buttons)
 
-        self.share_status = QLabel("")
-        self.share_status.setObjectName("dim")
-        self.share_status.setWordWrap(True)
-        self.share_status.setOpenExternalLinks(False)
+        # ikincil eylemler: küçük bağlantı düğmeleri
+        extra = QHBoxLayout()
+        extra.setSpacing(4)
+        self.gif_btn = QPushButton(" GIF yap")
+        self.gif_btn.setIcon(theme.glyph("gif"))
+        self.gif_btn.setToolTip("Videodan GIF üret (videonun yanına kaydedilir)")
+        self.gif_btn.clicked.connect(self._on_gif_clicked)
+        self.blur_btn = QPushButton(" Bulanıklaştır")
+        self.blur_btn.setIcon(theme.glyph("blur"))
+        self.blur_btn.setToolTip("Videoda gizlenecek alanları seç")
+        self.blur_btn.clicked.connect(lambda: (self.blur_requested.emit(), self.close()))
+        self.blur_btn.setVisible(can_blur)
+        for b in (self.gif_btn, self.blur_btn):
+            b.setObjectName("flat")
+            b.setIconSize(QSize(14, 14))
+            b.setCursor(Qt.PointingHandCursor)
+            extra.addWidget(b)
+        extra.addStretch()
+        col.addSpacing(2)
+        col.addLayout(extra)
+
+        self.share_status = StatusLine()
         self.share_status.linkActivated.connect(self._copy_link)
-        self.share_status.setMaximumWidth(360)
-        self.share_status.hide()
+        self.gif_status = StatusLine()
+        self.gif_status.linkActivated.connect(self._on_gif_link)
         col.addWidget(self.share_status)
+        col.addWidget(self.gif_status)
         root.addLayout(col)
         self.card.setMinimumWidth(380 if can_share else 330)
 
@@ -148,11 +196,35 @@ class DoneToast(theme.FloatingCard):
         self._close_timer.setSingleShot(True)
         self._close_timer.timeout.connect(self.close)
 
+    @property
+    def sharing(self) -> bool:
+        return self.share_status.state == "busy"
+
+    @property
+    def busy(self) -> bool:
+        """Süren iş ya da okunmamış hata varken kendiliğinden kapanmaz."""
+        return any(s.state in ("busy", "error") for s in (self.share_status, self.gif_status))
+
     def _copy(self):
         QGuiApplication.clipboard().setMimeData(file_mime(self.path))
         self.copy_btn.setText(" Kopyalandı")
         self.copy_btn.setIcon(theme.glyph("check", theme.SUCCESS))
-        self._close_timer.start(1500)
+        self._restart_timer(1500)
+
+    def _restart_timer(self, ms: int = AUTO_CLOSE_MS) -> None:
+        if self.busy:
+            self._close_timer.stop()
+        else:
+            self._close_timer.start(ms)
+
+    def _show(self, line: StatusLine) -> None:
+        line.show()
+        if self.isVisible():
+            # kart büyüdü: sağ alt köşeye yapışık kalsın
+            self.place_bottom_right(QGuiApplication.primaryScreen().availableGeometry())
+        else:
+            self.adjustSize()
+        self._restart_timer()
 
     # --- paylaşım --------------------------------------------------------
 
@@ -163,57 +235,86 @@ class DoneToast(theme.FloatingCard):
         self.share_requested.emit()
 
     def set_sharing(self, pct: int) -> None:
-        self.sharing = True
-        self._close_timer.stop()
         self.share_btn.setEnabled(False)
-        self.share_status.setText(f"Gönderiliyor… %{pct}")
-        self.share_status.setStyleSheet("")
-        self._show_status()
+        self.share_status.set(f"Gönderiliyor… %{pct}", "busy")
+        self._show(self.share_status)
 
     def set_shared(self, link: str | None) -> None:
-        self.sharing = False
         self.link = link
         if link:
-            self.share_status.setText(
-                f'Gönderildi · <a href="#" style="color:{theme.ACCENT_HOVER}">bağlantıyı kopyala</a>'
-            )
+            self.share_status.set(f"Gönderildi · {_link('bağlantıyı kopyala')}", "ok")
             self.share_btn.setText(" Bağlantı")
             self.share_btn.setToolTip("Sunucunun döndürdüğü bağlantıyı panoya kopyala")
             self.share_btn.setIcon(theme.glyph("copy"))
             self.share_btn.setEnabled(True)
         else:
-            self.share_status.setText("Gönderildi.")
+            self.share_status.set("Gönderildi.", "ok")
             self.share_btn.setText(" Gönderildi")
             self.share_btn.setIcon(theme.glyph("check", theme.SUCCESS))
-        self.share_status.setStyleSheet(f"color: {theme.SUCCESS};")
-        self._show_status()
-        self._close_timer.start(AUTO_CLOSE_MS)
+        self._show(self.share_status)
 
     def set_share_failed(self, message: str) -> None:
-        self.sharing = False
         self.share_btn.setText(" Tekrar dene")
         self.share_btn.setIcon(theme.glyph("send"))
         self.share_btn.setEnabled(True)
-        self.share_status.setText("Gönderilemedi: " + message)
-        self.share_status.setStyleSheet("color: #ff8a8b;")
-        self._show_status()
-        self._close_timer.stop()  # hatayı okuyabilsin; kendisi kapatır
-
-    def _show_status(self) -> None:
-        grow = self.share_status.isHidden()
-        self.share_status.show()
-        if self.isVisible():
-            # kart büyüdü: sağ alt köşeye yapışık kalsın
-            self.place_bottom_right(QGuiApplication.primaryScreen().availableGeometry())
-        elif grow:
-            self.adjustSize()
+        self.share_status.set("Gönderilemedi: " + message, "error")
+        self._show(self.share_status)  # hata okunsun diye kendiliğinden kapanmaz
 
     def _copy_link(self, *_):
         if self.link:
             QGuiApplication.clipboard().setText(self.link)
             self.share_btn.setText(" Kopyalandı")
             self.share_btn.setIcon(theme.glyph("check", theme.SUCCESS))
-            self._close_timer.start(1500)
+            self._restart_timer(1500)
+
+    # --- GIF -------------------------------------------------------------
+
+    def _on_gif_clicked(self):
+        if self.gif_path:
+            self._copy_gif()
+            return
+        self.gif_requested.emit()
+
+    def set_gif_progress(self, pct: int) -> None:
+        self.gif_btn.setEnabled(False)
+        self.gif_status.set(f"GIF hazırlanıyor… %{pct}", "busy")
+        self._show(self.gif_status)
+
+    def set_gif_done(self, gif: Path) -> None:
+        self.gif_path = gif
+        try:
+            size = human_size(gif.stat().st_size)
+        except OSError:
+            size = "?"
+        self.gif_status.set(
+            f"GIF hazır ({size}) · {_link('kopyala')} · "
+            f'<a href="show" style="color:{theme.ACCENT_HOVER}">klasörde göster</a>', "ok"
+        )
+        self.gif_btn.setText(" GIF'i kopyala")
+        self.gif_btn.setEnabled(True)
+        self._show(self.gif_status)
+
+    def set_gif_failed(self, message: str) -> None:
+        self.gif_btn.setText(" GIF yap")
+        self.gif_btn.setEnabled(True)
+        self.gif_status.set("GIF yapılamadı: " + message, "error")
+        self._show(self.gif_status)
+
+    def _on_gif_link(self, href: str) -> None:
+        if not self.gif_path:
+            return
+        if href == "show":
+            reveal_in_explorer(self.gif_path)
+            self.close()
+        else:
+            self._copy_gif()
+
+    def _copy_gif(self) -> None:
+        if self.gif_path:
+            QGuiApplication.clipboard().setMimeData(file_mime(self.gif_path))
+            self.gif_btn.setText(" Kopyalandı")
+            self.gif_btn.setIcon(theme.glyph("check", theme.SUCCESS))
+            self._restart_timer(1500)
 
     def popup(self):
         screen = QGuiApplication.primaryScreen().availableGeometry()
@@ -233,6 +334,5 @@ class DoneToast(theme.FloatingCard):
         super().enterEvent(e)
 
     def leaveEvent(self, e):
-        if not self.sharing and not self.share_status.text().startswith("Gönderilemedi"):
-            self._close_timer.start(AUTO_CLOSE_MS // 2)
+        self._restart_timer(AUTO_CLOSE_MS // 2)
         super().leaveEvent(e)

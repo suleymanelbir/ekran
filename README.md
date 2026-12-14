@@ -3,7 +3,7 @@
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
 > Durum: erken sürüm (0.1.0). Tepsi uygulaması, alan seçici, komut satırı ve
-> kurucu (setup.exe / portable zip) ve webhook (n8n) paylaşımı çalışıyor; pencere seçici ve GIF henüz yok.
+> kurucu (setup.exe / portable zip) webhook (n8n) paylaşımı ve GIF çalışıyor; pencere seçici henüz yok.
 
 ## Kurulum
 
@@ -48,7 +48,8 @@ Tepsi uygulaması:
 - Kayıt sürerken ekranın üstünde süre ve **Durdur** düğmesi olan bir çubuk durur
   (sürüklenebilir, videoya girmez)
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
-  dosya adına tıklamak videoyu açar
+  dosya adına tıklamak videoyu açar. Altta **GIF yap**: videonun yanına aynı adla `.gif`
+  (10 kare/sn, en fazla 960 px genişlik, videonun kendi renklerinden paletle)
 - Tepside **Ayarlar…**: kayıt klasörü, kalite (Düşük/Orta/Yüksek), kısayollar, ses.
 - Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
 - Uygulama tek kopya çalışır: ikinci kez açılınca yeni simge açılmaz, çalışan kopya
@@ -89,6 +90,8 @@ Komut satırı (kurulu pakette `ekran-cli.exe`):
 
 Ses: `--audio none|mic|system|both` (varsayılan `system`: sistem sesi açık, mikrofon kapalı).
 Mikrofonu adıyla seçmek için `--mic "AD"`; aygıt listesi `ekran doctor` çıktısında.
+
+GIF: `ekran gif DOSYA [--fps 10] [--width 960] [-o çıktı.gif]`.
 
 Webhook'a gönderme: `record ... --share` ya da var olan bir dosya için
 `ekran share DOSYA` (adres ayarlardan, ya da `--url`, `--token`).
