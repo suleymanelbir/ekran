@@ -253,17 +253,26 @@ def blur_video(
 # --- birleştirme (duraklat / sürdür parçaları) ------------------------------
 
 
-def concat_list(parts: Sequence[Path]) -> str:
-    """FFmpeg concat dosya listesi; tek tırnaklar kaçırılır."""
+def concat_list(parts: Sequence[Path], outpoints: Sequence[float | None] | None = None) -> str:
+    """FFmpeg concat dosya listesi; tek tırnaklar kaçırılır.
+
+    `outpoints[i]` verilirse i. parça o saniyede biter (sonrası atılır, sonraki parça oradan başlar).
+    """
     lines = []
-    for p in parts:
+    for i, p in enumerate(parts):
         escaped = str(Path(p).resolve()).replace("'", "'\\''")
         lines.append(f"file '{escaped}'")
+        out = outpoints[i] if outpoints and i < len(outpoints) else None
+        if out is not None and out > 0:
+            lines.append(f"outpoint {out:.3f}")
     return "\n".join(lines) + "\n"
 
 
-def concat_videos(parts: Sequence[Path], dst: Path, ffmpeg: Path | None = None) -> Path:
-    """Aynı ayarlarla kaydedilmiş parçaları yeniden kodlamadan tek dosyada birleştir."""
+def concat_videos(parts: Sequence[Path], dst: Path, ffmpeg: Path | None = None,
+                  outpoints: Sequence[float | None] | None = None) -> Path:
+    """Aynı ayarlarla kaydedilmiş parçaları yeniden kodlamadan tek dosyada birleştir.
+
+    `outpoints`: her parçanın bitiş saniyesi (None: sonuna kadar); bkz. concat_list."""
     parts = [Path(p) for p in parts]
     if not parts:
         raise ConvertError("Birleştirilecek parça yok.")
@@ -275,7 +284,7 @@ def concat_videos(parts: Sequence[Path], dst: Path, ffmpeg: Path | None = None) 
     os.close(fd)  # Windows'ta açık tanıtıcı FFmpeg'in okumasını engellemesin
     lst = Path(name)
     try:
-        lst.write_text(concat_list(parts), encoding="utf-8")
+        lst.write_text(concat_list(parts, outpoints), encoding="utf-8")
         run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0", "-c", "copy",
                     "-movflags", "+faststart", str(dst)], None, None, exe)
     finally:

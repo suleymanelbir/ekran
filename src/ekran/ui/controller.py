@@ -198,7 +198,8 @@ class RecordingController(QObject):
             return parts[0]
         final = self._final or parts[0].path
         try:
-            convert.concat_videos([r.path for r in parts], final)
+            convert.concat_videos([r.path for r in parts], final,
+                                  outpoints=[r.cut_at for r in parts])
         except convert.ConvertError as e:
             where = ", ".join(r.path.name for r in parts)
             raise convert.ConvertError(

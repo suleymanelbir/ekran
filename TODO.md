@@ -21,6 +21,11 @@
 - [ ] **Webhook'u gerçek bir n8n kurulumuyla dene** (şu an yerel test sunucusuyla doğrulandı).
 - [x] Webhook belirteci ve S3 gizli anahtarı diskte **DPAPI ile şifreli** (`dpapi:` önekli; kullanıcı hesabına bağlı,
   başka hesap/bilgisayarda çözülemez → boş gelir, yeniden girilir). Eski düz metin değerler okunur, sonraki kayıtta şifrelenir.
+- [ ] **Ağır yükte sesli kayıt tamamen kayboluyor**: işlemci %100 / boş bellek ~1 GB iken WASAPI loopback
+  saniyede 48000 yerine ~1000 örnek veriyor (sessizlik çalma çalışırken bile). FFmpeg "Could not open encoder
+  before EOF … at least one of its streams received no packets" ile dosya yazmıyor (6/6 deneme). Ekran'dan
+  bağımsız: PyAudioWPatch ile doğrudan okuma da aynı. Çözüm fikri: ses akışı boşsa sesi sessizlikle
+  doldurmak (kanala Python tarafından sessizlik yazmak) ya da sessiz kayda düşmek; görüntü kaybolmasın.
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
   kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
   derlemesi boyutu ciddi küçültür.
@@ -131,8 +136,10 @@
 - MP4 yazıcısı video zaman tabanını kayıttan kayda farklı seçiyordu (1/15000, 1/15360): kayıpsız birleştirmede
   görüntü 9,5 sn / ses 7,3 sn çıktı. Kayıt komutuna `-video_track_timescale 90000` eklendi; sonra 3 parçalı
   sesli kayıt: görüntü 7,20 sn, ses 7,23 sn, uyarı yok.
-- Her parçanın başında/sonunda FFmpeg açılış-kapanışından ~0,3 sn fazladan görüntü olabiliyor (sayaç 5,5 sn,
-  video 6,6 sn). İleride: parçayı durdururken son kareleri kırpmak.
+- ~~Her parçanın sonunda ~0,3 sn fazladan görüntü~~ **Düzeltildi (2026-12-14):** sesli kayıtta zaman damgaları
+  kayıt başına (`_base`) göre; `stop()` istek anını `cut_at` olarak saklar, birleştirme concat listesinde
+  `outpoint` ile parçayı o saniyede bitirir (yeniden kodlama yok). Ölçüm (gdigrab, 3 sn): sessiz kayıtta fark
+  −0,1…+0,06 sn (kesmeye gerek yok); sesli kayıtta video basış anından 0,1–0,4 sn uzun ('q' işlenene kadar yakalama sürüyor).
 - [ ] Duraklat için genel kısayol (şu an çubuk ve tepsi menüsü)
 
 ### 2026-12-14 — Kırpma

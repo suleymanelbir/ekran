@@ -35,6 +35,8 @@ class ClipRecorder:
     """Sahte kaydedici: start/stop arasında gerçek küçük bir video dosyası yazar."""
 
     made: list[ClipRecorder] = []  # noqa: RUF012
+    seconds = 1.0               # yazılan parçanın uzunluğu
+    cut_at: float | None = None  # durdurma isteğinin parçadaki yeri (sesli kayıt)
 
     def __init__(self, output: Path, color: str = "red", fail_start: bool = False):
         self.output = output
@@ -58,13 +60,14 @@ class ClipRecorder:
 
     def stop(self, timeout=15):
         self.running = False
-        _make_clip(self.output, 1.0, self.color)
-        return RecordResult(self.output, 0, 1.0, 15, 0, 0, self.plan, "")
+        _make_clip(self.output, self.seconds, self.color)
+        return RecordResult(self.output, 0, 1.0, 15, 0, 0, self.plan, "", cut_at=self.cut_at)
 
 
 @pytest.fixture
 def ctrl_for(qapp, tmp_path):
     ClipRecorder.made = []
+    ClipRecorder.seconds, ClipRecorder.cut_at = 1.0, None
     colors = iter(["red", "green", "blue", "white"])
 
     def build(fail_on: int | None = None):
@@ -116,6 +119,30 @@ def test_pause_resume_stop_joins_parts(ctrl_for, tmp_path, wait_until):
     assert info.duration == pytest.approx(2.0, abs=0.15)
     assert ev["states"] == ["starting", "recording", "pausing", "paused", "resuming",
                             "recording", "stopping", "idle"]
+
+
+def test_concat_list_outpoints(tmp_path):
+    text = convert.concat_list([tmp_path / "a.mp4", tmp_path / "b.mp4"], [2.5, None])
+    lines = text.splitlines()
+    assert lines[0].startswith("file '") and lines[1] == "outpoint 2.500"
+    assert lines[2].startswith("file '") and len(lines) == 3
+
+
+@needs_ffmpeg
+def test_parts_cut_at_pause_moment(ctrl_for, tmp_path, wait_until):
+    """FFmpeg 'q'yu geç işlese de parça duraklat'a basılan anda biter: süre kaymaz."""
+    ClipRecorder.seconds, ClipRecorder.cut_at = 1.5, 1.0
+    ctrl, ev = ctrl_for()
+    ctrl.start()
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
+    ctrl.pause()
+    assert wait_until(lambda: ctrl.state == PAUSED, timeout=20)
+    ctrl.resume()
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
+    ctrl.stop()
+    assert wait_until(lambda: ev["finished"], timeout=30), ev["failed"]
+    info = convert.probe(ev["finished"][0].path)
+    assert info.duration == pytest.approx(2.0, abs=0.15)  # kesilmeseydi 3,0 sn
 
 
 @needs_ffmpeg

@@ -132,6 +132,9 @@ class RecordResult:
     duplicated: int | None
     plan: CapturePlan
     log: str
+    # Sesli kayıtta durdurma isteğinin video zamanındaki yeri (sn). FFmpeg 'q'yu işleyene kadar
+    # yakalama sürer; parçalar birleştirilirken bu noktadan kesilir ki duraklatılan an videoya girmesin.
+    cut_at: float | None = None
 
 
 def default_output(settings: Settings | None = None) -> Path:
@@ -307,6 +310,7 @@ class Recorder:
         self.mic_muted = self.opts.mic_muted
         self._t0 = 0.0
         self._base: float | None = None
+        self._cut_at: float | None = None
 
     # --- seçim -----------------------------------------------------------
 
@@ -510,6 +514,9 @@ class Recorder:
 
     def stop(self, timeout: float = 15) -> RecordResult:
         """Kaydı düzgünce bitir: FFmpeg'e 'q' gönder ki MP4 dosyası kapansın."""
+        if self.plan.has_audio and self._base is not None and not self._q_sent:
+            # Sesli kayıtta zaman damgaları _base'e göre: istek anı videoda tam bu saniye
+            self._cut_at = max(0.0, time.time() - self._base)
         self._send_quit()
         return self.wait(timeout)
 
@@ -540,6 +547,7 @@ class Recorder:
             duplicated=dup,
             plan=self.plan,
             log=log,
+            cut_at=self._cut_at,
         )
         if result.returncode != 0 or not self.output.is_file():
             tail = "\n".join(log.strip().splitlines()[-8:])
