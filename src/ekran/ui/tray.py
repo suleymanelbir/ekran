@@ -993,7 +993,7 @@ class TrayApp(QObject):
     def make_guide(self, path, toast: DoneToast | None = None) -> BackgroundJob:
         """Görüntüleri arka planda çıkar, sonra düzenleme penceresini aç."""
         job = BackgroundJob(
-            lambda progress: guide.prepare_guide(path, progress=progress),
+            lambda progress: guide.prepare_guide(path, progress=progress, **self._speech_options()),
             expected=(convert.ConvertError, FFmpegNotFound, OSError),
         )
         self._attach(
@@ -1005,6 +1005,17 @@ class TrayApp(QObject):
             fail_title=t("Rehber yapılamadı", "Couldn't make the guide"),
         )
         return job
+
+    def _speech_options(self) -> dict:
+        from ekran import transcribe
+
+        s = self.settings
+        if not s.speech:
+            return {}
+        if not transcribe.model_ready(s.speech_model):
+            log.warning("Konuşma modeli indirilmemiş; rehber yazıya dökümsüz")
+            return {}
+        return {"speech_model": s.speech_model, "language": s.speech_language}
 
     def _edit_guide(self, draft: guide.GuideDraft, toast: DoneToast | None) -> None:
         from ekran.ui.guide_editor import GuideEditor

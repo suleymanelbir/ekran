@@ -66,11 +66,13 @@ _SAVED_FIELDS = (
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
     "update_last", "update_seen", "language", "camera", "camera_size",
+    "speech_model", "speech_language",
 )
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
 SECRET_FIELDS = ("webhook_token", "s3_secret_key")  # diskte DPAPI ile şifreli (secret.py)
-_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "record_steps", "show_cursor", "ask_name", "update_check")
+_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "record_steps", "speech", "show_cursor", "ask_name",
+                "update_check")
 FPS_CHOICES = ("auto", "15", "30", "60")
 COUNTDOWN_CHOICES = ("0", "3", "5", "10")
 GIF_FPS_CHOICES = ("5", "10", "15", "20")
@@ -135,6 +137,9 @@ class Settings:
     show_keys: str = "off"    # off | shortcuts (yalnız kısayollar) | all (her tuş)
     show_clicks: bool = False
     record_steps: bool = False  # rehber için tıklamaları ve kısayolları yan dosyaya yaz
+    speech: bool = False  # rehberde konuşmayı yazıya dök (transcribe.py, yerel whisper)
+    speech_model: str = "base"  # base | small
+    speech_language: str = "auto"  # auto | tr | en
     # Kayıtta köşede kamera: "" kapalı, "auto" ilk kamera, ya da aygıt adı (camera.py)
     camera: str = ""
     camera_size: str = "medium"  # small | medium | large
@@ -199,6 +204,10 @@ class Settings:
             s.language = "auto"
         if s.camera_size not in ("small", "medium", "large"):
             s.camera_size = "medium"
+        if s.speech_model not in ("base", "small"):
+            s.speech_model = "base"
+        if s.speech_language not in ("auto", "tr", "en"):
+            s.speech_language = "auto"
         return s
 
     def save(self, folder: Path | None = None) -> None:

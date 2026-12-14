@@ -350,6 +350,7 @@ class SettingsDialog(QDialog):
             "makes a step-by-step guide with screenshots. Typed text is never saved."))
         self.record_steps.setChecked(self.draft.record_steps)
         gen.addWidget(self.record_steps)
+        self._build_speech(gen)
         self.show_cursor = QCheckBox(t("Fare imlecini göster", "Show mouse cursor"))
         self.show_cursor.setChecked(self.draft.show_cursor)
         gen.addWidget(self.show_cursor)
@@ -652,6 +653,96 @@ class SettingsDialog(QDialog):
 
     # --- olaylar ---------------------------------------------------------
 
+    # --- konuşmayı yazıya dökme -----------------------------------------------------------
+
+    def _build_speech(self, lay) -> None:
+        from ekran import transcribe
+
+        box = QWidget()
+        col = QVBoxLayout(box)
+        col.setContentsMargins(26, 0, 0, 0)  # "adımları kaydet"in altında, içeride
+        self.speech = QCheckBox(t("Konuşmayı yazıya dök (adım açıklamalarına)",
+                                  "Transcribe speech (into step descriptions)"))
+        self.speech.setToolTip(t(
+            "Kayıttaki konuşma bu bilgisayarda yazıya dökülür (whisper.cpp); ses hiçbir yere gönderilmez. "
+            "Her adımın altına o adımda söylenenler yazılır, rehber klasörüne altyazı (.srt) konur.",
+            "Speech in the recording is transcribed on this computer (whisper.cpp); audio is never sent "
+            "anywhere. What you said during each step goes under it; subtitles (.srt) go in the guide folder."))
+        self.speech.setChecked(self.draft.speech)
+        col.addWidget(self.speech)
+        row = QHBoxLayout()
+        self.speech_model = QComboBox()
+        for key, m in transcribe.MODELS.items():
+            self.speech_model.addItem(f"{m.label} · {m.megabytes} MB", key)
+        self.speech_model.setCurrentIndex(max(0, self.speech_model.findData(self.draft.speech_model)))
+        self.speech_language = QComboBox()
+        for key, label in (("auto", t("Dil: otomatik", "Language: auto")), ("tr", "Türkçe"), ("en", "English")):
+            self.speech_language.addItem(label, key)
+        self.speech_language.setCurrentIndex(max(0, self.speech_language.findData(self.draft.speech_language)))
+        row.addWidget(self.speech_model, 1)
+        row.addWidget(self.speech_language)
+        col.addLayout(row)
+        srow = QHBoxLayout()
+        self.speech_status = QLabel()
+        self.speech_status.setObjectName("dim")
+        self.speech_status.setWordWrap(True)
+        self.speech_download = QPushButton()
+        self.speech_download.clicked.connect(self._download_speech_model)
+        srow.addWidget(self.speech_status, 1)
+        srow.addWidget(self.speech_download)
+        col.addLayout(srow)
+        lay.addWidget(box)
+        self._speech_job = None
+        self.record_steps.toggled.connect(self._update_speech)
+        self.speech.toggled.connect(self._update_speech)
+        self.speech_model.currentIndexChanged.connect(self._update_speech)
+        self._update_speech()
+
+    def _update_speech(self) -> None:
+        from ekran import transcribe
+
+        steps_on = self.record_steps.isChecked()
+        self.speech.setEnabled(steps_on)
+        on = steps_on and self.speech.isChecked()
+        key = self.speech_model.currentData()
+        ready = transcribe.model_ready(key)
+        busy = self._speech_job is not None
+        for w in (self.speech_model, self.speech_language):
+            w.setEnabled(on and not busy)
+        self.speech_download.setVisible(on and not ready)
+        self.speech_download.setEnabled(not busy)
+        self.speech_status.setVisible(on)
+        if busy:
+            return
+        m = transcribe.MODELS[key]
+        self.speech_download.setText(t(f"İndir ({m.megabytes} MB)", f"Download ({m.megabytes} MB)"))
+        self.speech_status.setText(
+            t("Model hazır.", "Model ready.") if ready else
+            t("Bir kez indirilmesi gereken bir model dosyası gerekir (Hugging Face'ten).",
+              "Needs a model file, downloaded once (from Hugging Face)."))
+
+    def _download_speech_model(self) -> None:
+        from ekran import transcribe
+        from ekran.ui.jobs import BackgroundJob
+
+        key = self.speech_model.currentData()
+        job = BackgroundJob(lambda progress: transcribe.download_model(key, progress),
+                            expected=(transcribe.TranscribeError,))
+        self._speech_job = job
+
+        def finish(text: str) -> None:
+            self._speech_job = None
+            self._update_speech()
+            if text:
+                self.speech_status.setText(text)
+
+        job.progress.connect(lambda pct: self.speech_status.setText(t(f"İndiriliyor… %{pct}", f"Downloading… {pct}%")))
+        job.done.connect(lambda _p: finish(""))
+        job.failed.connect(finish)
+        self._update_speech()
+        self.speech_status.setText(t("İndiriliyor…", "Downloading…"))
+        job.start()
+
     def _update_key_hint(self, *_) -> None:
         mode = self.show_keys.currentData()
         self.key_hint.setText(KEY_HINTS.get(mode, ""))
@@ -734,6 +825,9 @@ class SettingsDialog(QDialog):
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),
             record_steps=self.record_steps.isChecked(),
+            speech=self.speech.isChecked(),
+            speech_model=self.speech_model.currentData(),
+            speech_language=self.speech_language.currentData(),
             camera=self.camera.currentData(),
             camera_size=self.camera_size.currentData(),
             show_cursor=self.show_cursor.isChecked(),

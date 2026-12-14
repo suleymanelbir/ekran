@@ -121,6 +121,11 @@ class GuideEditor(QDialog):
         top.addWidget(self.title_edit, 1)
 
         bottom = QHBoxLayout()
+        if draft.warning:
+            warn = QLabel(t("Konuşma yazıya dökülemedi: ", "Couldn't transcribe speech: ") + draft.warning[:160])
+            warn.setObjectName("error")
+            warn.setWordWrap(True)
+            bottom.addWidget(warn, 1)
         bottom.addStretch(1)
         bottom.addWidget(cancel)
         bottom.addWidget(self.ok_btn)

@@ -250,11 +250,30 @@ def cmd_guide(args: argparse.Namespace) -> int:
     from ekran.guide import build_guide
 
     try:
-        index = build_guide(Path(args.file), Path(args.output) if args.output else None)
+        index = build_guide(Path(args.file), Path(args.output) if args.output else None,
+                            speech_model=args.model if args.speech else None, language=args.language)
     except (ConvertError, FFmpegNotFound, OSError) as e:
         print(t(f"Rehber yapılamadı: {e}", f"Could not make the guide: {e}"), file=sys.stderr)
         return 1
     print(t(f"Rehber: {index}", f"Guide: {index}"))
+    return 0
+
+
+def cmd_speech_model(args: argparse.Namespace) -> int:
+    from ekran import transcribe
+
+    model = transcribe.MODELS[args.model]
+    if transcribe.model_ready(args.model):
+        print(transcribe.model_path(args.model))
+        return 0
+    print(t(f"İndiriliyor: {model.file} ({model.megabytes} MB)…", f"Downloading {model.file} ({model.megabytes} MB)…"),
+          file=sys.stderr)
+    try:
+        path = transcribe.download_model(args.model)
+    except transcribe.TranscribeError as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(path)
     return 0
 
 
@@ -403,7 +422,19 @@ def build_parser() -> argparse.ArgumentParser:
     gd.add_argument("file", metavar=t("DOSYA", "FILE"))
     gd.add_argument("-o", "--output", help=t("Klasör (varsayılan: videonun yanında <ad>_rehber)",
                                                 "Folder (default: <name>_guide next to the video)"))
+    gd.add_argument("--speech", action="store_true",
+                    help=t("Konuşmayı yazıya dök ve adımların altına yaz (önce: ekran-cli speech-model)",
+                           "Transcribe speech into the step descriptions (first: ekran-cli speech-model)"))
+    gd.add_argument("--model", choices=("base", "small"), default="base",
+                    help=t("Konuşma modeli (varsayılan: base)", "Speech model (default: base)"))
+    gd.add_argument("--language", choices=("auto", "tr", "en"), default="auto",
+                    help=t("Konuşmanın dili (varsayılan: auto)", "Spoken language (default: auto)"))
     gd.set_defaults(func=cmd_guide)
+
+    sm = sub.add_parser("speech-model", help=t("Yazıya dökme modelini indir (bir kez)",
+                                               "Download the speech model (once)"))
+    sm.add_argument("model", nargs="?", choices=("base", "small"), default="base")
+    sm.set_defaults(func=cmd_speech_model)
 
     sh = sub.add_parser("shot", help=t("Ekran görüntüsü al (PNG)", "Take a screenshot (PNG)"))
     sh.add_argument("-o", "--output", help=t("PNG dosyası (varsayılan: ayarlardaki klasör ve ad kalıbı)",

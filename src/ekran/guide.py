@@ -56,6 +56,7 @@ class GuideDraft:
     out: Path
     title: str
     steps: list[Step]
+    warning: str = ""  # ör. konuşma yazıya dökülemedi (rehber yine çıkar)
 
 
 def plan_steps(events: Sequence[StepEvent]) -> list[Step]:
@@ -153,9 +154,11 @@ def build_guide(
     out_dir: Path | None = None,
     ffmpeg: Path | None = None,
     progress: Callable[[int], None] | None = None,
+    speech_model: str | None = None,
+    language: str = "auto",
 ) -> Path:
     """Rehberi düzenlemeden üret; `index.html` yolunu döndürür."""
-    return write_guide(prepare_guide(video, out_dir, ffmpeg, progress))
+    return write_guide(prepare_guide(video, out_dir, ffmpeg, progress, speech_model, language))
 
 
 def prepare_guide(
@@ -163,8 +166,14 @@ def prepare_guide(
     out_dir: Path | None = None,
     ffmpeg: Path | None = None,
     progress: Callable[[int], None] | None = None,
+    speech_model: str | None = None,
+    language: str = "auto",
 ) -> GuideDraft:
-    """Adımları çıkar ve her adımın işaretli ekran görüntüsünü yaz."""
+    """Adımları çıkar ve her adımın işaretli ekran görüntüsünü yaz.
+
+    `speech_model` verilirse konuşma yazıya dökülür: her adımın açıklamasına o adımda söylenenler
+    yazılır, klasöre `altyazi.srt` konur.
+    """
     side = steps_mod.sidecar(video)
     if not side.exists():
         raise ConvertError(t("Bu kayıtta adım bilgisi yok. Ayarlar'da \"Rehber için adımları kaydet\" "
@@ -187,6 +196,8 @@ def prepare_guide(
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("adim-*.jpg"):
         old.unlink(missing_ok=True)
+    warning = ""
+    share = 0.5 if speech_model else 1.0  # ilerlemenin kareler için ayrılan payı
     for i, s in enumerate(plan, 1):
         s.image = f"adim-{i:02d}.jpg"
         r = subprocess.run(frame_command(exe, video, out / s.image, s, size),
@@ -195,9 +206,29 @@ def prepare_guide(
             raise ConvertError(r.stderr.decode("utf-8", "replace").strip()[-300:]
                                or t("Kare alınamadı.", "Could not get the frame."))
         if progress:
-            progress(round(i * 100 / len(plan)))
+            progress(round(i * 100 * share / len(plan)))
 
-    return GuideDraft(video, out, video.stem, plan)
+    if speech_model:
+        from ekran import transcribe
+
+        try:
+            segments = transcribe.transcribe(
+                video, speech_model, language, Path(exe), info.duration,
+                progress=(lambda p: progress(50 + p // 2)) if progress else None,
+            )
+        except transcribe.TranscribeError as e:  # yazıya dökülemese de rehber çıksın
+            log.warning("Konuşma yazıya dökülemedi: %s", e)
+            warning = str(e)
+            segments = []
+        srt = out / "altyazi.srt"
+        if segments:
+            srt.write_text(transcribe.format_srt(segments), encoding="utf-8")
+            for s, note in zip(plan, transcribe.assign_to_steps(segments, [s.t for s in plan]), strict=True):
+                s.note = note
+        else:
+            srt.unlink(missing_ok=True)
+
+    return GuideDraft(video, out, video.stem, plan, warning)
 
 
 def write_guide(draft: GuideDraft) -> Path:
