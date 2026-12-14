@@ -29,4 +29,4 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           PYTHONIOENCODING: utf-8
         # --capture=sys: Qt'nin C düzeyindeki uyarıları (çökme öncesi mesaj) günlükte görünsün
-        run: python -m pytest -q --capture=sys
+        run: python -m pytest -v --capture=sys
