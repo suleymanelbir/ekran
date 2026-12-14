@@ -6,17 +6,20 @@ import dataclasses
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QStackedWidget,
     QTabWidget,
     QVBoxLayout,
@@ -24,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from ekran import autostart, naming, share
-from ekran.config import AUDIO_MODES, Settings
+from ekran.config import AUDIO_MODES, GIF_FPS_CHOICES, GIF_WIDTH_CHOICES, Settings
 from ekran.share import SHARE_TARGETS, ShareError
 from ekran.ui import theme
 from ekran.ui.hotkey import parse_hotkey
@@ -223,6 +226,21 @@ class SettingsDialog(QDialog):
         self.fps.setCurrentIndex(max(0, self.fps.findData(self.draft.fps)))
         frow.addWidget(self.fps, 1)
         gen.addLayout(frow)
+        grow = QHBoxLayout()
+        grow.addWidget(QLabel("GIF"))
+        self.gif_fps = QComboBox()
+        for v in GIF_FPS_CHOICES:
+            self.gif_fps.addItem(f"{v} kare/sn", v)
+        self.gif_fps.setCurrentIndex(max(0, self.gif_fps.findData(self.draft.gif_fps)))
+        self.gif_fps.setToolTip("Az kare: küçük dosya; çok kare: akıcı ama büyük GIF")
+        self.gif_width = QComboBox()
+        for v in GIF_WIDTH_CHOICES:
+            self.gif_width.addItem(f"en fazla {v} px", v)
+        self.gif_width.setCurrentIndex(max(0, self.gif_width.findData(self.draft.gif_width)))
+        self.gif_width.setToolTip("GIF genişliği; daha küçük video büyütülmez")
+        grow.addWidget(self.gif_fps, 1)
+        grow.addWidget(self.gif_width, 1)
+        gen.addLayout(grow)
         crow = QHBoxLayout()
         crow.addWidget(QLabel("Geri sayım"))
         self.countdown = QComboBox()
@@ -301,7 +319,21 @@ class SettingsDialog(QDialog):
         gen.addWidget(self.autostart)
         self._update_key_hint()
         gen.addStretch(1)
-        self.tabs.addTab(general, "Genel")
+        # Genel sekmesi uzun: küçük ekranlarda (768/900 px) kaydırılabilsin
+        general.setObjectName("generalPage")
+        general.setStyleSheet("QWidget#generalPage { background: transparent; }")
+        scroll = QScrollArea()
+        scroll.setWidget(general)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setStyleSheet("QScrollArea { background: transparent; }")
+        scroll.viewport().setAutoFillBackground(False)
+        screen = QGuiApplication.primaryScreen()
+        room = screen.availableGeometry().height() - 260 if screen else 600
+        scroll.setMinimumHeight(max(300, min(general.sizeHint().height(), room)))
+        self.general_scroll = scroll
+        self.tabs.addTab(scroll, "Genel")
         self.tabs.addTab(self._share_page(), "Paylaşım")
         root.addWidget(self.tabs)
 
@@ -601,6 +633,8 @@ class SettingsDialog(QDialog):
             show_cursor=self.show_cursor.isChecked(),
             fps=self.fps.currentData() or "auto",
             countdown=self.countdown.currentData() or "0",
+            gif_fps=self.gif_fps.currentData() or "10",
+            gif_width=self.gif_width.currentData() or "960",
         )
         self.autostart_wanted = self.autostart.isChecked() if self.autostart.isEnabled() else None
         self.accept()

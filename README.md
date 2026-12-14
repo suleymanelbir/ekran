@@ -57,7 +57,8 @@ Tepsi uygulaması:
   dosya adına tıklamak videoyu açar. **Yeniden adlandır** (ya da kart seçiliyken `F2`): ad bir kutuya
   dönüşür, yaz ve Enter'a bas (Esc vazgeçer). Uzantı korunur, Windows'un kabul etmediği karakterler `_`
   olur, aynı adda dosya varsa üzerine yazılmaz. GIF, bulanıklaştırma ve gönderme yeni adla çalışır. Altta **GIF yap**: videonun yanına aynı adla `.gif`
-  (10 kare/sn, en fazla 960 px genişlik, videonun kendi renklerinden paletle).
+  (varsayılan 10 kare/sn, en fazla 960 px; Ayarlar → GIF'ten değişir; videonun kendi renklerinden paletle).
+  Uzun videoda (300 kareden fazla) önce uyarır: *yine de yap* ya da *önce kırp*.
   **Kırp**: zaman çubuğundaki iki tutamaçla başlangıç ve bitişi seç (önizlemede o anın karesi; ←/→ onda bir,
   Shift ile bir saniye); seçilen aralık kare doğruluğunda kesilip `<ad>_kirpik.mp4` olarak yazılır, ses korunur.
   Komut satırı: `ekran trim DOSYA --start 2 --end 1:30` ya da `--cut-end 3` (sondan 3 sn).

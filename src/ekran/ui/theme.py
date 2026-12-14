@@ -69,6 +69,11 @@ QFrame#micChip {{
     border-radius: 11px;
 }}
 QLabel#micText {{ color: #ffc2c3; font-size: 8.5pt; font-weight: 600; background: transparent; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px 0 2px 2px; }}
+QScrollBar::handle:vertical {{ background: #4a4b50; border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: #5c5e64; }}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
 QPushButton#flat {{
     background: transparent; border: none; padding: 3px 6px; color: {TEXT_DIM}; font-size: 8.5pt;
 }}

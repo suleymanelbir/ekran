@@ -576,7 +576,8 @@ class TrayApp(QObject):
     def show_done(self, path, duration: float | None, title: str = "Kayıt kaydedildi") -> DoneToast:
         """Bitti bildirimi: kayıttan sonra ve bulanıklaştırılmış video üretilince."""
         can_share = share_ready(self.settings)
-        toast = self._toast = DoneToast(path, duration, can_share, can_blur=True, title=title)
+        toast = self._toast = DoneToast(path, duration, can_share, can_blur=True, title=title,
+                                        gif_fps=int(self.settings.gif_fps))
         toast.destroyed.connect(lambda *_: self._toast is toast and setattr(self, "_toast", None))
         # toast.path: kullanıcı karttan yeniden adlandırmış olabilir
         toast.share_requested.connect(lambda: self.share(toast.path, duration, toast))
@@ -690,8 +691,9 @@ class TrayApp(QObject):
         return job
 
     def make_gif(self, path, toast: DoneToast | None = None) -> BackgroundJob:
+        fps, width = int(self.settings.gif_fps), int(self.settings.gif_width)
         job = BackgroundJob(
-            lambda progress: convert.make_gif(path, progress=progress),
+            lambda progress: convert.make_gif(path, fps=fps, max_width=width, progress=progress),
             expected=(convert.ConvertError, FFmpegNotFound, OSError),
         )
         self._attach(

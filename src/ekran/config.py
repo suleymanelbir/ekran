@@ -59,7 +59,7 @@ SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
     "audio", "quality", "hotkey", "region_hotkey", "window_hotkey", "output_dir",
-    "webhook_url", "webhook_token", "show_keys", "share_target", "fps", "name_template", "countdown",
+    "webhook_url", "webhook_token", "show_keys", "share_target", "fps", "name_template", "countdown", "gif_fps", "gif_width",
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
@@ -69,6 +69,8 @@ SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 _BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor", "ask_name")
 FPS_CHOICES = ("auto", "15", "30", "60")
 COUNTDOWN_CHOICES = ("0", "3", "5", "10")
+GIF_FPS_CHOICES = ("5", "10", "15", "20")
+GIF_WIDTH_CHOICES = ("480", "640", "960", "1280")
 KEY_MODES = ("off", "shortcuts", "all")
 
 AUDIO_MODES = ("none", "mic", "system", "both")
@@ -91,6 +93,8 @@ class Settings:
     name_template: str = "ekran_{tarih}_{saat}"  # dosya adı kalıbı (naming.py)
     ask_name: bool = False    # kayıt bitince kartta ad kutusu açık gelsin
     countdown: str = "0"      # kayıt öncesi geri sayım, saniye ("0" kapalı)
+    gif_fps: str = "10"       # GIF kare/sn
+    gif_width: str = "960"    # GIF en fazla genişlik (px; küçük video büyütülmez)
     audio: str = "system"  # none | mic | system | both
     quality: str = "medium"  # low | medium | high
     # Paylaşım (webhook, ör. n8n). Varsayılan kapalı; hiçbir şey kendiliğinden gönderilmez.
@@ -155,6 +159,10 @@ class Settings:
             s.fps = "auto"
         if s.countdown not in COUNTDOWN_CHOICES:
             s.countdown = "0"
+        if s.gif_fps not in GIF_FPS_CHOICES:
+            s.gif_fps = "10"
+        if s.gif_width not in GIF_WIDTH_CHOICES:
+            s.gif_width = "960"
         from ekran import naming
 
         if naming.check_template(s.name_template):

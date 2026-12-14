@@ -66,7 +66,7 @@
   orijinal isteğe bağlı Geri Dönüşüm Kutusu'na. Sonuçta yeni bitti bildirimi (GIF/Gönder oradan).
 - [ ] Bulanıklaştırmada kutuya zaman aralığı (yalnız şu saniyeler arası) ve kutu boyutlandırma tutamakları
 - [ ] Kayıt sırasında canlı gizleme (orijinal hiç diske yazılmadan); şu an yalnız kayıt sonrası
-- [ ] GIF ayarları (fps, genişlik) arayüzde; uzun videoda boyut uyarısı ya da kırpma
+- [x] GIF ayarları (5/10/15/20 kare/sn, 480/640/960/1280 px) ve 300 kareden uzun GIF'te uyarı (yine de yap / önce kırp)
 - [x] **Alan seçici**: ekran kararır, sürükleyerek dikdörtgen (tıkla: tüm ekran, Esc/sağ tık: iptal).
   Tepside "Alan kaydet" + Ctrl+Shift+A; kayıtta alanın dışında kırmızı çerçeve.
 - [x] **Tuş ve tıklama gösterimi**: WH_KEYBOARD_LL / WH_MOUSE_LL kancaları (yalnız kayıt sürerken),
@@ -94,6 +94,11 @@
   **kare hızı** (Otomatik / 15 / 30 / 60) ve **fare imlecini göster** seçenekleri.
 
 ## Test notları
+
+### 2026-12-14 — GIF ayarları
+
+- [x] Ayarlarda GIF kare hızı ve genişliği; kartta uzun videoda uyarı. Ayarlar penceresi 947 px'e çıkınca
+  Genel sekmesi kaydırılabilir yapıldı (küçük ekranlara sığsın), koyu kaydırma çubuğu.
 
 ### 2026-12-14 — Geri sayım
 

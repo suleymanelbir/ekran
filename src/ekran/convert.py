@@ -107,6 +107,14 @@ def run_ffmpeg(
 # --- GIF ---------------------------------------------------------------------
 
 
+GIF_WARN_FRAMES = 300  # bundan uzun GIF'ler çok büyük olur: önce uyar
+
+
+def gif_frames(duration: float | None, fps: int) -> int:
+    """GIF'teki kare sayısı (uyarı için)."""
+    return round((duration or 0) * fps)
+
+
 def gif_filter(fps: int = GIF_FPS, max_width: int = GIF_MAX_WIDTH) -> str:
     """Tek geçişte palet: renkler videonun kendisinden seçilir, kareler arası titreme az olur.
 

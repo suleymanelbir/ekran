@@ -23,7 +23,7 @@ from PySide6.QtCore import QMimeData, QPropertyAnimation, QSize, Qt, QTimer, QUr
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from ekran import naming
+from ekran import convert, naming
 from ekran.ui import theme
 from ekran.ui.overlay import format_elapsed
 
@@ -110,9 +110,12 @@ class DoneToast(theme.FloatingCard):
     renamed = Signal(object)  # yeni Path
 
     def __init__(self, path: Path, duration: float | None, can_share: bool = False,
-                 can_blur: bool = False, title: str = "Kayıt kaydedildi"):
+                 can_blur: bool = False, title: str = "Kayıt kaydedildi", gif_fps: int = 10):
         super().__init__()
         self.path = path
+        self.duration = duration
+        self.gif_fps = gif_fps
+        self._gif_confirmed = False
         self.link: str | None = None
         self.gif_path: Path | None = None
         self.setAttribute(Qt.WA_DeleteOnClose)
@@ -406,6 +409,17 @@ class DoneToast(theme.FloatingCard):
         if self.gif_path:
             self._copy_gif()
             return
+        frames = convert.gif_frames(self.duration, self.gif_fps)
+        if frames > convert.GIF_WARN_FRAMES and not self._gif_confirmed:
+            # uzun video: GIF çok büyük ve yavaş olur; önce sor
+            trim = ""
+            if not self.trim_btn.isHidden():
+                trim = f' · <a href="trim" style="color:{theme.ACCENT_HOVER}">önce kırp</a>'
+            self.gif_status.set(
+                f"Video {format_elapsed(self.duration or 0)}: GIF {frames} kare olur, çok büyük olabilir. "
+                f'<a href="force" style="color:{theme.ACCENT_HOVER}">yine de yap</a>{trim}', "error")
+            self._show(self.gif_status)
+            return
         self.gif_requested.emit()
 
     def set_gif_progress(self, pct: int) -> None:
@@ -434,6 +448,15 @@ class DoneToast(theme.FloatingCard):
         self._show(self.gif_status)
 
     def _on_gif_link(self, href: str) -> None:
+        if href == "force":
+            self._gif_confirmed = True
+            self.gif_status.hide()
+            self._on_gif_clicked()
+            return
+        if href == "trim":
+            self.trim_requested.emit()
+            self.close()
+            return
         if not self.gif_path:
             return
         if href == "show":
