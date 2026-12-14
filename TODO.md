@@ -96,6 +96,15 @@
 
 ## Test notları
 
+### 2026-12-14 — GitHub Actions
+
+- [x] Her push'ta Windows'ta ruff + pytest (`.github/workflows/ci.yml`).
+- [ ] Araştır: tam tur tek süreçte çalışınca GitHub'ın Windows Server ortamında `test_trim_dialog_saves`
+  başında süreç çöküyor ("Fatal Python error: Aborted", bir kez "access violation"). Yerelde 284 test
+  defalarca temiz; testin kendisi, `test_trim.py` ve yeni dosyalarla ikili denemeler CI'de de geçiyor.
+  Önceki testlerden kalan bir durum (zamanlayıcı, tepsi balonu, yerel kanca?) olabilir. Şimdilik CI her
+  dosyayı ayrı süreçte çalıştırıyor.
+
 ### 2026-12-14 — Ekran görüntüsü ve duraklatma kısayolu
 
 - [x] `Ctrl+Shift+4` (macOS'taki Cmd+Shift+4 gibi): alan seç → PNG kayıt klasörüne (ad kalıbıyla) ve panoya;

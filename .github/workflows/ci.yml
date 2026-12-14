@@ -28,5 +28,13 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           PYTHONIOENCODING: utf-8
-        # --capture=sys: Qt'nin C düzeyindeki uyarıları (çökme öncesi mesaj) günlükte görünsün
-        run: python -m pytest -v --capture=sys
+        # Her dosya ayrı süreçte: tek süreçte tam tur, GitHub'ın Windows Server ortamında
+        # test_trim_dialog_saves'te çöküyor (yerelde ve dosya tek başınayken geçiyor; bkz. TODO.md).
+        # --capture=sys: Qt'nin C düzeyindeki uyarıları günlükte görünsün.
+        run: |
+          $failed = @()
+          foreach ($f in Get-ChildItem tests -Filter "test_*.py" | Sort-Object Name) {
+            python -m pytest -q --capture=sys $f.FullName
+            if ($LASTEXITCODE -ne 0) { $failed += $f.Name }
+          }
+          if ($failed.Count -gt 0) { Write-Error "Başarısız dosyalar: $($failed -join ', ')"; exit 1 }
