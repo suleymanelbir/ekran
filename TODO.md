@@ -78,8 +78,11 @@
   (DWM gerçek sınırı, gizli/araç/kabuk pencereleri hariç), üzerine gelince vurgu + başlık + boyut;
   tıklanan pencere öne gelir, merkezinin olduğu monitörle kırpılıp alan olarak kaydedilir.
 - [ ] Pencere taşınınca kaydın onu izlemesi (Windows Graphics Capture / gfxcapture ile pencere yakalama)
-- [ ] Test turunda bir kez Python çöktü, bir kez de tur asılı kaldı; 5 tekrarda yeniden üretilemedi.
-  faulthandler açık; tekrarlarsa yığın izine bak.
+- [x] **Ara sıra kilitlenme / çökme giderildi**: Python'un otomatik çöp toplayıcısı arka plan iş parçacığında
+  (paylaşım, GIF, ses…) döngüsel bir Qt nesnesini silince `~QObject` Qt kilidini tutup GIL'i bekliyor,
+  ana iş parçacığı da tersini yapıyordu (py-spy ile yerel yığından görüldü). Artık otomatik GC kapalı;
+  `ui/gcguard.py` eşikleri 0,5 sn'de bir ana iş parçacığında denetleyip topluyor. Testlerde de aynısı;
+  takılan test 60 sn sonra yığın dökümünü `%TEMP%\ekran-test-takilma.log`'a yazıyor.
 - [x] **Ayarlar penceresi**: kayıt klasörü, kalite (Düşük/Orta/Yüksek = CRF 30/23/18), iki kısayol, ses.
   `%APPDATA%\ekran\ayarlar.json` dosyasına yazılıyor.
 - [ ] Alan seçiminde farklı ölçekli (DPI) monitörü gerçek makinede dene (bu makinede iki ekran da %100)
@@ -91,6 +94,13 @@
   **kare hızı** (Otomatik / 15 / 30 / 60) ve **fare imlecini göster** seçenekleri.
 
 ## Test notları
+
+### 2026-12-14 — Kilitlenme avı ve 0.2.0 derlemesi
+
+- Düzeltmeden önce tam test turlarının çoğu S3/webhook testlerinde asılıyordu (5 turun 4'ü); düzeltmeden
+  sonra 6 tur üst üste temiz (190 test, ~30 sn).
+- `installer\build.ps1` ile `ekran-0.2.0-setup.exe` ve `ekran-0.2.0-portable.zip`; paketteki ekran-cli ile
+  3 sn sesli kayıt ve GIF denendi, yeni modüllerin pakette olduğu doğrulandı.
 
 ### 2026-12-14 — Mikrofon seviyesi ve sessize alma
 

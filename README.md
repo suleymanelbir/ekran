@@ -2,8 +2,9 @@
 
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
-> Durum: erken sürüm (0.1.0). Tepsi uygulaması, alan seçici, komut satırı ve
-> kurucu (setup.exe / portable zip) pencere seçici, GIF, bulanıklaştırma, tuş/tıklama gösterimi ve paylaşım (webhook, MinIO/S3, SFTP) çalışıyor.
+> Durum: erken sürüm (0.2.0). Tepsi uygulaması, alan ve pencere seçici, komut satırı, kurucu
+> (setup.exe / portable zip), GIF, bulanıklaştırma, tuş/tıklama gösterimi ve paylaşım
+> (webhook, MinIO / S3, SFTP) çalışıyor.
 
 ## Kurulum
 
@@ -29,7 +30,7 @@ olduğunu gösterir. Devam etmek için **Ek bilgi** → **Yine de çalıştır**
 Dosyayı doğrulamak istersen Releases sayfasındaki SHA-256 özetiyle karşılaştır:
 
 ```powershell
-Get-FileHash .\ekran-0.1.0-setup.exe -Algorithm SHA256
+Get-FileHash .\ekran-0.2.0-setup.exe -Algorithm SHA256
 ```
 
 Kaynaktan derlemek ya da paketi kendin üretmek için: [installer/README.md](installer/README.md)

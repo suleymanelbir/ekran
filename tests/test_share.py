@@ -6,7 +6,7 @@ import json
 import threading
 from email.parser import BytesParser
 from email.policy import HTTP
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
@@ -38,7 +38,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def server():
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    srv = HTTPServer(("127.0.0.1", 0), _Handler)
     srv.requests, srv.status, srv.reply = [], 200, "{}"
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()

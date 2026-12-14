@@ -6,7 +6,7 @@ import hashlib
 import hmac
 import threading
 from datetime import UTC, datetime
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -82,7 +82,7 @@ class _S3(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def s3_server():
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), _S3)
+    srv = HTTPServer(("127.0.0.1", 0), _S3)
     srv.objects = {}
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     srv.endpoint = f"http://127.0.0.1:{srv.server_address[1]}"

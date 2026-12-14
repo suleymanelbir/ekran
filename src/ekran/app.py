@@ -32,6 +32,11 @@ def main() -> int:
     app.setApplicationVersion(__version__)
     app.setQuitOnLastWindowClosed(False)  # pencere yok; tepside yaşar
 
+    # Çöp toplama yalnız ana iş parçacığında: Qt nesneleri arka plan iş parçacığında silinmesin
+    from ekran.ui.gcguard import MainThreadGC
+
+    gc_guard = MainThreadGC(parent=app)
+
     # Tek kopya: zaten çalışıyorsa onu uyandır ve çık
     from ekran.ui.single import SingleInstance
 
@@ -49,6 +54,7 @@ def main() -> int:
     single.activated.connect(tray.bring_forward)
     tray.show()
     code = app.exec()
+    gc_guard.stop()
     single.release()
     log.info("ekran kapandı (%s)", code)
     return code
