@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QRect, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QImage
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ekran import __version__, autostart, convert, guide, screenshot, steps, update
+from ekran import __version__, autostart, camera, convert, guide, screenshot, steps, update
 from ekran.config import (
     DEFAULT_HOTKEY,
     DEFAULT_PAUSE_HOTKEY,
@@ -18,11 +18,12 @@ from ekran.config import (
     DEFAULT_WINDOW_HOTKEY,
     Settings,
 )
-from ekran.ffmpeg import FFmpegNotFound
+from ekran.ffmpeg import FFmpegNotFound, find_ffmpeg
 from ekran.i18n import t
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
 from ekran.ui import theme
 from ekran.ui.about import AboutDialog
+from ekran.ui.camera import CameraOverlay
 from ekran.ui.controller import (
     IDLE,
     PAUSED,
@@ -96,6 +97,9 @@ class TrayApp(QObject):
         self.frame = RegionFrame()
         self.inputs = InputOverlay()  # tuş ve tıklama gösterimi (kayıt sırasında)
         self._steps: steps.StepLog | None = None  # rehber için adımlar (kayıt sırasında)
+        self.cam = CameraOverlay()  # köşede kamera görüntüsü (kayıt sırasında)
+        self.cam.failed.connect(self._on_camera_failed)
+        self._cameras: tuple[str, ...] | None = None  # None: henüz yoklanmadı
         self._region_rect: QRect | None = None  # kaydedilen alan (çerçeve için)
         self._shot = False  # alan seçici ekran görüntüsü için açık
         self._last_shot: tuple[float, object] | None = None  # (zaman, yol): son ekran görüntüsü
@@ -234,6 +238,7 @@ class TrayApp(QObject):
 
     def _begin(self, make, area: QRect | None) -> None:
         """Kaydı başlat; ayarlarda geri sayım varsa önce say."""
+        self._start_camera(area)  # geri sayım sırasında ısınsın
         secs = self.settings.countdown_seconds
         if secs <= 0:
             self.ctrl.start(make)
@@ -250,6 +255,7 @@ class TrayApp(QObject):
         log.info("Geri sayım iptal edildi")
         self._pending_make = None
         self._region_rect = None
+        self.cam.stop()
 
     def select_region(self) -> None:
         if (self.ctrl.state != IDLE or self.selector.active or self.win_selector.active
@@ -369,7 +375,7 @@ class TrayApp(QObject):
         # Pencere açıkken kısayolları bırak: yeni kısayol girilirken eskileri yutmasın
         for hk in self.hotkeys:
             hk.unregister()
-        dlg = self._settings_dlg = SettingsDialog(self.settings, self._has_mic)
+        dlg = self._settings_dlg = SettingsDialog(self.settings, self._has_mic, cameras=self._cameras)
         dlg.finished.connect(self._on_settings_closed)
         dlg.show()
         dlg.raise_()
@@ -581,6 +587,7 @@ class TrayApp(QObject):
             try:
                 rec = Recorder(RecordOptions(audio="both"))  # ses aygıtlarını da yokla
                 self._mic_probed.emit(rec.plan.mic is not None)
+                self._cameras = camera.video_devices(str(rec.ffmpeg))
             except Exception:
                 log.warning("Ön yoklama başarısız", exc_info=True)
 
@@ -598,6 +605,7 @@ class TrayApp(QObject):
         self.countdown.cancel()
         self.countdown.close()
         self.inputs.close()
+        self.cam.stop()
         if self._about_dlg:
             self._about_dlg.close()
         for hk in self.hotkeys:
@@ -669,6 +677,7 @@ class TrayApp(QObject):
             self.bar.hide()
             self.frame.hide()
             self.inputs.stop()
+            self.cam.stop()
             self._region_rect = None
         elif state == STARTING:
             self.act_toggle.setText(t("Başlatılıyor…", "Starting…"))
@@ -730,6 +739,8 @@ class TrayApp(QObject):
             self._place_bar_near(area, screen.geometry())
         else:
             self.bar.place_top_center(screen.geometry())
+            if self.cam.bubble and screen != QGuiApplication.primaryScreen():
+                self.cam.bubble.place(screen.geometry())  # kaydedilen monitöre taşı
         s = self.settings
         self._steps = self._make_step_log(rec) if s.record_steps else None
         wanted = s.show_keys != "off" or s.show_clicks or self._steps is not None
@@ -741,6 +752,32 @@ class TrayApp(QObject):
             # Aynı uyarıyı her kayıtta tekrar gösterme
             self._shown_warnings.update(new)
             self.tray.showMessage("ekran", "\n".join(new), QSystemTrayIcon.Information, 8000)
+
+    def _camera_command(self) -> list[str] | None:
+        """Ayardaki kameranın FFmpeg komutu; kapalıysa ya da kamera yoksa None."""
+        s = self.settings
+        if not s.camera:
+            return None
+        ffmpeg = str(find_ffmpeg())
+        devices = self._cameras if self._cameras is not None else camera.video_devices(ffmpeg)
+        device = camera.resolve_device(s.camera, devices)
+        if device is None:
+            self._on_camera_failed(t("Kamera bulunamadı; kayıt kamerasız sürüyor.",
+                                     "No camera found; recording without it."))
+            return None
+        return camera.feed_command(ffmpeg, camera.dshow_input(device))
+
+    def _start_camera(self, area: QRect | None) -> None:
+        try:
+            cmd = self._camera_command()
+        except FFmpegNotFound:
+            return
+        if cmd:
+            self.cam.start(cmd, area or QGuiApplication.primaryScreen().geometry(),
+                           camera.SIZES[self.settings.camera_size])
+
+    def _on_camera_failed(self, message: str) -> None:
+        self.tray.showMessage(t("Kamera", "Camera"), message[-300:], QSystemTrayIcon.Warning, 6000)
 
     def _make_step_log(self, rec: Recorder) -> steps.StepLog:
         """Olayların videodaki zamanı: duraklatılan aralıklar hariç geçen süre."""

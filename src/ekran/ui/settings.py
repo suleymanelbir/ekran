@@ -145,7 +145,8 @@ class HotkeyButton(QPushButton):
 class SettingsDialog(QDialog):
     """Ayarların kopyası üzerinde çalışır; Kaydet'te `result_settings` dolar."""
 
-    def __init__(self, settings: Settings, has_mic: bool | None = None, parent: QWidget | None = None):
+    def __init__(self, settings: Settings, has_mic: bool | None = None, parent: QWidget | None = None,
+                 cameras: tuple[str, ...] | None = None):
         super().__init__(parent)
         self.setObjectName("settings")
         self.setWindowTitle(t("ekran - Ayarlar", "ekran - Settings"))
@@ -350,6 +351,33 @@ class SettingsDialog(QDialog):
         self.show_cursor = QCheckBox(t("Fare imlecini göster", "Show mouse cursor"))
         self.show_cursor.setChecked(self.draft.show_cursor)
         gen.addWidget(self.show_cursor)
+        crow = QHBoxLayout()
+        crow.addWidget(QLabel(t("Kamera", "Camera")))
+        self.camera = QComboBox()
+        self.camera.setToolTip(t(
+            "Kaydedilen alanın köşesinde yuvarlak kamera görüntüsü (videoya girer). Kayıt sırasında "
+            "sürükleyerek taşı, tekerlekle boyutlandır, çift tıklayıp köşe değiştir.",
+            "A round camera view in the corner of the recorded area (it goes into the video). While "
+            "recording: drag to move, wheel to resize, double-click to change corner."))
+        self.camera.addItem(t("Kapalı", "Off"), "")
+        names = list(cameras or ())
+        if self.draft.camera not in ("", "auto") and self.draft.camera not in names:
+            names.append(self.draft.camera)  # takılı değil ama seçili kalsın
+        self.camera.addItem(t("İlk bulunan kamera", "First camera found"), "auto")
+        for name in names:
+            self.camera.addItem(name, name)
+        if cameras is not None and not cameras:
+            self.camera.setItemText(1, t("İlk bulunan kamera  (kamera bulunamadı)",
+                                         "First camera found  (no camera found)"))
+        self.camera.setCurrentIndex(max(0, self.camera.findData(self.draft.camera)))
+        crow.addWidget(self.camera, 1)
+        self.camera_size = QComboBox()
+        for key, label in (("small", t("Küçük", "Small")), ("medium", t("Orta", "Medium")),
+                           ("large", t("Büyük", "Large"))):
+            self.camera_size.addItem(label, key)
+        self.camera_size.setCurrentIndex(max(0, self.camera_size.findData(self.draft.camera_size)))
+        crow.addWidget(self.camera_size)
+        gen.addLayout(crow)
         gen.addSpacing(12)
 
         # başlangıç
@@ -703,6 +731,8 @@ class SettingsDialog(QDialog):
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),
             record_steps=self.record_steps.isChecked(),
+            camera=self.camera.currentData(),
+            camera_size=self.camera_size.currentData(),
             show_cursor=self.show_cursor.isChecked(),
             update_check=self.update_check.isChecked(),
             fps=self.fps.currentData() or "auto",

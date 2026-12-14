@@ -65,7 +65,7 @@ _SAVED_FIELDS = (
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
-    "update_last", "update_seen", "language",
+    "update_last", "update_seen", "language", "camera", "camera_size",
 )
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
@@ -132,6 +132,9 @@ class Settings:
     show_keys: str = "off"    # off | shortcuts (yalnız kısayollar) | all (her tuş)
     show_clicks: bool = False
     record_steps: bool = False  # rehber için tıklamaları ve kısayolları yan dosyaya yaz
+    # Kayıtta köşede kamera: "" kapalı, "auto" ilk kamera, ya da aygıt adı (camera.py)
+    camera: str = ""
+    camera_size: str = "medium"  # small | medium | large
     # Yeni sürüm denetimi (update.py): günde en fazla bir kez GitHub'a son sürümü sorar
     update_check: bool = True
     update_last: str = ""     # son denetim (Unix zamanı)
@@ -191,6 +194,8 @@ class Settings:
             s.show_keys = "off"
         if s.language not in ("auto", "tr", "en"):
             s.language = "auto"
+        if s.camera_size not in ("small", "medium", "large"):
+            s.camera_size = "medium"
         return s
 
     def save(self, folder: Path | None = None) -> None:
