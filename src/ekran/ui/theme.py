@@ -291,6 +291,15 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         path.lineTo(s * 0.42, s * 0.64)
         path.closeSubpath()
         p.drawPath(path)
+    elif kind == "trim":
+        # makas: iki halka + çapraz bıçaklar
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        r = s * 0.13
+        p.drawEllipse(QPointF(s * 0.28, s * 0.72), r, r)
+        p.drawEllipse(QPointF(s * 0.72, s * 0.72), r, r)
+        p.drawLine(QPointF(s * 0.36, s * 0.62), QPointF(s * 0.74, s * 0.16))
+        p.drawLine(QPointF(s * 0.64, s * 0.62), QPointF(s * 0.26, s * 0.16))
     elif kind == "rename":
         # kalem + altında çizgi
         p.setPen(pen)

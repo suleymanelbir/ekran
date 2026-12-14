@@ -240,6 +240,55 @@ def blur_video(
     return dst
 
 
+# --- kırpma ------------------------------------------------------------------
+
+MIN_TRIM = 0.5  # saniye: bundan kısa parça üretilmez
+
+
+def trim_command(src: Path, dst: Path, start: float, end: float, crf: int = 20) -> list[str]:
+    """[start, end] aralığını yeniden kodlayarak yaz: kesim kare doğruluğunda olur."""
+    return [
+        "-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(src),
+        "-map", "0:v:0", "-map", "0:a?",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(dst),
+    ]
+
+
+def check_trim(start: float, end: float, duration: float | None) -> tuple[float, float]:
+    """Aralığı doğrula ve videonun içine sığdır; hatalıysa ConvertError."""
+    start = max(0.0, start)
+    if duration:
+        end = min(end, duration)
+    if end - start < MIN_TRIM - 1e-6:
+        raise ConvertError(f"Kalan parça en az {MIN_TRIM:g} saniye olmalı.")
+    if duration and start <= 0.05 and end >= duration - 0.05:
+        raise ConvertError("Başlangıç ya da bitişi değiştir; şu an videonun tamamı seçili.")
+    return start, end
+
+
+def trim_video(
+    src: Path,
+    start: float,
+    end: float,
+    dst: Path | None = None,
+    crf: int = 20,
+    progress: Callable[[int], None] | None = None,
+    ffmpeg: Path | None = None,
+) -> Path:
+    """Videonun [start, end] saniyelerini yeni dosyaya yaz (varsayılan: <ad>_kirpik.mp4)."""
+    src = Path(src)
+    if not src.is_file():
+        raise ConvertError(f"Dosya bulunamadı: {src}")
+    exe = ffmpeg or find_ffmpeg()
+    info = probe(src, exe)
+    start, end = check_trim(start, end, info.duration)
+    dst = Path(dst) if dst else unique_path(src.with_name(f"{src.stem}_kirpik{src.suffix}"))
+    run_ffmpeg(trim_command(src, dst, start, end, crf), end - start, progress, exe)
+    log.info("Kırpılmış video: %s (%.2f–%.2f sn)", dst, start, end)
+    return dst
+
+
 def extract_frame(src: Path, seconds: float, ffmpeg: Path | None = None) -> bytes:
     """Videonun `seconds` anındaki karesi (PNG baytları)."""
     exe = ffmpeg or find_ffmpeg()

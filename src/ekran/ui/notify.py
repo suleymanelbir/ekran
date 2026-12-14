@@ -106,6 +106,7 @@ class DoneToast(theme.FloatingCard):
     share_requested = Signal()
     gif_requested = Signal()
     blur_requested = Signal()
+    trim_requested = Signal()
     renamed = Signal(object)  # yeni Path
 
     def __init__(self, path: Path, duration: float | None, can_share: bool = False,
@@ -216,11 +217,16 @@ class DoneToast(theme.FloatingCard):
         self.blur_btn.setToolTip("Videoda gizlenecek alanları seç")
         self.blur_btn.clicked.connect(lambda: (self.blur_requested.emit(), self.close()))
         self.blur_btn.setVisible(can_blur)
+        self.trim_btn = QPushButton(" Kırp")
+        self.trim_btn.setIcon(theme.glyph("trim"))
+        self.trim_btn.setToolTip("Videonun başını ve sonunu kes")
+        self.trim_btn.clicked.connect(lambda: (self.trim_requested.emit(), self.close()))
+        self.trim_btn.setVisible(can_blur)
         self.rename_btn = QPushButton(" Yeniden adlandır")
         self.rename_btn.setIcon(theme.glyph("rename"))
         self.rename_btn.setToolTip("Dosyanın adını değiştir (F2)")
         self.rename_btn.clicked.connect(self.start_rename)
-        for b in (self.rename_btn, self.gif_btn, self.blur_btn):
+        for b in (self.rename_btn, self.trim_btn, self.gif_btn, self.blur_btn):
             b.setObjectName("flat")
             b.setIconSize(QSize(14, 14))
             b.setCursor(Qt.PointingHandCursor)

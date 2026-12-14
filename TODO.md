@@ -95,6 +95,12 @@
 
 ## Test notları
 
+### 2026-12-14 — Kırpma
+
+- [x] Kartta **Kırp**: iki tutamaçlı zaman çubuğu, sürüklenen tutamacın karesi önizlenir; `ekran trim`.
+  Yeniden kodlanır (girişte -ss/-to): kırpılmış videonun ilk karesi kaynaktaki 1,500. sn karesiyle aynı (45. kare).
+- [ ] Hızlı kayıpsız kırpma seçeneği (-c copy; yalnız anahtar karelerden keser)
+
 ### 2026-12-14 — Dosya adı ve yeniden adlandırma
 
 - [x] Kartta **Yeniden adlandır** (F2), ayarlarda **dosya adı kalıbı** ({tarih} {saat} {yil} {ay} {gun}) ve

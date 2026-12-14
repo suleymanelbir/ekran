@@ -61,6 +61,7 @@ class TrayApp(QObject):
         self._settings_dlg: SettingsDialog | None = None
         self._about_dlg: AboutDialog | None = None
         self._blur_dlg = None  # BlurDialog (ilk kullanımda yüklenir)
+        self._trim_dlg = None  # TrimDialog
         self._jobs: list = []  # süren arka plan işleri (çöp toplayıcı silmesin)
         self.selector = RegionSelector()
         self.selector.selected.connect(self._on_region_selected)
@@ -284,8 +285,8 @@ class TrayApp(QObject):
     def bring_forward(self) -> None:
         """Uygulama ikinci kez açıldı: açık pencereyi öne getir, yoksa hazır olduğunu söyle."""
         log.info("İkinci açılış isteği")
-        windows = [w for w in (self._settings_dlg, self._about_dlg, self._blur_dlg)
-                   if w and w.isVisible()]
+        dialogs = (self._settings_dlg, self._about_dlg, self._blur_dlg, self._trim_dlg)
+        windows = [w for w in dialogs if w and w.isVisible()]
         if windows:
             for w in windows:
                 _bring_to_front(w)
@@ -504,6 +505,7 @@ class TrayApp(QObject):
         toast.share_requested.connect(lambda: self.share(toast.path, duration, toast))
         toast.gif_requested.connect(lambda: self.make_gif(toast.path, toast))
         toast.blur_requested.connect(lambda: self.open_blur(toast.path))
+        toast.trim_requested.connect(lambda: self.open_trim(toast.path))
         toast.popup()
         if self.settings.ask_name and not (can_share and self.settings.share_auto):
             toast.start_rename()
@@ -526,6 +528,27 @@ class TrayApp(QObject):
         dlg.produced.connect(lambda out, dur: self.show_done(out, dur, "Gizlenmiş video kaydedildi"))
         dlg.finished.connect(self._on_blur_closed)
         _bring_to_front(dlg)
+
+    def open_trim(self, path) -> None:
+        from ekran.ui.trim import TrimDialog
+
+        if self._trim_dlg:
+            _bring_to_front(self._trim_dlg)
+            return
+        try:
+            dlg = TrimDialog(path, crf=self.settings.crf)
+        except (convert.ConvertError, FFmpegNotFound, OSError) as e:
+            self.tray.showMessage("Kırpma açılamadı", str(e)[:400], QSystemTrayIcon.Warning, 8000)
+            return
+        self._trim_dlg = dlg
+        dlg.produced.connect(lambda out, dur: self.show_done(out, dur, "Kırpılmış video kaydedildi"))
+        dlg.finished.connect(self._on_trim_closed)
+        _bring_to_front(dlg)
+
+    def _on_trim_closed(self, _code: int) -> None:
+        dlg, self._trim_dlg = self._trim_dlg, None
+        if dlg:
+            dlg.deleteLater()
 
     def _on_blur_closed(self, _code: int) -> None:
         dlg, self._blur_dlg = self._blur_dlg, None

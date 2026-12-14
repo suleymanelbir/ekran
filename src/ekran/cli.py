@@ -1,4 +1,5 @@
-"""Komut satırı: `ekran doctor`, `ekran record ...`, `ekran share DOSYA`, `ekran gif DOSYA`."""
+"""Komut satırı: `ekran doctor`, `ekran record ...`, `ekran share DOSYA`, `ekran gif DOSYA`,
+`ekran trim DOSYA --start 2 --end 1:30`."""
 
 from __future__ import annotations
 
@@ -196,6 +197,42 @@ def cmd_gif(args: argparse.Namespace) -> int:
     return 0
 
 
+def parse_time(text: str) -> float:
+    """"90", "1:30", "1:30.5", "0:01:30" → saniye."""
+    parts = text.strip().split(":")
+    if not 1 <= len(parts) <= 3 or not all(parts):
+        raise argparse.ArgumentTypeError(f"Geçersiz süre: {text}")
+    try:
+        total = 0.0
+        for part in parts:
+            total = total * 60 + float(part)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"Geçersiz süre: {text}") from None
+    if total < 0:
+        raise argparse.ArgumentTypeError(f"Geçersiz süre: {text}")
+    return total
+
+
+def cmd_trim(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from ekran.convert import ConvertError, probe, trim_video
+
+    src = Path(args.file)
+    try:
+        end = args.end
+        if end is None:
+            end = probe(src).duration or 0.0
+            if args.cut_end:
+                end -= args.cut_end
+        out = trim_video(src, args.start, end, Path(args.output) if args.output else None)
+    except (ConvertError, FFmpegNotFound, OSError) as e:
+        print(f"Kırpılamadı: {e}", file=sys.stderr)
+        return 1
+    print(f"Kırpıldı: {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ekran", description="Açık kaynak ekran kaydedici")
     p.add_argument("--version", action="version", version=f"ekran {__version__}")
@@ -258,6 +295,14 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--width", type=int, default=GIF_MAX_WIDTH,
                    help=f"En fazla genişlik, piksel (varsayılan {GIF_MAX_WIDTH}; büyütmez)")
     g.set_defaults(func=cmd_gif)
+
+    t = sub.add_parser("trim", help="Videonun başını / sonunu kes (yeni dosya yazar)")
+    t.add_argument("file", metavar="DOSYA")
+    t.add_argument("--start", type=parse_time, default=0.0, help="Başlangıç (ör. 2, 1:05.5)")
+    t.add_argument("--end", type=parse_time, help="Bitiş (varsayılan: videonun sonu)")
+    t.add_argument("--cut-end", type=parse_time, help="Sondan kesilecek süre (--end yerine)")
+    t.add_argument("-o", "--output", help="Çıktı (varsayılan: <ad>_kirpik.mp4)")
+    t.set_defaults(func=cmd_trim)
     return p
 
 
