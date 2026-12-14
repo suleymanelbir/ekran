@@ -57,8 +57,9 @@ Tepsi uygulaması:
   (Bulanık / Pikselli / Siyah kutu); kutular videonun tamamına uygulanır ve `<ad>_gizli.mp4`
   yazılır. İstersen orijinal Geri Dönüşüm Kutusu'na taşınır. Bulanık etki çok küçük yazılarda
   tahmin edilebilir kalabilir; kesin gizlilik için Siyah kutu önerilir.
-- Tepside **Ayarlar…**: kayıt klasörü, kalite (Düşük/Orta/Yüksek), kısayollar, ses, kayıtta
-  tuş/tıklama gösterimi; **Paylaşım** sekmesinde webhook.
+- Tepside **Ayarlar…**: kayıt klasörü, kalite (Düşük/Orta/Yüksek), kare hızı (Otomatik/15/30/60),
+  kısayollar, ses, kayıtta tuş/tıklama ve fare imleci gösterimi, **Windows açılınca başlat**;
+  **Paylaşım** sekmesinde webhook, MinIO / S3 ya da SFTP.
 - **Tuş ve tıklama gösterimi** (Ayarlar → Kayıtta göster; varsayılan kapalı): basılan kısayol kayıt
   alanının alt ortasında belirir (aynı tuş tekrarlanınca "×2"), tıklanan yerde halka çıkar (sol mavi,
   sağ turuncu). İkisi de videoya girer. "Yalnız kısayollar" kipi Ctrl/Alt/Win birleşimlerini ve

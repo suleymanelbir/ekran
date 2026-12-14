@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QRect, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ekran import convert
+from ekran import autostart, convert
 from ekran.config import DEFAULT_HOTKEY, DEFAULT_REGION_HOTKEY, DEFAULT_WINDOW_HOTKEY, Settings
 from ekran.ffmpeg import FFmpegNotFound
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
@@ -155,7 +155,8 @@ class TrayApp(QObject):
     def options(self, region: Region | None = None) -> RecordOptions:
         s = self.settings
         return RecordOptions(
-            output=default_output(s), audio=s.audio, quality=s.crf, region=region
+            output=default_output(s), audio=s.audio, quality=s.crf, region=region,
+            fps=s.fps_value, draw_mouse=s.show_cursor,
         )
 
     def _make_recorder(self) -> Recorder:
@@ -225,13 +226,18 @@ class TrayApp(QObject):
         dlg, self._settings_dlg = self._settings_dlg, None
         new = dlg.result_settings if dlg else None
         if new:
-            self.apply_settings(new)
+            self.apply_settings(new, dlg.autostart_wanted)
         self._register_hotkeys(announce=False)
         if dlg:
             dlg.deleteLater()
 
-    def apply_settings(self, new: Settings) -> None:
+    def apply_settings(self, new: Settings, autostart_on: bool | None = None) -> None:
         self.settings = new
+        if autostart_on is not None and autostart.available() and autostart_on != autostart.is_enabled():
+            try:
+                autostart.set_enabled(autostart_on)
+            except OSError:
+                log.warning("Başlangıç ayarı yazılamadı", exc_info=True)
         try:
             new.save()
         except OSError:

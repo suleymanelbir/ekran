@@ -1,4 +1,7 @@
+import faulthandler
 import os
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -29,3 +32,13 @@ def wait_until(qapp):
         return cond()
 
     return _wait
+
+
+@pytest.fixture(autouse=True)
+def _watchdog():
+    """Takılan test tüm turu asmasın: 60 sn'yi aşarsa yığın dökümü yazıp süreci bitir."""
+    # pytest stderr'i yakaladığı için döküm ayrı dosyaya: %TEMP%\ekran-test-takilma.log
+    with open(Path(tempfile.gettempdir()) / "ekran-test-takilma.log", "w") as f:
+        faulthandler.dump_traceback_later(60, exit=True, file=f)
+        yield
+        faulthandler.cancel_dump_traceback_later()

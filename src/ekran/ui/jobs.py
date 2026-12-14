@@ -10,6 +10,22 @@ from PySide6.QtCore import QObject, Signal
 
 log = logging.getLogger(__name__)
 
+# Süren işler. İş parçacığı sinyal yayarken QObject silinirse Qt çöker ya da kilitlenir
+# (ör. işi başlatan pencere kapandı ve çöp toplandı). İş bitene kadar burada tutulur;
+# bırakma, kuyruklu bağlantıyla ana iş parçacığında yapılır.
+_RUNNING: set[QObject] = set()
+
+
+def keep_alive(job: QObject, *finished_signals) -> None:
+    """`job`'ı bitiş sinyallerinden biri ana iş parçacığına ulaşana kadar canlı tut."""
+    _RUNNING.add(job)
+    for sig in finished_signals:
+        sig.connect(lambda *_: _RUNNING.discard(job))
+
+
+def running_jobs() -> int:
+    return len(_RUNNING)
+
 
 class BackgroundJob(QObject):
     """`work(progress)` iş parçacığında çalışır; `progress(yüzde)` çağırabilir.
@@ -32,6 +48,7 @@ class BackgroundJob(QObject):
         if self.running:
             return
         self.running = True
+        keep_alive(self, self.done, self.failed)
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self) -> None:

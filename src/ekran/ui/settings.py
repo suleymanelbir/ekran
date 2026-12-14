@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ekran import share
+from ekran import autostart, share
 from ekran.config import AUDIO_MODES, Settings
 from ekran.share import SHARE_TARGETS, ShareError
 from ekran.ui import theme
@@ -35,6 +35,12 @@ AUDIO_LABELS = {
     "mic": "Mikrofon",
     "both": "Sistem sesi + mikrofon",
     "none": "Ses yok",
+}
+FPS_LABELS = {
+    "auto": "Otomatik (önerilen)",
+    "15": "15 kare/sn (eski bilgisayarlar)",
+    "30": "30 kare/sn",
+    "60": "60 kare/sn (güçlü ekran kartı)",
 }
 KEY_LABELS = {
     "off": "Gösterme",
@@ -135,6 +141,7 @@ class SettingsDialog(QDialog):
         self.setMinimumWidth(500)
         self.draft = dataclasses.replace(settings)
         self.result_settings: Settings | None = None
+        self.autostart_wanted: bool | None = None  # None: değiştirme
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 20)
@@ -189,6 +196,14 @@ class SettingsDialog(QDialog):
         self.quality_hint = QLabel(QUALITY_HINTS[self.draft.quality])
         self.quality_hint.setObjectName("dim")
         gen.addWidget(self.quality_hint)
+        frow = QHBoxLayout()
+        frow.addWidget(QLabel("Kare hızı"))
+        self.fps = QComboBox()
+        for key, label in FPS_LABELS.items():
+            self.fps.addItem(label, key)
+        self.fps.setCurrentIndex(max(0, self.fps.findData(self.draft.fps)))
+        frow.addWidget(self.fps, 1)
+        gen.addLayout(frow)
         gen.addSpacing(12)
 
         # kısayollar
@@ -243,6 +258,19 @@ class SettingsDialog(QDialog):
         self.show_clicks = QCheckBox("Fare tıklamalarını göster")
         self.show_clicks.setChecked(self.draft.show_clicks)
         gen.addWidget(self.show_clicks)
+        self.show_cursor = QCheckBox("Fare imlecini göster")
+        self.show_cursor.setChecked(self.draft.show_cursor)
+        gen.addWidget(self.show_cursor)
+        gen.addSpacing(12)
+
+        # başlangıç
+        gen.addWidget(self._section("BAŞLANGIÇ"))
+        self.autostart = QCheckBox("Windows açılınca başlat")
+        self.autostart.setChecked(autostart.is_enabled())
+        if not autostart.available():
+            self.autostart.setEnabled(False)
+            self.autostart.setToolTip("Yalnız kurulu ya da taşınabilir pakette (ekran.exe) kullanılabilir.")
+        gen.addWidget(self.autostart)
         self._update_key_hint()
         gen.addStretch(1)
         self.tabs.addTab(general, "Genel")
@@ -524,5 +552,8 @@ class SettingsDialog(QDialog):
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),
+            show_cursor=self.show_cursor.isChecked(),
+            fps=self.fps.currentData() or "auto",
         )
+        self.autostart_wanted = self.autostart.isChecked() if self.autostart.isEnabled() else None
         self.accept()

@@ -59,14 +59,15 @@ SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
     "audio", "quality", "hotkey", "region_hotkey", "window_hotkey", "output_dir",
-    "webhook_url", "webhook_token", "show_keys", "share_target",
+    "webhook_url", "webhook_token", "show_keys", "share_target", "fps",
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
 )
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
-_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks")
+_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor")
+FPS_CHOICES = ("auto", "15", "30", "60")
 KEY_MODES = ("off", "shortcuts", "all")
 
 AUDIO_MODES = ("none", "mic", "system", "both")
@@ -84,7 +85,8 @@ class Settings:
     hotkey: str = DEFAULT_HOTKEY             # tam ekran kaydı başlat/durdur
     region_hotkey: str = DEFAULT_REGION_HOTKEY  # alan seçip kaydet (kayıttayken durdurur)
     window_hotkey: str = DEFAULT_WINDOW_HOTKEY  # pencere seçip kaydet (kayıttayken durdurur)
-    fps: int = 30
+    fps: str = "auto"         # auto (yönteme göre: ddagrab 30, gdigrab 15) | 15 | 30 | 60
+    show_cursor: bool = True  # fare imleci videoda görünsün
     audio: str = "system"  # none | mic | system | both
     quality: str = "medium"  # low | medium | high
     # Paylaşım (webhook, ör. n8n). Varsayılan kapalı; hiçbir şey kendiliğinden gönderilmez.
@@ -113,6 +115,10 @@ class Settings:
     show_clicks: bool = False
 
     @property
+    def fps_value(self) -> int | None:
+        return None if self.fps == "auto" else int(self.fps)
+
+    @property
     def crf(self) -> int:
         return QUALITY_CRF.get(self.quality, QUALITY_CRF["medium"])
 
@@ -137,6 +143,8 @@ class Settings:
             s.audio = "system"
         if s.quality not in QUALITY_CRF:
             s.quality = "medium"
+        if s.fps not in FPS_CHOICES:
+            s.fps = "auto"
         if s.share_target not in SHARE_TARGET_KEYS:
             s.share_target = "webhook"
         if s.show_keys not in KEY_MODES:

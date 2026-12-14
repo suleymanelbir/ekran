@@ -82,13 +82,13 @@
   faulthandler açık; tekrarlarsa yığın izine bak.
 - [x] **Ayarlar penceresi**: kayıt klasörü, kalite (Düşük/Orta/Yüksek = CRF 30/23/18), iki kısayol, ses.
   `%APPDATA%\ekran\ayarlar.json` dosyasına yazılıyor.
-- [ ] Ayarlara fps ve fare imleci seçenekleri
 - [ ] Alan seçiminde farklı ölçekli (DPI) monitörü gerçek makinede dene (bu makinede iki ekran da %100)
 - [x] Hakkında penceresi: sürüm, MIT, lisans metinleri klasörü, GitHub, "Diğer projelerimiz" (üç grup)
 - [x] Tek kopya: kullanıcıya özel QLocalServer kanalı; ikinci açılış çalışan kopyaya "show" gönderip çıkar,
   çalışan kopya açık penceresini öne getirir ya da "zaten açık" bildirimi gösterir
 - [x] Başlangıçta otomatik açılma: kurucuda seçenek (HKCU\...\Run), kaldırınca silinir
-- [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
+- [x] Ayarlarda **"Windows açılınca başlat"** (kurucuyla aynı `HKCU\...\Run` değeri; geliştirme ortamında kapalı),
+  **kare hızı** (Otomatik / 15 / 30 / 60) ve **fare imlecini göster** seçenekleri.
 
 ## Test notları
 

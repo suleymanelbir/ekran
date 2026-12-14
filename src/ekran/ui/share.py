@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Signal
 from ekran import share
 from ekran.config import Settings
 from ekran.share.webhook import ShareError
+from ekran.ui.jobs import keep_alive
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ class ShareJob(QObject):
             return
         self.running = True
         self._last_pct = -1
+        keep_alive(self, self.done, self.failed)
         threading.Thread(target=self._work, daemon=True).start()
 
     def _on_progress(self, sent: int, total: int) -> None:
@@ -75,6 +77,7 @@ class TestJob(QObject):
         self.settings = dataclasses.replace(settings)
 
     def start(self) -> None:
+        keep_alive(self, self.done, self.failed)
         threading.Thread(target=self._work, daemon=True).start()
 
     def _work(self) -> None:
