@@ -31,6 +31,7 @@ AppId={{6F0B3C2E-8D41-4E7A-9B1C-3A5E2D7F9C10}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
+AppPublisher=Süleyman Elbir
 AppPublisherURL={#GithubURL}
 AppSupportURL={#GithubURL}
 AppUpdatesURL={#GithubURL}
