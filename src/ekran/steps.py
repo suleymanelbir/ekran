@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import logging
+import queue
 import sys
+import threading
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -33,6 +35,8 @@ class StepEvent:
     y: float | None = None
     key: str = ""                # "Ctrl + S", "Enter"
     window: str = ""             # ön plandaki pencerenin başlığı
+    name: str = ""               # tıklanan öğenin adı ("Kaydet"); bkz. a11y.py
+    role: str = ""               # öğenin türü (button, menuitem, tab…)
 
 
 @dataclass
@@ -46,7 +50,48 @@ class StepLog:
     clock: Callable[[], float | None]
     area: tuple[int, int, int, int] | None = None
     title: Callable[[], str] | None = None
+    # (x, y) → a11y.Element; arka planda, kayıt akışını bekletmeden çağrılır
+    describe: Callable[[int, int], object] | None = None
     events: list[StepEvent] = field(default_factory=list)
+    _jobs: queue.Queue | None = field(default=None, repr=False)
+    _worker: threading.Thread | None = field(default=None, repr=False)
+
+    def _lookup(self, ev: StepEvent, px: int, py: int) -> None:
+        if self.describe is None:
+            return
+        if self._worker is None:
+            self._jobs = queue.Queue()
+            self._worker = threading.Thread(target=self._work, daemon=True)
+            self._worker.start()
+        self._jobs.put((ev, px, py))
+
+    def _work(self) -> None:
+        from ekran import a11y
+
+        com = a11y.com_init()
+        try:
+            while (job := self._jobs.get()) is not None:
+                ev, px, py = job
+                try:
+                    el = self.describe(px, py)
+                except Exception:  # bir öğe okunamazsa rehber yine çıksın
+                    log.debug("Öğe adı okunamadı", exc_info=True)
+                    el = None
+                if el is not None:
+                    ev.name, ev.role = el.name, el.role
+                self._jobs.task_done()
+            self._jobs.task_done()
+        finally:
+            if com:
+                a11y.com_uninit()
+
+    def finish(self, timeout: float = 3.0) -> None:
+        """Bekleyen ad sorgularını bitir (kaydetmeden önce)."""
+        if self._worker is None:
+            return
+        self._jobs.put(None)
+        self._worker.join(timeout)
+        self._worker = None
 
     def _window(self) -> str:
         if not self.title:
@@ -68,6 +113,7 @@ class StepLog:
             x, y = round((px - ax) / aw, 4), round((py - ay) / ah, 4)
         ev = StepEvent(round(now, 3), "click", button=button, x=x, y=y, window=self._window())
         self.events.append(ev)
+        self._lookup(ev, px, py)
         return ev
 
     def add_key(self, text: str) -> StepEvent | None:
@@ -82,6 +128,7 @@ class StepLog:
 
     def save(self, video: Path) -> Path | None:
         """Olay yoksa hiçbir şey yazmaz."""
+        self.finish()
         if not self.events:
             return None
         path = sidecar(video)

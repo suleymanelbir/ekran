@@ -249,3 +249,66 @@ def test_toast_guide_flow(qapp, blue_clip, tmp_path, monkeypatch, wait_until):
     t2.close()
     app.bar.close()
     app.frame.close()
+
+
+# --- tıklanan öğenin adı ------------------------------------------------------------
+
+
+def test_element_name_cleanup():
+    from ekran import a11y
+
+    assert a11y.pick("  Kaydet\n ", 0x2B) == a11y.Element("Kaydet", "button")
+    assert a11y.pick("Dosya", 0x0C).role == "menuitem"
+    assert a11y.pick("", 0x2B) is None and a11y.pick(None, None) is None
+    assert a11y.pick("x" * 200, 0x2B) is None            # metin alanının tamamı gibi
+    assert a11y.pick("Uzun bir bölme başlığı " * 3, 0x10) is None  # türü bilinmeyen uzun ad
+    assert a11y.pick("Ayarlar", 0x10) == a11y.Element("Ayarlar", "")
+    assert len(a11y.pick("y" * 80, 0x2B).name) == a11y.MAX_NAME
+
+
+def test_step_titles_with_element_names():
+    from ekran.guide import Step, step_title
+
+    assert step_title(Step(1, "click", name="Kaydet", role="button")) == "“Kaydet” düğmesine tıkla"
+    assert step_title(Step(1, "double", name="rapor.pdf", role="listitem")) == "“rapor.pdf” öğesine çift tıkla"
+    assert step_title(Step(1, "right", name="Masaüstü", role="")) == "“Masaüstü” öğesine sağ tıkla"
+    assert step_title(Step(1, "click", name="Genel", role="tab")) == "“Genel” sekmesine tıkla"
+    assert step_title(Step(1, "click")) == "Tıkla"
+
+
+def test_step_titles_english(monkeypatch):
+    from ekran import i18n
+    from ekran.guide import Step, step_title
+
+    monkeypatch.setattr(i18n, "_lang", "en", raising=False)
+    monkeypatch.setattr(i18n, "language", lambda: "en")
+    assert step_title(Step(1, "click", name="Save", role="button")) == "Click the “Save” button"
+    assert step_title(Step(1, "click", name="Desktop", role="")) == "Click “Desktop”"
+
+
+def test_names_are_filled_in_background():
+    import threading
+
+    from ekran.a11y import Element
+
+    seen = []
+    gate = threading.Event()
+
+    def describe(x, y):
+        gate.wait(2)
+        seen.append(threading.current_thread() is not threading.main_thread())
+        return Element("Kaydet", "button") if x < 100 else None
+
+    log = StepLog(Clock(), describe=describe)
+    a = log.add_click(10, 10, "left")
+    b = log.add_click(500, 10, "left")
+    assert a.name == ""        # tıklama beklemeden kaydedildi
+    gate.set()
+    log.finish()
+    assert (a.name, a.role) == ("Kaydet", "button") and b.name == ""
+    assert seen == [True, True]
+
+
+def test_plan_keeps_element_names():
+    plan = guide.plan_steps([StepEvent(1.0, "click", "left", 0.5, 0.5, name="Kaydet", role="button")])
+    assert (plan[0].name, plan[0].role) == ("Kaydet", "button")

@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QRect, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QImage
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ekran import __version__, autostart, camera, convert, guide, screenshot, steps, update
+from ekran import __version__, a11y, autostart, camera, convert, guide, screenshot, steps, update
 from ekran.config import (
     DEFAULT_DRAW_HOTKEY,
     DEFAULT_HOTKEY,
@@ -820,7 +820,7 @@ class TrayApp(QObject):
             area = None
         ctrl = self.ctrl
         return steps.StepLog(lambda: ctrl.elapsed if ctrl.state == RECORDING else None,
-                             area, steps.foreground_title)
+                             area, steps.foreground_title, describe=a11y.element_at)
 
     def _on_resumed(self, rec: Recorder) -> None:
         self.bar.set_recording(self.ctrl.elapsed)

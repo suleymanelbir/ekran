@@ -38,6 +38,8 @@ class Step:
     window: str = ""
     count: int = 1               # art arda aynı tuş (Tab ×3)
     image: str = ""
+    name: str = ""               # tıklanan öğe ("Kaydet")
+    role: str = ""               # button, menuitem, tab…
 
 
 def plan_steps(events: Sequence[StepEvent]) -> list[Step]:
@@ -51,7 +53,7 @@ def plan_steps(events: Sequence[StepEvent]) -> list[Step]:
                     and _near(prev, e)):
                 prev.kind = "double"
                 continue
-            out.append(Step(e.t, kind, e.x, e.y, window=e.window))
+            out.append(Step(e.t, kind, e.x, e.y, window=e.window, name=e.name, role=e.role))
         elif e.kind == "key":
             if prev and prev.kind == "key" and prev.key == e.key:
                 prev.count += 1
@@ -66,18 +68,43 @@ def _near(a: Step, b: StepEvent) -> bool:
     return abs(a.x - b.x) <= DOUBLE_CLICK_DIST and abs(a.y - b.y) <= DOUBLE_CLICK_DIST
 
 
+# öğe türü → (Türkçe yönelme hali, İngilizce ad): "“Kaydet” düğmesine tıkla" / "Click the “Save” button"
+ROLE_WORDS = {
+    "button": ("düğmesine", "button"),
+    "menuitem": ("menü öğesine", "menu item"),
+    "menu": ("menüsüne", "menu"),
+    "link": ("bağlantısına", "link"),
+    "tab": ("sekmesine", "tab"),
+    "checkbox": ("onay kutusuna", "checkbox"),
+    "radio": ("seçeneğine", "option"),
+    "combobox": ("listesine", "list"),
+    "dropdown": ("listesine", "list"),
+    "listitem": ("öğesine", "item"),
+    "treeitem": ("öğesine", "item"),
+    "textbox": ("alanına", "field"),
+    "cell": ("hücresine", "cell"),
+    "slider": ("kaydırıcısına", "slider"),
+}
+
+
 def step_title(s: Step) -> str:
     if s.kind == "key":
         times = f" ×{s.count}" if s.count > 1 else ""
         if " + " in s.key:
             return t(f"{s.key} tuşlarına bas{times}", f"Press {s.key}{times}")
         return t(f"{s.key} tuşuna bas{times}", f"Press {s.key}{times}")
-    return {
+    verb = {
         "click": t("Tıkla", "Click"),
         "double": t("Çift tıkla", "Double-click"),
         "right": t("Sağ tıkla", "Right-click"),
         "middle": t("Orta tuşla tıkla", "Middle-click"),
     }[s.kind]
+    if not s.name:
+        return verb
+    dative, noun = ROLE_WORDS.get(s.role, ("öğesine", ""))
+    tr = f"“{s.name}” {dative} {verb.lower()}"
+    en = f"{verb} the “{s.name}” {noun}".rstrip() if noun else f"{verb} “{s.name}”"
+    return t(tr, en)
 
 
 def format_time(sec: float) -> str:
