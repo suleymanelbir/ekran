@@ -1,0 +1,35 @@
+name: Hata bildir
+description: Bir şey beklendiği gibi çalışmıyor
+labels: [hata]
+body:
+  - type: textarea
+    id: ne
+    attributes:
+      label: Ne oldu?
+      description: Ne yaptın, ne bekliyordun, ne oldu?
+    validations:
+      required: true
+  - type: input
+    id: surum
+    attributes:
+      label: ekran sürümü
+      description: Tepside Hakkında penceresinde yazar (ör. 0.4.0)
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows sürümü
+      placeholder: Windows 11 23H2
+  - type: textarea
+    id: doctor
+    attributes:
+      label: ekran-cli doctor çıktısı
+      description: "`%LOCALAPPDATA%\\Programs\\ekran\\ekran-cli.exe doctor` (ekran kartı, monitörler, kodlayıcı, mikrofon)"
+      render: text
+  - type: textarea
+    id: gunluk
+    attributes:
+      label: Günlük
+      description: "`%APPDATA%\\ekran\\ekran.log` dosyasının son satırları. Paylaşmadan önce adres ve anahtar gibi bilgileri sil."
+      render: text

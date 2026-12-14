@@ -65,6 +65,31 @@ def cmd_doctor(_: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def resolve_window(text: str, titles: list[str]) -> str | None:
+    """Tam başlık varsa o; yoksa başlığında `text` geçen ilk pencere (büyük/küçük harf fark etmez)."""
+    if text in titles:
+        return text
+    low = text.casefold()
+    return next((t for t in titles if low in t.casefold()), None)
+
+
+def _window_title(text: str) -> str | None:
+    try:
+        from ekran.ui.window import list_windows
+
+        titles = [w.title for w in list_windows() if w.title]
+    except Exception:  # noqa: BLE001 - listelenemezse verilen başlıkla dene
+        return text
+    found = resolve_window(text, titles)
+    if found is None:
+        print(f"Başlığında {text!r} geçen pencere yok. Açık pencereler:", file=sys.stderr)
+        for t in titles[:15]:
+            print(f"  {t}", file=sys.stderr)
+    elif found != text:
+        print(f"Pencere: {found}")
+    return found
+
+
 def cmd_record(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -75,6 +100,11 @@ def cmd_record(args: argparse.Namespace) -> int:
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
+    window = args.window
+    if window:
+        window = _window_title(window)
+        if window is None:
+            return 2
     if args.output:
         output = Path(args.output)
     else:
@@ -89,7 +119,7 @@ def cmd_record(args: argparse.Namespace) -> int:
         duration=args.duration,
         monitor=args.monitor,
         region=region,
-        window=args.window,
+        window=window,
         backend=args.backend,
         encoder=args.encoder,
         audio=args.audio,
@@ -288,7 +318,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--monitor", type=int, metavar="N",
         help="N numaralı monitörün tamamı (numaralar: ekran doctor)",
     )
-    target.add_argument("--window", metavar="BAŞLIK", help="Başlığa göre pencere")
+    target.add_argument("--window", metavar="BAŞLIK", help="Başlığına göre pencere (tam başlık ya da bir parçası)")
     target.add_argument(
         "--region", metavar="X,Y,G,Y", help="Alan: x,y,genişlik,yükseklik (masaüstü koordinatı)"
     )

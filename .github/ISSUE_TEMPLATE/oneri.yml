@@ -1,0 +1,15 @@
+name: Özellik öner
+description: Yeni bir özellik ya da iyileştirme
+labels: [öneri]
+body:
+  - type: textarea
+    id: ihtiyac
+    attributes:
+      label: Hangi işi kolaylaştıracak?
+      description: Özellikten çok ihtiyacı anlat; nasıl kullanacağını yaz.
+    validations:
+      required: true
+  - type: textarea
+    id: fikir
+    attributes:
+      label: Önerin

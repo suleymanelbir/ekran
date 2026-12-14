@@ -128,3 +128,23 @@ def test_settings_dialog_hotkeys(qapp, tmp_path):
     dlg._save()
     assert dlg.result_settings.shot_hotkey == "Ctrl+Alt+4"
     assert dlg.result_settings.pause_hotkey == "Ctrl+Shift+F9"
+
+
+def test_resolve_window_title():
+    from ekran.cli import resolve_window
+
+    titles = ["main.py - ekran - Visual Studio Code", "Adsız - Not Defteri", "Visual Studio Code"]
+    assert resolve_window("Visual Studio Code", titles) == "Visual Studio Code"  # tam eşleşme önce
+    assert resolve_window("not defteri", titles) == "Adsız - Not Defteri"
+    assert resolve_window("ekran - visual", titles) == titles[0]
+    assert resolve_window("yok", titles) is None
+
+
+def test_cli_record_unknown_window(monkeypatch, capsys):
+    import ekran.ui.window as wmod
+    from ekran import cli
+
+    monkeypatch.setattr(wmod, "list_windows", lambda: [wmod.WindowInfo(1, "Hesap Makinesi", Region(0, 0, 10, 10))])
+    assert cli.main(["record", "--window", "olmayan-pencere", "--duration", "1"]) == 2
+    err = capsys.readouterr().err
+    assert "olmayan-pencere" in err and "Hesap Makinesi" in err

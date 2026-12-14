@@ -1,159 +1,151 @@
+<div align="center">
+
 # ekran
 
-Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
+**Windows için hafif, açık kaynak ekran kaydedici.**<br>
+Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → kendi sunucuna gönder.
 
-> Durum: erken sürüm (0.3.0). Tepsi uygulaması, alan ve pencere seçici, komut satırı, kurucu
-> (setup.exe / portable zip), GIF, bulanıklaştırma, tuş/tıklama gösterimi ve paylaşım
-> (webhook, MinIO / S3, SFTP), kırpma, duraklat / sürdür ve geri sayım çalışıyor.
+[![Sürüm](https://img.shields.io/github/v/release/suleymanelbir/ekran?label=s%C3%BCr%C3%BCm&color=4c8dff)](https://github.com/suleymanelbir/ekran/releases/latest)
+[![Testler](https://github.com/suleymanelbir/ekran/actions/workflows/ci.yml/badge.svg)](https://github.com/suleymanelbir/ekran/actions/workflows/ci.yml)
+[![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)](LICENSE)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 
-## Kurulum
+[**İndir**](https://github.com/suleymanelbir/ekran/releases/latest) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Komut satırı](#komut-satırı-ve-otomasyon) · [Katkı](CONTRIBUTING.md) · [English](#english)
 
-İndirme: [Releases](https://github.com/suleymanelbir/ekran/releases/latest) sayfasından
-`ekran-<sürüm>-setup.exe` ya da `ekran-<sürüm>-portable.zip`. Windows 10/11, 64 bit.
+<img src="docs/img/hero.png" alt="ekran: üstte kayıt çubuğu, ortada kaydedilen alan, sağ altta kayıt bitti kartı" width="860">
 
-`ekran-<sürüm>-setup.exe`: yönetici izni istemez, kullanıcı klasörüne kurar
-(`%LOCALAPPDATA%\Programs\ekran`). Başlat menüsü kısayolu ve isteğe bağlı
-"Windows açılınca başlat" seçeneği var. FFmpeg pakete gömülüdür.
+</div>
 
-`ekran-<sürüm>-portable.zip`: kurulumsuz; açıp `ekran.exe`'yi çalıştır. Ayarlar zip'in
-açıldığı klasördeki `veri\` klasörüne yazılır.
+## Neden ekran?
 
-Kaldırmak için: Ayarlar → Uygulamalar → ekran → Kaldır. Ayarların (`%APPDATA%\ekran`) silinmez.
+- **Tek kısayol, ayar gerektirmez.** `Ctrl+Shift+R` tam ekran, `Ctrl+Shift+A` alan, `Ctrl+Shift+E` pencere,
+  `Ctrl+Shift+4` ekran görüntüsü. Hesap yok, filigran yok, süre sınırı yok.
+- **Kayıttan sonrası da içinde.** Kırp, GIF yap, parola ya da API anahtarı gibi alanları bulanıklaştır,
+  yeniden adlandır; başka programa geçmeden, kayıt bitti kartından.
+- **Kendi sunucuna otomatik gönder.** n8n webhook, MinIO / S3 (AWS S3, Cloudflare R2, Backblaze B2) ya da SFTP.
+  Bulut hesabı şart değil; videolar senin altyapında kalır.
+- **Betiklenebilir.** `ekran-cli record --duration 60 --share`: zamanlanmış görevler, test otomasyonu,
+  demo kayıtları.
+- **Gizliliğe saygılı.** Telemetri yok; ağa yalnız paylaşımı açarsan ve senin verdiğin adrese bağlanır.
+  Gizli anahtarlar diskte DPAPI ile şifreli. Tuş gösterimi düz yazılan harfleri göstermez, parolalar videoya girmez.
+- **İşlemciyi yormaz.** Görüntü ekran kartından alınır (Desktop Duplication); NVIDIA NVENC, Intel Quick Sync
+  ve AMD AMF kodlayıcıları kendiliğinden kullanılır, yoksa x264.
+- **Türkçe arayüz, MIT lisans.**
 
-### "Windows bilgisayarınızı korudu" uyarısı (SmartScreen)
+## Özellikler
 
-setup.exe ve ekran.exe henüz kod imzalama sertifikasıyla imzalı değil. Bu yüzden Windows
-SmartScreen ilk çalıştırmada "Windows bilgisayarınızı korudu" uyarısı gösterebilir. Bu,
-dosyanın zararlı olduğu anlamına gelmez; yayıncısı doğrulanmamış ve henüz az indirilmiş
-olduğunu gösterir. Devam etmek için **Ek bilgi** → **Yine de çalıştır**'a tıkla.
-
-Dosyayı doğrulamak istersen Releases sayfasındaki SHA-256 özetiyle karşılaştır:
-
-```powershell
-Get-FileHash .\ekran-0.3.0-setup.exe -Algorithm SHA256
-```
-
-Kaynaktan derlemek ya da paketi kendin üretmek için: [installer/README.md](installer/README.md)
-
-## Kullanım
-
-Tepsi uygulaması:
-
-```powershell
-.\.venv\Scripts\ekran-gui.exe
-```
-
-- `Ctrl+Shift+R` ya da tepsi simgesine sol tık: tam ekran kaydını başlat / durdur
-- `Ctrl+Shift+A` ya da tepside **Alan kaydet**: ekran kararır, kaydedilecek alanı fareyle seç
-  (tıklamak o ekranın tamamını seçer, Esc iptal eder). Kayıttayken aynı kısayol durdurur.
-- `Ctrl+Shift+E` ya da tepside **Pencere kaydet**: imlecin altındaki pencere aydınlanır; tıklanan
-  pencere öne gelir ve alanı kaydedilir (boş yere tıklamak o ekranın tamamı). Pencere kayıt
-  sırasında taşınırsa alan yerinde kalır.
-- Kayıt sürerken ekranın üstünde süre ve **Durdur** düğmesi olan bir çubuk durur
-  (sürüklenebilir, videoya girmez). **Duraklat** düğmesi (ya da tepside *Kaydı duraklat*) kaydı
-  durdurmadan ara verdirir; sayaç durur, **Sürdür** ile devam edilir. Durdurunca parçalar kalite kaybı
-  olmadan tek dosyada birleşir. Mikrofonu sessize aldıysan sürdürünce de sessiz kalır.
-- Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
-  dosya adına tıklamak videoyu açar. **Yeniden adlandır** (ya da kart seçiliyken `F2`): ad bir kutuya
-  dönüşür, yaz ve Enter'a bas (Esc vazgeçer). Uzantı korunur, Windows'un kabul etmediği karakterler `_`
-  olur, aynı adda dosya varsa üzerine yazılmaz. GIF, bulanıklaştırma ve gönderme yeni adla çalışır. Altta **GIF yap**: videonun yanına aynı adla `.gif`
-  (varsayılan 10 kare/sn, en fazla 960 px; Ayarlar → GIF'ten değişir; videonun kendi renklerinden paletle).
-  Uzun videoda (300 kareden fazla) önce uyarır: *yine de yap* ya da *önce kırp*.
-  **Kırp**: zaman çubuğundaki iki tutamaçla başlangıç ve bitişi seç (önizlemede o anın karesi; ←/→ onda bir,
-  Shift ile bir saniye); seçilen aralık kare doğruluğunda kesilip `<ad>_kirpik.mp4` olarak yazılır, ses korunur.
-  Komut satırı: `ekran trim DOSYA --start 2 --end 1:30` ya da `--cut-end 3` (sondan 3 sn).
-  **Bulanıklaştır**: videonun bir karesi üzerinde gizlenecek alanları sürükleyerek seç
-  (Bulanık / Pikselli / Siyah kutu); kutular videonun tamamına uygulanır ve `<ad>_gizli.mp4`
-  yazılır. İstersen orijinal Geri Dönüşüm Kutusu'na taşınır. Bulanık etki çok küçük yazılarda
-  tahmin edilebilir kalabilir; kesin gizlilik için Siyah kutu önerilir.
-- **Dosya adı**: varsayılan `ekran_2026-12-14_10-30-05.mp4`. Ayarlar → Kayıt yeri ve adı → **Dosya adı**
-  kalıbıyla değiştirilebilir: `{tarih}` 2026-12-14, `{saat}` 10-30-05, `{yil}`, `{ay}`, `{gun}`
-  (ör. `toplanti_{tarih}`). Aynı ad varsa sonuna `_2`, `_3` eklenir. **Kayıt bitince ad sor** açıksa
-  kart ad kutusu hazır açılır. Komut satırında: `ekran record -o "C:\Videolar\demo.mp4"`.
-- **Geri sayım** (Ayarlar → Geri sayım: 3 / 5 / 10 sn; varsayılan kapalı): kayıt başlamadan önce kaydedilecek
-  alanın ortasında 3-2-1 çıkar; videoya girmez. Sayaca tıklamak ya da kısayola yeniden basmak iptal eder.
-- Tepside **Ayarlar…**: kayıt klasörü ve dosya adı, kalite (Düşük/Orta/Yüksek), kare hızı (Otomatik/15/30/60), geri sayım,
-  kısayollar, ses, kayıtta tuş/tıklama ve fare imleci gösterimi, **Windows açılınca başlat**;
-  **Paylaşım** sekmesinde webhook, MinIO / S3 ya da SFTP.
-- **Tuş ve tıklama gösterimi** (Ayarlar → Kayıtta göster; varsayılan kapalı): basılan kısayol kayıt
-  alanının alt ortasında belirir (aynı tuş tekrarlanınca "×2"), tıklanan yerde halka çıkar (sol mavi,
-  sağ turuncu). İkisi de videoya girer. "Yalnız kısayollar" kipi Ctrl/Alt/Win birleşimlerini ve
-  Enter, Esc, F tuşları, oklar gibi özel tuşları gösterir; düz yazılan harfler ve AltGr karakterleri
-  (ör. `@`) gösterilmez, böylece parolalar videoya girmez. "Tüm tuşlar" her şeyi gösterir.
-- Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
-- Uygulama tek kopya çalışır: ikinci kez açılınca yeni simge açılmaz, çalışan kopya
-  açık penceresini öne getirir ya da hazır olduğunu bildirir.
-- Sağ tık menüsü: **Ses** (sistem sesi / mikrofon / ikisi / ses yok), kayıt klasörü, çıkış.
-  Ses seçimi `%APPDATA%\ekran\ayarlar.json` dosyasında saklanır. Mikrofon açıkken kayıt
-  çubuğunda kırmızı **Mikrofon** etiketi ve canlı ses seviyesi görünür; etikete tıklamak mikrofonu
-  kayıt sürerken sessize alır / açar. Kayıt sırasında kulaklık takılırsa sistem sesi yeni aygıta geçer. Günlük: `%APPDATA%\ekran\ekran.log`
-
-### Paylaşım (webhook / n8n, MinIO / S3, SFTP)
-
-Varsayılan kapalı. Tepside **Ayarlar… → Paylaşım**: hedef seç (Webhook, MinIO / S3, SFTP),
-"Kayıt bitince sormadan gönder" ve **Bağlantıyı dene** (hiçbir dosya yazmadan sınar).
-Otomatik gönderim kapalıyken bitti bildiriminde **Gönder** düğmesi çıkar; sunucu bir bağlantı
-verirse bildirimde kopyalanabilir.
-
-**MinIO / S3**: uç nokta (ör. `https://minio.ornek.com`), kova, erişim + gizli anahtar, bölge
-(MinIO için `us-east-1`), isteğe bağlı klasör öneki. Path-style adresleme, AWS Signature V4.
-"Genel adres" girilirse bağlantı `<genel adres>/<dosya>`, girilmezse 7 gün geçerli imzalı bağlantı.
-AWS S3, Cloudflare R2, Backblaze B2 gibi S3 uyumlu servislerle de çalışır.
-
-**SFTP**: Windows'un OpenSSH istemcisi (`scp.exe`) ile; yalnız anahtarla giriş (parola sorulmaz ve
-saklanmaz). Anahtar dosyası boşsa ssh-agent ve `~/.ssh` anahtarları denenir. Sunucu anahtarı ilk
-bağlantıda `known_hosts`'a kaydedilir. "Genel adres" girilirse bağlantı `<genel adres>/<dosya>`.
-
-**Webhook**: adres, isteğe bağlı belirteç
-(`Authorization` başlığı; tek kelimeyse `Bearer` eklenir) ve "Kayıt bitince sormadan gönder".
-**Bağlantıyı dene** küçük bir JSON (`{"event": "test"}`) gönderir. Otomatik gönderim kapalıyken
-bitti bildiriminde **Gönder** düğmesi çıkar.
-
-Video `multipart/form-data` ile POST edilir:
-
-| Alan | İçerik |
+| | |
 |---|---|
-| `data` | video dosyası (n8n'de ikili veri `data` adıyla gelir) |
-| `event` | `recording` |
-| `filename`, `size`, `duration`, `created_at`, `app` | dosya adı, bayt, saniye, ISO 8601 zaman, `ekran <sürüm>` |
+| **Kayıt** | Tam ekran, alan, pencere; çoklu monitör · sistem sesi, mikrofon ya da ikisi (canlı seviye göstergesi, kayıtta sessize alma) · duraklat / sürdür · 3-2-1 geri sayım · kulaklık takılınca sistem sesi yeni aygıta geçer |
+| **Ekran görüntüsü** | Alan seç → PNG kayıt klasörüne ve panoya (`Ctrl+Shift+4`) |
+| **Düzenleme** | Kare doğruluğunda kırpma · GIF (kare hızı ve genişlik ayarlı) · bulanık / pikselli / siyah kutu ile gizleme · yeniden adlandırma ve dosya adı kalıbı |
+| **Kayıtta göster** | Basılan kısayollar ve fare tıklamaları (sunum ve eğitim videoları için) |
+| **Paylaşım** | Webhook (n8n, Make, kendi API'n), MinIO / S3, SFTP · kayıt bitince otomatik ya da tek tıkla · dönen bağlantıyı kopyala |
+| **Otomasyon** | `ekran-cli`: `record`, `shot`, `trim`, `gif`, `share`, `doctor` |
+| **Kurulum** | Yönetici izni istemeyen `setup.exe` ya da portable zip · FFmpeg gömülü · Windows açılınca başlat |
 
-Sunucu JSON ile `{"url": "https://..."}` (ya da `link` / `shareUrl`) döndürürse bildirimde
-"bağlantıyı kopyala" çıkar. n8n'de: **Webhook** düğümü (HTTP Method: POST) → videoyu istediğin
-yere yükle (S3, Drive, Nextcloud…) → **Respond to Webhook** ile `{"url": ...}` döndür. Webhook
-düğümünde "Respond" seçeneğini "Using 'Respond to Webhook' Node" yap. Test adresi (`/webhook-test/`)
-yalnız n8n'de "Listen for test event" açıkken çalışır; kalıcı kullanımda akışı etkinleştirip
-`/webhook/` adresini kullan.
+<table>
+<tr>
+<td width="50%"><img src="docs/img/bulaniklastirma.png" alt="Bulanıklaştırma: koddaki API anahtarı ve adres kutularla gizleniyor"></td>
+<td width="50%"><img src="docs/img/kirpma.png" alt="Kırpma: iki tutamaçlı zaman çubuğu ve kare önizlemesi"></td>
+</tr>
+<tr>
+<td align="center">Gizlenecek alanları seç; kutular videonun tamamına uygulanır</td>
+<td align="center">Baştan ve sondan kırp; önizlemede o anın karesi</td>
+</tr>
+</table>
 
-Belirteç `ayarlar.json` dosyasında düz metin saklanır.
+## Hızlı başlangıç
 
-Komut satırı (kurulu pakette `ekran-cli.exe`):
+1. [Releases](https://github.com/suleymanelbir/ekran/releases/latest) sayfasından `ekran-<sürüm>-setup.exe` (kurulum) ya da
+   `ekran-<sürüm>-portable.zip` (kurulumsuz) indir. Windows 10/11, 64 bit.
+2. Çalıştır. Simge saat yanındaki tepside belirir.
+3. `Ctrl+Shift+R` ile kaydı başlat, aynı kısayolla durdur. Kayıt bitince sağ altta kart çıkar.
+
+| Kısayol | İş |
+|---|---|
+| `Ctrl+Shift+R` | Tam ekran kaydı başlat / durdur |
+| `Ctrl+Shift+A` | Alan seçip kaydet |
+| `Ctrl+Shift+E` | Pencere seçip kaydet |
+| `Ctrl+Shift+4` | Alan seçip ekran görüntüsü al |
+| `Ctrl+Shift+F9` | Kaydı duraklat / sürdür |
+
+Hepsi Ayarlar → Kısayollar'dan değiştirilebilir. Ayrıntılar: [kullanım kılavuzu](docs/KULLANIM.md).
+
+<details>
+<summary><b>"Windows bilgisayarınızı korudu" uyarısı (SmartScreen)</b></summary>
+
+setup.exe ve ekran.exe henüz kod imzalama sertifikasıyla imzalı değil. Bu yüzden SmartScreen ilk
+çalıştırmada uyarı gösterebilir: dosyanın zararlı olduğu anlamına gelmez, yayıncısı doğrulanmamış ve henüz
+az indirilmiş olduğunu gösterir. **Ek bilgi** → **Yine de çalıştır**. Dosyayı Releases sayfasındaki SHA-256
+özetiyle doğrulayabilirsin:
 
 ```powershell
-.\.venv\Scripts\ekran.exe record --duration 10
+Get-FileHash .\ekran-*-setup.exe -Algorithm SHA256
 ```
 
-Ses: `--audio none|mic|system|both` (varsayılan `system`: sistem sesi açık, mikrofon kapalı).
-Mikrofonu adıyla seçmek için `--mic "AD"`; aygıt listesi `ekran doctor` çıktısında.
+Kurulum yönetici izni istemez, `%LOCALAPPDATA%\Programs\ekran` klasörüne kurar. Kaldırmak için Ayarlar →
+Uygulamalar → ekran → Kaldır (ayarların, `%APPDATA%\ekran`, silinmez). Portable zip ayarlarını açıldığı
+klasördeki `veri\` altına yazar.
+</details>
 
-GIF: `ekran gif DOSYA [--fps 10] [--width 960] [-o çıktı.gif]`.
+## Komut satırı ve otomasyon
 
-Paylaşma: `record ... --share` ya da var olan bir dosya için `ekran share DOSYA`
-(hedef ayarlardan; `--url` verilirse o webhook'a, `--token` ile).
+Kurulu pakette `%LOCALAPPDATA%\Programs\ekran\ekran-cli.exe`:
 
 ```powershell
-.\.venv\Scripts\ekran.exe doctor
+ekran-cli record --duration 60 --audio both --share     # 60 sn kaydet, bitince gönder
+ekran-cli record --region 0,0,1280,720 -o demo.mp4       # alan kaydı
+ekran-cli record --window "Visual Studio Code" -o d.mp4 # pencere kaydı (başlığın bir parçası yeter)
+ekran-cli shot --all -o masaustu.png                     # bütün monitörler tek görüntüde
+ekran-cli trim demo.mp4 --start 2 --cut-end 3            # baştan 2, sondan 3 sn kes
+ekran-cli gif demo.mp4 --fps 15 --width 640              # GIF
+ekran-cli share demo.mp4                                 # ayarlardaki hedefe gönder
+ekran-cli doctor                                         # FFmpeg, monitörler, kodlayıcı, mikrofonlar
 ```
 
-## Hedeflenen özellikler
+**Webhook / n8n:** video `multipart/form-data` ile POST edilir (`data` dosya; `filename`, `size`, `duration`,
+`created_at` alanları). Sunucu `{"url": "..."}` döndürürse bağlantı kartta kopyalanabilir. n8n'de
+Webhook → (S3, Drive, Nextcloud, Slack…) → Respond to Webhook akışı yeterli.
+Ayrıntılar: [kılavuz → Paylaşım](docs/KULLANIM.md#paylaşım-webhook--n8n-minio--s3-sftp).
 
-- Sistem tepsisi simgesi, `Ctrl+Shift+R` ile başlat/durdur
-- Tam ekran / pencere / alan seçerek kayıt
-- Kayıtlar `Videolar\ekran` klasörüne; bitince bildirim (Klasörü aç / Kopyala / GIF yap)
-- Komut satırı: `ekran record ...`
-- İsteğe bağlı paylaşım: webhook (n8n) ile videonun kendisini gönderme
-- Kurulum: sihirbazlı `setup.exe` (Python ve FFmpeg gömülü) + portable zip
+## Hangi araç ne zaman?
 
-## Geliştirme ortamı
+ekran her işi yapmaya çalışmaz; hızlı kayıt + düzenle + kendi sunucuna gönder akışına odaklanır.
+
+| İhtiyaç | Uygun araç |
+|---|---|
+| Tek kısayolla kayıt, kırp / GIF / gizle, kendi sunucuna otomatik gönderim, betikleme | **ekran** |
+| Canlı yayın, sahneler, birden çok kaynağı karıştırma | OBS Studio |
+| Çok sayıda yükleme hedefi, gelişmiş ekran görüntüsü düzenleme | ShareX |
+| Kare kare GIF düzenleme | ScreenToGif |
+
+## Nasıl çalışır?
+
+Araştırmak ya da katkı vermek isteyenler için kısa harita:
+
+- **Arayüz:** Python 3.12 + PySide6 (Qt 6) tepsi uygulaması. Pencereler kendi kayıtlarına girmez
+  (`SetWindowDisplayAffinity`).
+- **Görüntü:** FFmpeg alt süreci. `ddagrab` (Desktop Duplication, ekran kartında) olmazsa `gdigrab`.
+  Kodlayıcı sırası `h264_nvenc` → `h264_qsv` → `h264_amf` → `libx264`; ilk çalışan seçilir.
+- **Ses:** sistem sesi WASAPI loopback ile (PyAudioWPatch) yakalanıp adlandırılmış kanaldan FFmpeg'e akar;
+  varsayılan aygıt değişince akış yeniden açılır. Mikrofon FFmpeg `dshow` girişiyle; seviye `astats` ile ölçülür.
+- **Duraklat / sürdür:** her ara ayrı bir parça; durdurunca `concat` ile yeniden kodlamadan birleşir
+  (parçalar aynı zaman ölçeğiyle yazılır).
+- **Paylaşım:** S3 için AWS Signature V4 ve imzalı bağlantılar, bağımlılıksız; SFTP için Windows OpenSSH.
+- **Testler:** 280+ pytest; Qt testleri ekransız (offscreen) çalışır.
+
+```
+src/ekran/
+  recorder/   kayıt motoru (FFmpeg komutu, monitörler, ses)
+  ui/         tepsi, seçiciler, kayıt çubuğu, kart, kırpma, bulanıklaştırma, ayarlar
+  share/      webhook, S3, SFTP
+  convert.py  GIF, kırpma, birleştirme, bulanıklaştırma
+  cli.py      ekran-cli
+```
+
+## Geliştirme
 
 Gerekenler: Python 3.12, FFmpeg (PATH'te ya da `EKRAN_FFMPEG` ile).
 
@@ -165,24 +157,40 @@ winget install --id Gyan.FFmpeg -e
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-```
-
-```powershell
-.\.venv\Scripts\ekran.exe doctor
-```
-
-```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
 
+Paketi kendin üretmek için: [installer/README.md](installer/README.md). README görselleri
+`tools/readme_images.py` ile üretilir (gerçek ekran kullanılmaz).
+
 ## Yol haritası
 
-1. Kayıt motoru + basit arayüz
-2. `setup.exe` ve portable zip
-3. Webhook (n8n) ✓
-4. Ekstralar: MinIO/SFTP ✓, GIF ✓, bulanıklaştırma kutuları ✓, tuş gösterimi ✓
+- [x] Kayıt motoru, tepsi uygulaması, alan / pencere seçici
+- [x] `setup.exe` ve portable zip
+- [x] Paylaşım: webhook (n8n), MinIO / S3, SFTP
+- [x] GIF, bulanıklaştırma, tuş / tıklama gösterimi, kırpma, duraklat / sürdür, ekran görüntüsü
+- [ ] Kayıtta köşede kamera görüntüsü
+- [ ] Kayıt sırasında ekrana çizim (ok, kutu, kalem)
+- [ ] Kod imzalama (SmartScreen uyarısı olmadan kurulum)
+- [ ] winget / Scoop paketi
+- [ ] Linux (x11grab / PipeWire): katkıya açık
 
-Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md)
+Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneriler için
+[issue açabilirsin](https://github.com/suleymanelbir/ekran/issues/new/choose).
+
+## English
+
+**ekran** ("screen" in Turkish) is a lightweight, open-source (MIT) screen recorder for Windows 10/11.
+
+- One hotkey to record full screen, a region or a window; `Ctrl+Shift+4` for a screenshot to the clipboard.
+- Built-in post-recording tools: frame-accurate trim, GIF export, blur / pixelate / black-box redaction, rename.
+- Auto-upload to **your own** infrastructure: webhook (n8n), MinIO / S3-compatible storage, SFTP.
+- Scriptable CLI: `ekran-cli record --duration 60 --share`, `shot`, `trim`, `gif`, `share`.
+- GPU capture (Desktop Duplication) and hardware encoders (NVENC, Quick Sync, AMF); system audio via WASAPI loopback.
+- No telemetry, no account, no watermark. Secrets are encrypted at rest with DPAPI.
+
+The interface is in Turkish; issues and pull requests in English are welcome.
+[Download the latest release](https://github.com/suleymanelbir/ekran/releases/latest).
 
 ## Lisans
 
