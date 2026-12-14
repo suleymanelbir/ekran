@@ -41,7 +41,7 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 | **Kayıt** | Tam ekran, alan, pencere; çoklu monitör · sistem sesi, mikrofon ya da ikisi (canlı seviye göstergesi, kayıtta sessize alma) · köşede kamera görüntüsü · duraklat / sürdür · 3-2-1 geri sayım · kulaklık takılınca sistem sesi yeni aygıta geçer |
 | **Ekran görüntüsü** | Alan seç → PNG kayıt klasörüne ve panoya (`Ctrl+Shift+4`) |
 | **Düzenleme** | Kare doğruluğunda kırpma · GIF (kare hızı ve genişlik ayarlı) · bulanık / pikselli / siyah kutu ile gizleme (boyutlandırılabilir, istenirse yalnız belli saniyelerde) · yeniden adlandırma ve dosya adı kalıbı |
-| **Rehber** | Kayıttaki tıklamalardan adım adım, ekran görüntülü rehber (HTML + Markdown); yazılan metin kaydedilmez |
+| **Rehber** | Kayıttaki tıklamalardan adım adım, ekran görüntülü rehber (HTML + Markdown): tıklanan düğmenin adı ("“Kaydet” düğmesine tıkla"), düzenleme ekranı (sil, sırala, açıkla), isteğe bağlı konuşmanın yazıya dökümü (yerel whisper.cpp, ses bilgisayardan çıkmaz); yazılan metin kaydedilmez |
 | **Kayıtta göster** | Basılan kısayollar ve fare tıklamaları · ekrana çizim: kalem, ok, kutu (sunum ve eğitim videoları için) |
 | **Paylaşım** | Webhook (n8n, Make, kendi API'n), MinIO / S3, SFTP · kayıt bitince otomatik ya da tek tıkla · dönen bağlantıyı kopyala |
 | **Otomasyon** | `ekran-cli`: `record`, `shot`, `trim`, `gif`, `guide`, `share`, `doctor` |
@@ -105,6 +105,7 @@ ekran-cli shot --all -o masaustu.png                     # bütün monitörler t
 ekran-cli trim demo.mp4 --start 2 --cut-end 3            # baştan 2, sondan 3 sn kes
 ekran-cli gif demo.mp4 --fps 15 --width 640              # GIF
 ekran-cli guide demo.mp4                                 # tıklamalardan adım adım rehber
+ekran-cli speech-model && ekran-cli guide demo.mp4 --speech --language tr   # konuşma adımların altına
 ekran-cli share demo.mp4                                 # ayarlardaki hedefe gönder
 ekran-cli doctor                                         # FFmpeg, monitörler, kodlayıcı, mikrofonlar
 ```
@@ -175,7 +176,7 @@ Paketi kendin üretmek için: [installer/README.md](installer/README.md). README
 - [x] GIF, bulanıklaştırma, tuş / tıklama gösterimi, kırpma, duraklat / sürdür, ekran görüntüsü
 - [x] Kayıtta köşede kamera görüntüsü, kayıt sırasında ekrana çizim (ok, kutu, kalem)
 - [x] Tıklamalardan adım adım rehber; bulanıklaştırmada zaman aralığı ve boyutlandırma
-- [ ] Rehbere sesin yazıya dökümü ve tıklanan düğmenin adı
+- [x] Rehbere sesin yazıya dökümü, tıklanan düğmenin adı ve düzenleme ekranı
 - [x] İngilizce arayüz, yeni sürüm bildirimi
 - [ ] Kod imzalama (SmartScreen uyarısı olmadan kurulum)
 - [ ] winget paketi (gönderildi, Microsoft incelemesinde: [packaging/winget](packaging/winget)), Scoop
@@ -193,7 +194,9 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
   (resizable boxes, optionally limited to a time range), rename.
 - While recording: a round webcam bubble in the corner, on-screen drawing (pen, arrow, box), key and click display.
 - Step-by-step guides: clicks and shortcuts during recording become an HTML / Markdown guide with marked
-  screenshots, each step linked to its moment in the video. Typed text is never saved.
+  screenshots and the clicked element's name ("Click the “Save” button"), each step linked to its moment in
+  the video. Edit, reorder or delete steps before saving; optionally transcribe your narration into the
+  step descriptions, fully offline (whisper.cpp). Typed text is never saved.
 - Auto-upload to **your own** infrastructure: webhook (n8n), MinIO / S3-compatible storage, SFTP.
 - Scriptable CLI: `ekran-cli record --duration 60 --share`, `shot`, `trim`, `gif`, `share`.
 - GPU capture (Desktop Duplication) and hardware encoders (NVENC, Quick Sync, AMF); system audio via WASAPI loopback.

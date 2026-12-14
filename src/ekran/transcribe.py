@@ -218,10 +218,12 @@ def assign_to_steps(segments: Sequence[Segment], times: Sequence[float]) -> list
     if not times:
         return []
     for seg in segments:
-        mid = (seg.start + seg.end) / 2
+        # Cümlenin ortası; whisper sessizlikten sonraki cümlenin başını sessizliğin içine çekebildiği
+        # için bitişin bir saniye öncesi daha geçse o alınır.
+        at = max((seg.start + seg.end) / 2, seg.end - 1.0)
         idx = 0
         for i, st in enumerate(times):
-            if st - 0.5 <= mid:  # tıklamadan hemen önce başlayan cümle o adımın
+            if st - 0.5 <= at:  # tıklamadan hemen önce başlayan cümle o adımın
                 idx = i
         notes[idx].append(seg.text)
     return [" ".join(n) for n in notes]

@@ -60,6 +60,9 @@ def test_assign_to_steps():
     # adımlar 2.5 ve 5.0'da: girişten öncesi ilk adıma, tıklamadan hemen önce başlayan ikinciye
     assert transcribe.assign_to_steps(segs, [2.5, 5.0]) == ["giriş bir", "iki son"]
     assert transcribe.assign_to_steps(segs, []) == []
+    # gerçek whisper çıktısı: üçüncü cümlenin başı sessizliğe kaymış (asıl başlangıç 12,5)
+    real = [Segment(0.0, 3.4, "a"), Segment(6.5, 9.3, "b"), Segment(9.984, 16.214, "c")]
+    assert transcribe.assign_to_steps(real, [2.0, 8.0, 14.0]) == ["a", "b", "c"]
 
 
 def test_filter_path_escaping(tmp_path):

@@ -72,7 +72,7 @@
 - [x] **Bulanıklaştırma kutuları** (kayıt sonrası): bildirimde "Bulanıklaştır" → kare üzerinde kutu çiz/taşı/sil,
   zaman çubuğuyla kare seç, Bulanık / Pikselli / Siyah kutu; `<ad>_gizli.mp4`, ses kopyalanır,
   orijinal isteğe bağlı Geri Dönüşüm Kutusu'na. Sonuçta yeni bitti bildirimi (GIF/Gönder oradan).
-- [ ] Bulanıklaştırmada kutuya zaman aralığı (yalnız şu saniyeler arası) ve kutu boyutlandırma tutamakları
+- [x] Bulanıklaştırmada kutuya zaman aralığı (yalnız şu saniyeler arası) ve kutu boyutlandırma tutamakları (0.6.0)
 - [ ] Kayıt sırasında canlı gizleme (orijinal hiç diske yazılmadan); şu an yalnız kayıt sonrası
 - [x] GIF ayarları (5/10/15/20 kare/sn, 480/640/960/1280 px) ve 300 kareden uzun GIF'te uyarı (yine de yap / önce kırp)
 - [x] **Alan seçici**: ekran kararır, sürükleyerek dikdörtgen (tıkla: tüm ekran, Esc/sağ tık: iptal).
@@ -188,7 +188,7 @@
   kayıt başına (`_base`) göre; `stop()` istek anını `cut_at` olarak saklar, birleştirme concat listesinde
   `outpoint` ile parçayı o saniyede bitirir (yeniden kodlama yok). Ölçüm (gdigrab, 3 sn): sessiz kayıtta fark
   −0,1…+0,06 sn (kesmeye gerek yok); sesli kayıtta video basış anından 0,1–0,4 sn uzun ('q' işlenene kadar yakalama sürüyor).
-- [ ] Duraklat için genel kısayol (şu an çubuk ve tepsi menüsü)
+- [x] Duraklat için genel kısayol: `Ctrl+Shift+F9` (Ayarlar'dan değiştirilebilir)
 
 ### 2026-12-14 — Kırpma
 

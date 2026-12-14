@@ -618,7 +618,36 @@ Videonun yanında `<ad>.steps.json` olmalı.
   (ör. bir belge adı) varsa düzenleme penceresinde kontrol et; gerekirse `.steps.json` dosyasını sil.
 - Her şey bilgisayarında kalır; rehber hiçbir yere gönderilmez.
 
-<!-- yazıya döküm bölümü buraya eklenecek -->
+### Konuşmayı yazıya dökme
+
+Kayıt sırasında anlattıklarını rehbere otomatik yazdırabilirsin: her adımın altına o adımda
+söylediklerin açıklama olarak girer, rehber klasörüne de altyazı dosyası (`altyazi.srt`) konur.
+
+1. Tepside **Ayarlar…** → **Genel** → **Kayıtta göster**.
+2. **Rehber için adımları kaydet** açıkken altındaki **Konuşmayı yazıya dök (adım açıklamalarına)**
+   kutusunu işaretle.
+3. Modeli seç:
+   - **Hızlı (temel) · 148 MB**: çoğu anlatım için yeterli, hızlı.
+   - **Daha doğru (küçük) · 488 MB**: Türkçede daha az hata yapar, yazıya dökme daha uzun sürer.
+4. Dili seç: **Dil: otomatik**, **Türkçe** ya da **English**. Hep aynı dilde anlatıyorsan dili
+   seçmek sonucu iyileştirir.
+5. İlk kullanımda **İndir (… MB)** düğmesine bas. Model bir kez indirilir (Hugging Face'ten) ve
+   ayar klasöründeki `modeller\` altına konur. Bitince *Model hazır.* yazar.
+6. **Kaydet**'e bas.
+
+Bundan sonra **Rehber**'e bastığında önce ekran görüntüleri çıkarılır, sonra konuşma yazıya
+dökülür (ilerleme kartta görünür). Bu işlemciye bağlıdır: yavaş ya da meşgul bir bilgisayarda
+videonun süresinin birkaç katı sürebilir (ör. 16 saniyelik konuşma, %100 yükteki eski bir
+işlemcide hızlı modelle ~1 dakika); küçük model yaklaşık üç kat daha yavaştır. Düzenleme
+penceresinde her adımın **Açıklama** alanı dolu gelir; yanlış duyulan kelimeleri orada düzelt.
+
+- **Ses bilgisayardan çıkmaz.** Yazıya dökme bu bilgisayarda, paketteki FFmpeg'in whisper.cpp
+  desteğiyle yapılır; internet yalnız modeli bir kez indirmek için gerekir.
+- Kayıtta ses yoksa (Ses: *Ses yok*) yazıya dökme atlanır, rehber yine çıkar.
+- Model indirilmemişse rehber yazıya dökümsüz çıkar. Yazıya dökme bir hata verirse rehber yine
+  çıkar; düzenleme penceresinin altında kırmızı bir uyarı görünür.
+- Komut satırından: önce `ekran-cli speech-model` (ya da `ekran-cli speech-model small`), sonra
+  `ekran-cli guide DOSYA --speech [--model small] [--language tr]`.
 
 ---
 
@@ -812,9 +841,15 @@ ekran-cli gif demo.mp4 --fps 15 --width 640
 
 ### guide: rehber
 
-`ekran guide DOSYA [-o klasör]` (videonun yanında `<ad>.steps.json` olmalı; tepsi uygulamasıyla
-*Rehber için adımları kaydet* açıkken kaydedilir). Düzenleme penceresi açılmaz; bütün adımlarla
-doğrudan `<ad>_rehber\` klasörünü yazar.
+`ekran guide DOSYA [-o klasör] [--speech] [--model base|small] [--language auto|tr|en]`
+(videonun yanında `<ad>.steps.json` olmalı; tepsi uygulamasıyla *Rehber için adımları kaydet*
+açıkken kaydedilir). Düzenleme penceresi açılmaz; bütün adımlarla doğrudan `<ad>_rehber\`
+klasörünü yazar. `--speech` konuşmayı adımların altına yazar ve `altyazi.srt` koyar.
+
+### speech-model: yazıya dökme modelini indir
+
+`ekran speech-model [base|small]`: modeli bir kez indirir (base 148 MB, small 488 MB); zaten
+varsa yalnız yolunu yazar.
 
 ### share: paylaşma
 
@@ -871,6 +906,9 @@ son sütun, dosyadaki adıdır.
 | Kayıtta göster | **Tuşlar** | *Gösterme*, *Yalnız kısayollar (Ctrl+C, Enter, Esc…)*, *Tüm tuşlar*. Videoya girer. | Gösterme | `show_keys` |
 | Kayıtta göster | **Fare tıklamalarını göster** | Tıklanan yerde halka (sol mavi, sağ turuncu). Videoya girer. | Kapalı | `show_clicks` |
 | Kayıtta göster | **Rehber için adımları kaydet** | Tıklamaları ve kısayolları videonun yanına yazar; kartta **Rehber** çıkar. Düz yazılan metin kaydedilmez. | Kapalı | `record_steps` |
+| Kayıtta göster | **Konuşmayı yazıya dök (adım açıklamalarına)** | Rehberde her adımın altına o adımda söyleneni yazar (yerel whisper.cpp). | Kapalı | `speech` |
+| Kayıtta göster | Model | Hızlı (temel) 148 MB / Daha doğru (küçük) 488 MB | Hızlı (temel) | `speech_model` (`base` / `small`) |
+| Kayıtta göster | Dil | Dil: otomatik / Türkçe / English | Dil: otomatik | `speech_language` (`auto` / `tr` / `en`) |
 | Kayıtta göster | **Fare imlecini göster** | İmleç videoda görünsün. | Açık | `show_cursor` |
 | Kayıtta göster | **Kamera** | *Kapalı*, *İlk bulunan kamera* ya da kamera adı. | Kapalı | `camera` |
 | Kayıtta göster | Kamera boyutu | *Küçük*, *Orta*, *Büyük*. | Orta | `camera_size` |
@@ -961,6 +999,7 @@ Geri sayım sürerken başlatma kısayoluna yeniden basmak geri sayımı iptal e
 | Kayıtlar ve ekran görüntüleri | `Videolar\ekran` (Ayarlar'dan değişir) | Aynı |
 | Ayarlar | `%APPDATA%\ekran\ayarlar.json` | `veri\ayarlar.json` |
 | Günlük (log) | `%APPDATA%\ekran\ekran.log` | `veri\ekran.log` |
+| Yazıya dökme modeli | `%APPDATA%\ekran\modeller\` | `veri\modeller\` |
 | Lisans metinleri | Kurulum klasöründeki `licenses\` | Klasördeki `licenses\` |
 
 `%APPDATA%` gibi bir yolu açmak için Dosya Gezgini'nin adres çubuğuna yazıp Enter'a basman yeterli.
