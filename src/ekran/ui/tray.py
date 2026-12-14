@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from ekran import __version__, autostart, camera, convert, guide, screenshot, steps, update
 from ekran.config import (
+    DEFAULT_DRAW_HOTKEY,
     DEFAULT_HOTKEY,
     DEFAULT_PAUSE_HOTKEY,
     DEFAULT_REGION_HOTKEY,
@@ -35,6 +36,7 @@ from ekran.ui.controller import (
     RecordingController,
 )
 from ekran.ui.countdown import CountdownOverlay
+from ekran.ui.draw import DrawOverlay
 from ekran.ui.hotkey import GlobalHotkey
 from ekran.ui.inputs import InputOverlay
 from ekran.ui.jobs import BackgroundJob
@@ -98,6 +100,8 @@ class TrayApp(QObject):
         self.inputs = InputOverlay()  # tuş ve tıklama gösterimi (kayıt sırasında)
         self._steps: steps.StepLog | None = None  # rehber için adımlar (kayıt sırasında)
         self.cam = CameraOverlay()  # köşede kamera görüntüsü (kayıt sırasında)
+        self.draw = DrawOverlay()  # kayıtta ekrana çizim
+        self._capture_area: QRect | None = None  # kaydedilen alan (mantıksal); çizim tuvali burada
         self.cam.failed.connect(self._on_camera_failed)
         self._cameras: tuple[str, ...] | None = None  # None: henüz yoklanmadı
         self._region_rect: QRect | None = None  # kaydedilen alan (çerçeve için)
@@ -191,6 +195,9 @@ class TrayApp(QObject):
         self.shot_hotkey.activated.connect(self._on_shot_hotkey)
         self.pause_hotkey = _make_hotkey(self.settings.pause_hotkey, DEFAULT_PAUSE_HOTKEY, 5)
         self.pause_hotkey.activated.connect(self._on_pause_hotkey)
+        self.draw_hotkey = _make_hotkey(self.settings.draw_hotkey, DEFAULT_DRAW_HOTKEY, 6)
+        self.draw_hotkey.activated.connect(self.toggle_draw)
+        self.settings.draw_hotkey = self.draw_hotkey.text
         self.settings.region_hotkey = self.region_hotkey.text
         self.settings.window_hotkey = self.window_hotkey.text
         self.settings.shot_hotkey = self.shot_hotkey.text
@@ -201,6 +208,8 @@ class TrayApp(QObject):
         self.bar.stop_clicked.connect(self._on_bar_stop)
         self.bar.mic_toggled.connect(self.toggle_mic)
         self.bar.pause_clicked.connect(self.ctrl.toggle_pause)
+        self.bar.draw_clicked.connect(self.toggle_draw)
+        self.draw.mode_changed.connect(self._on_draw_mode)
         self._meter = QTimer(self)  # mikrofon seviye göstergesi
         self._meter.setInterval(80)
         self._meter.timeout.connect(self._update_meter)
@@ -291,7 +300,8 @@ class TrayApp(QObject):
 
     @property
     def hotkeys(self) -> tuple[GlobalHotkey, ...]:
-        return (self.hotkey, self.region_hotkey, self.window_hotkey, self.shot_hotkey, self.pause_hotkey)
+        return (self.hotkey, self.region_hotkey, self.window_hotkey, self.shot_hotkey, self.pause_hotkey,
+                self.draw_hotkey)
 
     def _hint(self) -> str:
         s = self.settings
@@ -348,6 +358,17 @@ class TrayApp(QObject):
         if action and time.monotonic() - action[0] < MESSAGE_CLICK_WINDOW:
             action[1]()
 
+    def toggle_draw(self) -> None:
+        """Çizim kipini aç / kapat (yalnız kayıt ya da duraklatma sırasında)."""
+        if self.ctrl.state not in (RECORDING, PAUSED) or self._capture_area is None:
+            return
+        self.draw.toggle(self._capture_area)
+
+    def _on_draw_mode(self, on: bool) -> None:
+        self.bar.draw_btn.setChecked(on)
+        if on:
+            self.bar.raise_()  # tuval çubuğu örtmesin
+
     def _on_pause_hotkey(self) -> None:
         if self.ctrl.state in (RECORDING, PAUSED):
             self.ctrl.toggle_pause()
@@ -403,7 +424,8 @@ class TrayApp(QObject):
             new.save()
         except OSError:
             log.warning("Ayarlar kaydedilemedi", exc_info=True)
-        texts = (new.hotkey, new.region_hotkey, new.window_hotkey, new.shot_hotkey, new.pause_hotkey)
+        texts = (new.hotkey, new.region_hotkey, new.window_hotkey, new.shot_hotkey, new.pause_hotkey,
+                 new.draw_hotkey)
         for hk, text in zip(self.hotkeys, texts, strict=True):
             if hk.text != text:
                 hk.set_text(text)  # kayıtlı değil; _register_hotkeys kaydeder
@@ -606,6 +628,7 @@ class TrayApp(QObject):
         self.countdown.close()
         self.inputs.close()
         self.cam.stop()
+        self.draw.stop()
         if self._about_dlg:
             self._about_dlg.close()
         for hk in self.hotkeys:
@@ -678,6 +701,8 @@ class TrayApp(QObject):
             self.frame.hide()
             self.inputs.stop()
             self.cam.stop()
+            self.draw.stop()
+            self._capture_area = None
             self._region_rect = None
         elif state == STARTING:
             self.act_toggle.setText(t("Başlatılıyor…", "Starting…"))
@@ -706,6 +731,7 @@ class TrayApp(QObject):
                     state == PAUSING)
         elif state == STOPPING:
             self.inputs.stop()
+            self.draw.set_drawing(False)  # çizimler son kareye kadar kalır; fare serbest
             self.act_toggle.setText(t("Kaydediliyor…", "Saving…"))
             self.act_toggle.setEnabled(False)
             self.tray.setToolTip(t("ekran - dosya yazılıyor", "ekran - saving file"))
@@ -734,6 +760,7 @@ class TrayApp(QObject):
         if rec.plan.mic:
             self._meter.start()
         area = self._region_rect if rec.opts.region else None
+        self._capture_area = QRect(area) if area is not None else screen.geometry()
         if area is not None:
             self.frame.show_around(area)
             self._place_bar_near(area, screen.geometry())

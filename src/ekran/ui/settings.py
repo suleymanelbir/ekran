@@ -294,12 +294,14 @@ class SettingsDialog(QDialog):
         self.hk_window = HotkeyButton(self.draft.window_hotkey)
         self.hk_shot = HotkeyButton(self.draft.shot_hotkey)
         self.hk_pause = HotkeyButton(self.draft.pause_hotkey)
+        self.hk_draw = HotkeyButton(self.draft.draw_hotkey)
         for i, (label, btn) in enumerate(
             ((t("Tam ekran kaydı başlat / durdur", "Start / stop full-screen recording"), self.hk_full),
              (t("Alan seçip kaydet", "Select an area and record"), self.hk_region),
              (t("Pencere seçip kaydet", "Select a window and record"), self.hk_window),
              (t("Ekran görüntüsü al (alan seç)", "Take a screenshot (select area)"), self.hk_shot),
-             (t("Kaydı duraklat / sürdür", "Pause / resume recording"), self.hk_pause))
+             (t("Kaydı duraklat / sürdür", "Pause / resume recording"), self.hk_pause),
+             (t("Kayıtta ekrana çiz", "Draw on screen while recording"), self.hk_draw))
         ):
             grid.addWidget(QLabel(label), i, 0)
             grid.addWidget(btn, i, 1)
@@ -708,7 +710,7 @@ class SettingsDialog(QDialog):
 
     @property
     def hotkey_buttons(self):
-        return (self.hk_full, self.hk_region, self.hk_window, self.hk_shot, self.hk_pause)
+        return (self.hk_full, self.hk_region, self.hk_window, self.hk_shot, self.hk_pause, self.hk_draw)
 
     def selected_quality(self) -> str:
         return next(k for k, b in self.quality_buttons.items() if b.isChecked())
@@ -727,6 +729,7 @@ class SettingsDialog(QDialog):
             window_hotkey=self.hk_window.value,
             shot_hotkey=self.hk_shot.value,
             pause_hotkey=self.hk_pause.value,
+            draw_hotkey=self.hk_draw.value,
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),

@@ -140,6 +140,7 @@ class RecordingBar(theme.FloatingCard):
     stop_clicked = Signal()
     mic_toggled = Signal()
     pause_clicked = Signal()
+    draw_clicked = Signal()
 
     def __init__(self, hotkey_text: str = ""):
         # Saydamlıksız: ancak böyle kayıttan hariç tutulabiliyor (theme.FloatingCard)
@@ -183,6 +184,15 @@ class RecordingBar(theme.FloatingCard):
         row.addWidget(self.pause_btn)
         self._set_pause_look(False)
 
+        self.draw_btn = QPushButton()
+        self.draw_btn.setObjectName("pause")
+        self.draw_btn.setCheckable(True)
+        self.draw_btn.setIcon(theme.glyph("rename", "white", 14))
+        self.draw_btn.setIconSize(QSize(14, 14))
+        self.draw_btn.setToolTip(t("Ekrana çiz (kalem, ok, kutu)", "Draw on screen (pen, arrow, box)"))
+        self.draw_btn.clicked.connect(lambda: self.draw_clicked.emit())
+        row.addWidget(self.draw_btn)
+
         self.stop_btn = QPushButton(t(" Durdur", " Stop"))
         self.stop_btn.setObjectName("stop")
         self.stop_btn.setIcon(theme.glyph("stop", "white", 14))
@@ -196,6 +206,7 @@ class RecordingBar(theme.FloatingCard):
         self.setCursor(Qt.SizeAllCursor)
         self.stop_btn.setCursor(Qt.PointingHandCursor)
         self.pause_btn.setCursor(Qt.PointingHandCursor)
+        self.draw_btn.setCursor(Qt.PointingHandCursor)
         theme.exclude_from_capture(self)
 
     def set_audio(self, system: bool, mic: bool) -> None:
@@ -224,6 +235,7 @@ class RecordingBar(theme.FloatingCard):
         self._set_pause_look(True)
         self.pause_btn.setEnabled(True)
         self.stop_btn.setEnabled(True)
+        self.draw_btn.setEnabled(True)
         self.mic_chip.meter.set_db(None)
 
     def set_transition(self, text: str, paused_look: bool) -> None:
@@ -240,6 +252,8 @@ class RecordingBar(theme.FloatingCard):
         self.timer.setText("00:00")
         self.stop_btn.setEnabled(False)
         self.pause_btn.setEnabled(False)
+        self.draw_btn.setEnabled(False)
+        self.draw_btn.setChecked(False)
         self._set_pause_look(False)
 
     def set_recording(self, elapsed: float = 0.0):
@@ -247,6 +261,7 @@ class RecordingBar(theme.FloatingCard):
         self.status.setText(t("Kaydediliyor", "Recording"))
         self.timer.setText(format_elapsed(elapsed))
         self.stop_btn.setEnabled(True)
+        self.draw_btn.setEnabled(True)
         if self.pause_btn.isChecked() or not self.pause_btn.isEnabled():
             self._set_pause_look(False)
             self.pause_btn.setEnabled(True)
@@ -257,3 +272,4 @@ class RecordingBar(theme.FloatingCard):
         self.timer.setText(t("Dosya yazılıyor", "Writing file"))
         self.stop_btn.setEnabled(False)
         self.pause_btn.setEnabled(False)
+        self.draw_btn.setEnabled(False)
