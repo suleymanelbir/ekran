@@ -8,6 +8,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ekran import secret
+
 
 def videos_dir() -> Path:
     """Kullanıcının Videolar klasörü (Windows'ta taşınmış olsa bile doğru yolu verir)."""
@@ -66,6 +68,7 @@ _SAVED_FIELDS = (
 )
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
+SECRET_FIELDS = ("webhook_token", "s3_secret_key")  # diskte DPAPI ile şifreli (secret.py)
 _BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor", "ask_name")
 FPS_CHOICES = ("auto", "15", "30", "60")
 COUNTDOWN_CHOICES = ("0", "3", "5", "10")
@@ -146,6 +149,8 @@ class Settings:
             return s
         for key in _SAVED_FIELDS:
             value = data.get(key)
+            if isinstance(value, str) and key in SECRET_FIELDS:
+                value = secret.unprotect(value)
             if isinstance(value, str) and value.strip():
                 setattr(s, key, Path(value) if key == "output_dir" else value.strip())
         for key in _BOOL_FIELDS:
@@ -178,6 +183,8 @@ class Settings:
         folder.mkdir(parents=True, exist_ok=True)
         data: dict[str, object] = {key: str(getattr(self, key)) for key in _SAVED_FIELDS}
         data.update({key: bool(getattr(self, key)) for key in _BOOL_FIELDS})
+        for key in SECRET_FIELDS:
+            data[key] = secret.protect(str(getattr(self, key)))
         (folder / SETTINGS_FILE).write_text(
             json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
         )

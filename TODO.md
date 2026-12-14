@@ -19,7 +19,8 @@
 - [ ] S3'te 5 GB üstü dosyalar için çok parçalı (multipart) yükleme
 - [ ] SFTP'de yükleme ilerlemesi (scp -q ilerleme vermiyor; şu an %0 → %100)
 - [ ] **Webhook'u gerçek bir n8n kurulumuyla dene** (şu an yerel test sunucusuyla doğrulandı).
-- [ ] Belirteci düz metin yerine Windows Kimlik Bilgisi Yöneticisi'nde (DPAPI) saklamak.
+- [x] Webhook belirteci ve S3 gizli anahtarı diskte **DPAPI ile şifreli** (`dpapi:` önekli; kullanıcı hesabına bağlı,
+  başka hesap/bilgisayarda çözülemez → boş gelir, yeniden girilir). Eski düz metin değerler okunur, sonraki kayıtta şifrelenir.
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
   kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
   derlemesi boyutu ciddi küçültür.
