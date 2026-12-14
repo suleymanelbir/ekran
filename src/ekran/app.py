@@ -45,7 +45,9 @@ def main() -> int:
         return 0
 
     if not QSystemTrayIcon.isSystemTrayAvailable():
-        QMessageBox.critical(None, "ekran", "Sistem tepsisi bulunamadı.")
+        from ekran.i18n import t
+
+        QMessageBox.critical(None, "ekran", t("Sistem tepsisi bulunamadı.", "System tray not found."))
         return 1
 
     from ekran.ui.tray import TrayApp

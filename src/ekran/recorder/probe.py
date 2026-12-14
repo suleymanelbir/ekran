@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from ekran.i18n import t
+
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # Donanım kodlayıcılar, denenme sırasıyla; hiçbiri açılmazsa libx264
@@ -202,7 +204,7 @@ def ddagrab_error(ffmpeg: str, adapter: int = 0, output: int = 0) -> str | None:
     for ln in lines:
         if "Failed" in ln:
             return ln.split("] ", 1)[-1]
-    return lines[-1] if lines else "bilinmeyen hata"
+    return lines[-1] if lines else t("bilinmeyen hata", "unknown error")
 
 
 def pix_fmt_for(encoder: str) -> str:

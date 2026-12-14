@@ -15,6 +15,7 @@ import urllib.request
 from dataclasses import dataclass
 
 from ekran import __version__
+from ekran.i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -64,11 +65,11 @@ def due(last_check: str, now: float | None = None, interval: float = CHECK_INTER
 
 def parse_release(data: object) -> Release:
     if not isinstance(data, dict):
-        raise UpdateError("Beklenmeyen yanıt.")
+        raise UpdateError(t("Beklenmeyen yanıt.", "Unexpected response."))
     tag = str(data.get("tag_name") or "")
     ver = parse_version(tag)
     if ver is None:
-        raise UpdateError(f"Sürüm numarası okunamadı: {tag!r}")
+        raise UpdateError(t(f"Sürüm numarası okunamadı: {tag!r}", f"Could not read the version number: {tag!r}"))
     url = str(data.get("html_url") or RELEASES_URL)
     if not url.startswith("https://github.com/"):
         url = RELEASES_URL  # yalnız GitHub sayfası açılır
@@ -84,7 +85,7 @@ def fetch_latest(timeout: float = 10, url: str = API_URL) -> Release:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read(256 * 1024).decode("utf-8"))
     except (OSError, ValueError) as e:
-        raise UpdateError(f"GitHub'a ulaşılamadı: {e}") from e
+        raise UpdateError(t(f"GitHub'a ulaşılamadı: {e}", f"Could not reach GitHub: {e}")) from e
     rel = parse_release(data)
     log.info("Son sürüm: %s (kurulu %s)", rel.version, __version__)
     return rel

@@ -19,6 +19,7 @@ from ekran.config import (
     Settings,
 )
 from ekran.ffmpeg import FFmpegNotFound
+from ekran.i18n import t
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
 from ekran.ui import theme
 from ekran.ui.about import AboutDialog
@@ -131,7 +132,7 @@ class TrayApp(QObject):
         self.menu.addSeparator()
 
         # Ses alt menüsü (seçim ayarlar.json'a yazılır, sonraki kayıtta geçerli)
-        self.audio_menu = QMenu("Ses", self.menu)
+        self.audio_menu = QMenu(t("Ses", "Audio"), self.menu)
         theme.style_menu(self.audio_menu)
         self.audio_group = QActionGroup(self.audio_menu)
         self.audio_group.setExclusive(True)
@@ -148,11 +149,11 @@ class TrayApp(QObject):
         self.menu.addMenu(self.audio_menu)
         self._update_audio_menu()
 
-        act_folder = QAction("Kayıt klasörünü aç", self.menu)
+        act_folder = QAction(t("Kayıt klasörünü aç", "Open recordings folder"), self.menu)
         act_folder.setIcon(theme.glyph("folder"))
         act_folder.triggered.connect(self.open_folder)
         self.menu.addAction(act_folder)
-        act_settings = QAction("Ayarlar…", self.menu)
+        act_settings = QAction(t("Ayarlar…", "Settings…"), self.menu)
         act_settings.setIcon(theme.glyph("settings"))
         act_settings.triggered.connect(self.open_settings)
         self.menu.addAction(act_settings)
@@ -161,12 +162,12 @@ class TrayApp(QObject):
         self.act_update.triggered.connect(self.open_release_page)
         self.act_update.setVisible(False)
         self.menu.addAction(self.act_update)
-        act_about = QAction("Hakkında", self.menu)
+        act_about = QAction(t("Hakkında", "About"), self.menu)
         act_about.setIcon(theme.glyph("info"))
         act_about.triggered.connect(self.open_about)
         self.menu.addAction(act_about)
         self.menu.addSeparator()
-        act_quit = QAction("Çık", self.menu)
+        act_quit = QAction(t("Çık", "Quit"), self.menu)
         act_quit.triggered.connect(self.quit)
         self.menu.addAction(act_quit)
         self.tray.setContextMenu(self.menu)
@@ -287,8 +288,10 @@ class TrayApp(QObject):
 
     def _hint(self) -> str:
         s = self.settings
-        return (f"Tam ekran: {s.hotkey} · Alan: {s.region_hotkey} · Pencere: {s.window_hotkey}"
-                f" · Görüntü: {s.shot_hotkey}")
+        return t(f"Tam ekran: {s.hotkey} · Alan: {s.region_hotkey} · Pencere: {s.window_hotkey}"
+                 f" · Görüntü: {s.shot_hotkey}",
+                 f"Full screen: {s.hotkey} · Region: {s.region_hotkey} · Window: {s.window_hotkey}"
+                 f" · Screenshot: {s.shot_hotkey}")
 
     # --- ekran görüntüsü --------------------------------------------------
 
@@ -316,7 +319,7 @@ class TrayApp(QObject):
         )
         job.done.connect(self._on_shot_done)
         job.failed.connect(lambda msg: self.tray.showMessage(
-            "Ekran görüntüsü alınamadı", msg[-300:], QSystemTrayIcon.Warning, 8000))
+            t("Ekran görüntüsü alınamadı", "Couldn't take screenshot"), msg[-300:], QSystemTrayIcon.Warning, 8000))
         job.start()
         return job
 
@@ -327,8 +330,9 @@ class TrayApp(QObject):
         self._last_shot = (time.monotonic(), path)
         self._msg_action = (time.monotonic(), lambda: reveal_in_explorer(path))
         self.tray.showMessage(
-            "Ekran görüntüsü panoda",
-            f"{path.name} · istediğin yere yapıştırabilirsin. Tıkla: klasörde göster",
+            t("Ekran görüntüsü panoda", "Screenshot copied to clipboard"),
+            t(f"{path.name} · istediğin yere yapıştırabilirsin. Tıkla: klasörde göster",
+              f"{path.name} · paste it anywhere. Click to show in folder"),
             QSystemTrayIcon.Information, 5000,
         )
 
@@ -406,14 +410,17 @@ class TrayApp(QObject):
         if busy:
             self.tray.showMessage(
                 "ekran",
-                f"{', '.join(busy)} kısayolu başka bir uygulama tarafından kullanılıyor. "
-                "Ayarlardan değiştirebilir ya da tepsi menüsünü kullanabilirsin.",
+                t(f"{', '.join(busy)} kısayolu başka bir uygulama tarafından kullanılıyor. "
+                  "Ayarlardan değiştirebilir ya da tepsi menüsünü kullanabilirsin.",
+                  f"The {', '.join(busy)} shortcut is used by another app. "
+                  "Change it in Settings or use the tray menu."),
                 QSystemTrayIcon.Warning,
             )
         elif announce:
             self.tray.showMessage(
-                "ekran hazır",
-                f"{self._hint()} · ya da tepsi simgesine tıkla.",
+                t("ekran hazır", "ekran is ready"),
+                t(f"{self._hint()} · ya da tepsi simgesine tıkla.",
+                  f"{self._hint()} · or click the tray icon."),
                 theme.tray_icon(False),
                 4000,
             )
@@ -426,7 +433,9 @@ class TrayApp(QObject):
             dlg = self._about_dlg = AboutDialog(on_check_update=lambda: self.check_update(manual=True))
             dlg.finished.connect(self._on_about_closed)
             if self.latest:
-                dlg.set_update_status(f"Yeni sürüm var: {self.latest.version} · indir", self.latest.url)
+                dlg.set_update_status(t(f"Yeni sürüm var: {self.latest.version} · indir",
+                                         f"New version available: {self.latest.version} · download"),
+                                       self.latest.url)
         _bring_to_front(self._about_dlg)
 
     # --- güncelleme ------------------------------------------------------
@@ -440,7 +449,7 @@ class TrayApp(QObject):
         if self._update_job and self._update_job.running:
             return self._update_job
         if self._about_dlg and manual:
-            self._about_dlg.set_update_status("Denetleniyor…", busy=True)
+            self._about_dlg.set_update_status(t("Denetleniyor…", "Checking…"), busy=True)
         job = self._update_job = BackgroundJob(
             lambda _progress: update.fetch_latest(), expected=(update.UpdateError,))
         job.done.connect(lambda rel: self._on_update_info(rel, manual))
@@ -461,31 +470,37 @@ class TrayApp(QObject):
         self.latest = rel if newer else None
         self.act_update.setVisible(newer)
         if newer:
-            self.act_update.setText(f"Yeni sürüm: {rel.version} · indir")
+            self.act_update.setText(t(f"Yeni sürüm: {rel.version} · indir", f"New version: {rel.version} · download"))
         dlg = self._about_dlg
         if dlg:
             if newer:
-                dlg.set_update_status(f"Yeni sürüm var: {rel.version} · indir", rel.url)
+                dlg.set_update_status(t(f"Yeni sürüm var: {rel.version} · indir",
+                                         f"New version available: {rel.version} · download"), rel.url)
             else:
-                dlg.set_update_status(f"Güncel: {__version__} son sürüm")
+                dlg.set_update_status(t(f"Güncel: {__version__} son sürüm",
+                                         f"Up to date: {__version__} is the latest version"))
         if announce:
             self._msg_action = (time.monotonic(), self.open_release_page)
             self.tray.showMessage(
-                f"ekran {rel.version} çıktı",
-                f"Kurulu sürüm {__version__}. Tıkla: indirme sayfasını aç",
+                t(f"ekran {rel.version} çıktı", f"ekran {rel.version} is out"),
+                t(f"Kurulu sürüm {__version__}. Tıkla: indirme sayfasını aç",
+                  f"Installed version: {__version__}. Click to open the download page"),
                 theme.tray_icon(False), 10000,
             )
         elif manual and not newer and not dlg:
-            self.tray.showMessage("ekran güncel", f"Kurulu sürüm {__version__} son sürüm.",
+            self.tray.showMessage(t("ekran güncel", "ekran is up to date"),
+                                  t(f"Kurulu sürüm {__version__} son sürüm.",
+                                    f"Installed version {__version__} is the latest."),
                                   theme.tray_icon(False), 4000)
 
     def _on_update_failed(self, message: str, manual: bool) -> None:
         if not manual:
             return  # kendiliğinden denetimde sessiz kal (internet yok vb.); sonra yeniden denenir
         if self._about_dlg:
-            self._about_dlg.set_update_status("Denetlenemedi: internet bağlantısını kontrol et")
+            self._about_dlg.set_update_status(t("Denetlenemedi: internet bağlantısını kontrol et",
+                                                "Couldn't check. Are you connected to the internet?"))
         else:
-            self.tray.showMessage("Güncelleme denetlenemedi", message[:300], QSystemTrayIcon.Warning, 6000)
+            self.tray.showMessage(t("Güncelleme denetlenemedi", "Couldn't check for updates"), message[:300], QSystemTrayIcon.Warning, 6000)
 
     def open_release_page(self) -> None:
         QDesktopServices.openUrl(QUrl(self.latest.url if self.latest else update.RELEASES_URL))
@@ -506,13 +521,16 @@ class TrayApp(QObject):
             return
         if self.ctrl.state in (RECORDING, STOPPING, PAUSING, PAUSED, RESUMING):
             self.tray.showMessage(
-                "ekran zaten açık", "Kayıt sürüyor; durdurmak için çubuktaki Durdur'a bas.",
+                t("ekran zaten açık", "ekran is already running"),
+                t("Kayıt sürüyor; durdurmak için çubuktaki Durdur'a bas.",
+                  "Recording in progress; press Stop on the bar to stop it."),
                 theme.tray_icon(True), 4000,
             )
             return
         self.tray.showMessage(
-            "ekran zaten açık",
-            f"{self._hint()} · ya da tepsi simgesine tıkla.",
+            t("ekran zaten açık", "ekran is already running"),
+            t(f"{self._hint()} · ya da tepsi simgesine tıkla.",
+              f"{self._hint()} · or click the tray icon."),
             theme.tray_icon(False),
             4000,
         )
@@ -530,7 +548,7 @@ class TrayApp(QObject):
 
     def _update_audio_menu(self) -> None:
         mode = self.settings.audio
-        self.audio_menu.setTitle(f"Ses: {AUDIO_LABELS[mode]}")
+        self.audio_menu.setTitle(t(f"Ses: {AUDIO_LABELS[mode]}", f"Audio: {AUDIO_LABELS[mode]}"))
         icon = {"none": "mute", "system": "speaker"}.get(mode, "mic")
         color = theme.RECORD if mode in ("mic", "both") else theme.TEXT
         self.audio_menu.setIcon(theme.glyph(icon, color))
@@ -538,7 +556,7 @@ class TrayApp(QObject):
         for m in ("mic", "both"):
             act = self.audio_actions[m]
             act.setEnabled(has_mic is not False or act.isChecked())
-            suffix = "  (mikrofon bulunamadı)" if has_mic is False else ""
+            suffix = t("  (mikrofon bulunamadı)", "  (no microphone found)") if has_mic is False else ""
             act.setText(AUDIO_LABELS[m] + suffix)
 
     def _on_mic_probe(self, has_mic: bool) -> None:
@@ -621,23 +639,29 @@ class TrayApp(QObject):
         self.act_pause.setVisible(state in (RECORDING, PAUSING, PAUSED, RESUMING))
         self.act_pause.setEnabled(state in (RECORDING, PAUSED))
         paused = state in (PAUSED, RESUMING)
-        self.act_pause.setText("Kaydı sürdür" if paused else "Kaydı duraklat")
+        self.act_pause.setText(t("Kaydı sürdür", "Resume recording") if paused
+                                 else t("Kaydı duraklat", "Pause recording"))
         self.act_pause.setIcon(theme.glyph("play" if paused else "pause"))
         self.tray.setIcon(theme.tray_icon(recording))
-        self.act_region.setText(f"Alan kaydet\t{self.settings.region_hotkey}")
+        self.act_region.setText(t(f"Alan kaydet\t{self.settings.region_hotkey}",
+                                    f"Record region\t{self.settings.region_hotkey}"))
         self.act_region.setEnabled(state == IDLE)
-        self.act_window.setText(f"Pencere kaydet\t{self.settings.window_hotkey}")
+        self.act_window.setText(t(f"Pencere kaydet\t{self.settings.window_hotkey}",
+                                    f"Record window\t{self.settings.window_hotkey}"))
         self.act_window.setEnabled(state == IDLE)
-        self.act_shot.setText(f"Ekran görüntüsü al\t{self.settings.shot_hotkey}")
+        self.act_shot.setText(t(f"Ekran görüntüsü al\t{self.settings.shot_hotkey}",
+                                  f"Take screenshot\t{self.settings.shot_hotkey}"))
         self.act_shot.setEnabled(state == IDLE)
         self.act_pause.setText(f"{self.act_pause.text()}\t{self.settings.pause_hotkey}")
         if state == IDLE:
-            self.act_toggle.setText(f"Tam ekranı kaydet\t{hk}")
+            self.act_toggle.setText(t(f"Tam ekranı kaydet\t{hk}", f"Record full screen\t{hk}"))
             self.act_toggle.setIcon(theme.glyph("record", theme.RECORD))
             self.act_toggle.setEnabled(True)
             self.tray.setToolTip(
-                f"ekran - tıkla ya da {hk}: tam ekran · {self.settings.region_hotkey}: alan · "
-                f"{self.settings.window_hotkey}: pencere · {self.settings.shot_hotkey}: görüntü"
+                t(f"ekran - tıkla ya da {hk}: tam ekran · {self.settings.region_hotkey}: alan · "
+                  f"{self.settings.window_hotkey}: pencere · {self.settings.shot_hotkey}: görüntü",
+                  f"ekran - click or {hk}: full screen · {self.settings.region_hotkey}: region · "
+                  f"{self.settings.window_hotkey}: window · {self.settings.shot_hotkey}: screenshot")
             )
             self._tick.stop()
             self._meter.stop()
@@ -646,9 +670,9 @@ class TrayApp(QObject):
             self.inputs.stop()
             self._region_rect = None
         elif state == STARTING:
-            self.act_toggle.setText("Başlatılıyor…")
+            self.act_toggle.setText(t("Başlatılıyor…", "Starting…"))
             self.act_toggle.setEnabled(False)
-            self.tray.setToolTip("ekran - kayıt başlatılıyor")
+            self.tray.setToolTip(t("ekran - kayıt başlatılıyor", "ekran - starting recording"))
             self.bar.set_starting()
             self.bar.place_top_center(QGuiApplication.primaryScreen().geometry())
             self.bar.show()
@@ -664,16 +688,17 @@ class TrayApp(QObject):
                 self.act_toggle.setText(f"Kaydı durdur\t{hk}")
                 self.act_toggle.setEnabled(True)
                 self.bar.set_paused(e)
-                self.tray.setToolTip(f"ekran - duraklatıldı {format_elapsed(e)}")
+                self.tray.setToolTip(t(f"ekran - duraklatıldı {format_elapsed(e)}", f"ekran - paused {format_elapsed(e)}"))
             else:
                 self.act_toggle.setEnabled(False)
                 self.bar.set_transition(
-                    "Duraklatılıyor…" if state == PAUSING else "Sürdürülüyor…", state == PAUSING)
+                    t("Duraklatılıyor…", "Pausing…") if state == PAUSING else t("Sürdürülüyor…", "Resuming…"),
+                    state == PAUSING)
         elif state == STOPPING:
             self.inputs.stop()
-            self.act_toggle.setText("Kaydediliyor…")
+            self.act_toggle.setText(t("Kaydediliyor…", "Saving…"))
             self.act_toggle.setEnabled(False)
-            self.tray.setToolTip("ekran - dosya yazılıyor")
+            self.tray.setToolTip(t("ekran - dosya yazılıyor", "ekran - saving file"))
             self._tick.stop()
             self.bar.set_saving()
 
@@ -683,8 +708,8 @@ class TrayApp(QObject):
         rec = self.ctrl.recorder
         mic = ""
         if rec and rec.plan.mic:
-            mic = " · mikrofon sessizde" if rec.mic_muted else " · mikrofon açık"
-        self.tray.setToolTip(f"ekran - kaydediliyor {format_elapsed(e)}{mic}")
+            mic = t(" · mikrofon sessizde", " · mic muted") if rec.mic_muted else t(" · mikrofon açık", " · mic on")
+        self.tray.setToolTip(t(f"ekran - kaydediliyor {format_elapsed(e)}{mic}", f"ekran - recording {format_elapsed(e)}{mic}"))
 
     def _on_started(self, rec: Recorder) -> None:
         # Çubuğu kaydedilen monitöre taşı (Qt ekran adı = \\.\DISPLAYn)
@@ -737,8 +762,10 @@ class TrayApp(QObject):
             self._toast.close()
         self.show_done(result.path, duration)
 
-    def show_done(self, path, duration: float | None, title: str = "Kayıt kaydedildi") -> DoneToast:
+    def show_done(self, path, duration: float | None, title: str | None = None) -> DoneToast:
         """Bitti bildirimi: kayıttan sonra ve bulanıklaştırılmış video üretilince."""
+        if title is None:
+            title = t("Kayıt kaydedildi", "Recording saved")
         can_share = share_ready(self.settings)
         toast = self._toast = DoneToast(path, duration, can_share, can_blur=True, title=title,
                                         gif_fps=int(self.settings.gif_fps))
@@ -764,10 +791,11 @@ class TrayApp(QObject):
         try:
             dlg = BlurDialog(path, crf=self.settings.crf)
         except (convert.ConvertError, FFmpegNotFound, OSError) as e:
-            self.tray.showMessage("Bulanıklaştırma açılamadı", str(e)[:400], QSystemTrayIcon.Warning, 8000)
+            self.tray.showMessage(t("Bulanıklaştırma açılamadı", "Couldn't open Blur"), str(e)[:400], QSystemTrayIcon.Warning, 8000)
             return
         self._blur_dlg = dlg
-        dlg.produced.connect(lambda out, dur: self.show_done(out, dur, "Gizlenmiş video kaydedildi"))
+        dlg.produced.connect(lambda out, dur: self.show_done(
+            out, dur, t("Gizlenmiş video kaydedildi", "Blurred video saved")))
         dlg.finished.connect(self._on_blur_closed)
         _bring_to_front(dlg)
 
@@ -780,10 +808,11 @@ class TrayApp(QObject):
         try:
             dlg = TrimDialog(path, crf=self.settings.crf)
         except (convert.ConvertError, FFmpegNotFound, OSError) as e:
-            self.tray.showMessage("Kırpma açılamadı", str(e)[:400], QSystemTrayIcon.Warning, 8000)
+            self.tray.showMessage(t("Kırpma açılamadı", "Couldn't open Trim"), str(e)[:400], QSystemTrayIcon.Warning, 8000)
             return
         self._trim_dlg = dlg
-        dlg.produced.connect(lambda out, dur: self.show_done(out, dur, "Kırpılmış video kaydedildi"))
+        dlg.produced.connect(lambda out, dur: self.show_done(
+            out, dur, t("Kırpılmış video kaydedildi", "Trimmed video saved")))
         dlg.finished.connect(self._on_trim_closed)
         _bring_to_front(dlg)
 
@@ -849,8 +878,8 @@ class TrayApp(QObject):
             progress=lambda t, pct: t.set_sharing(pct),
             done=lambda t, res: t.set_shared(res.link),
             failed=lambda t, msg: t.set_share_failed(msg),
-            done_msg=lambda res: ("Gönderildi", path.name + (f"\n{res.link}" if res.link else "")),
-            fail_title="Gönderilemedi",
+            done_msg=lambda res: (t("Gönderildi", "Sent"), path.name + (f"\n{res.link}" if res.link else "")),
+            fail_title=t("Gönderilemedi", "Couldn't send"),
         )
         return job
 
@@ -865,10 +894,10 @@ class TrayApp(QObject):
             progress=lambda t, pct: t.set_gif_progress(pct),
             done=lambda t, gif: t.set_gif_done(gif),
             failed=lambda t, msg: t.set_gif_failed(msg),
-            done_msg=lambda gif: ("GIF hazır", str(gif)),
-            fail_title="GIF yapılamadı",
+            done_msg=lambda gif: (t("GIF hazır", "GIF ready"), str(gif)),
+            fail_title=t("GIF yapılamadı", "Couldn't make GIF"),
         )
         return job
 
     def _on_failed(self, message: str) -> None:
-        self.tray.showMessage("Kayıt başarısız", message[-400:], QSystemTrayIcon.Critical, 10000)
+        self.tray.showMessage(t("Kayıt başarısız", "Recording failed"), message[-400:], QSystemTrayIcon.Critical, 10000)

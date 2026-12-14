@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
+from ekran.i18n import t
 from ekran.share.webhook import ShareError, ShareResult
 
 log = logging.getLogger(__name__)
@@ -34,15 +35,16 @@ class SftpConfig:
 
     def check(self) -> None:
         if not self.host.strip() or any(c in self.host for c in " /@:"):
-            raise ShareError("SFTP sunucu adı geçersiz (ör. sunucu.ornek.com).")
+            raise ShareError(t("SFTP sunucu adı geçersiz (ör. sunucu.ornek.com).", "Invalid SFTP host name (e.g. server.example.com)."))
         if not self.user.strip() or any(c in self.user for c in " @:/"):
-            raise ShareError("SFTP kullanıcı adı geçersiz.")
+            raise ShareError(t("SFTP kullanıcı adı geçersiz.", "Invalid SFTP user name."))
         if not 0 < int(self.port) < 65536:
-            raise ShareError("SFTP bağlantı noktası 1-65535 arasında olmalı.")
+            raise ShareError(t("SFTP bağlantı noktası 1-65535 arasında olmalı.", "SFTP port must be between 1 and 65535."))
         if any(c in self.remote_dir for c in "'\"`$;|&\n"):
-            raise ShareError("Uzak klasör adında tırnak ve kabuk karakterleri olamaz.")
+            raise ShareError(t("Uzak klasör adında tırnak ve kabuk karakterleri olamaz.",
+                               "Remote folder name can't contain quotes or shell characters."))
         if self.key_file.strip() and not Path(self.key_file.strip()).is_file():
-            raise ShareError(f"Anahtar dosyası bulunamadı: {self.key_file}")
+            raise ShareError(t(f"Anahtar dosyası bulunamadı: {self.key_file}", f"Key file not found: {self.key_file}"))
 
 
 def find_scp() -> Path:
@@ -51,10 +53,11 @@ def find_scp() -> Path:
         return system
     if found := shutil.which("scp"):
         return Path(found)
-    raise ShareError(
+    raise ShareError(t(
         "scp bulunamadı. Windows'ta Ayarlar → Uygulamalar → İsteğe bağlı özellikler → "
-        "'OpenSSH İstemcisi'ni ekle."
-    )
+        "'OpenSSH İstemcisi'ni ekle.",
+        "scp not found. In Windows, add 'OpenSSH Client' under Settings → Apps → Optional features.",
+    ))
 
 
 def remote_target(cfg: SftpConfig, filename: str) -> str:
@@ -79,19 +82,23 @@ def build_command(cfg: SftpConfig, path: Path, scp: Path | None = None) -> list[
 
 def explain(stderr: str) -> str:
     """scp hata çıktısına Türkçe ipucu ekle."""
-    text = stderr.strip().splitlines()[-1] if stderr.strip() else "bilinmeyen hata"
+    text = stderr.strip().splitlines()[-1] if stderr.strip() else t("bilinmeyen hata", "unknown error")
     low = stderr.lower()
     if "permission denied" in low and "publickey" in low:
-        return (f"{text} - Anahtar kabul edilmedi. Sunucuda ~/.ssh/authorized_keys'e açık anahtarın "
-                "eklenmeli; parola ile giriş desteklenmiyor.")
+        return t(f"{text} - Anahtar kabul edilmedi. Sunucuda ~/.ssh/authorized_keys'e açık anahtarın "
+                 "eklenmeli; parola ile giriş desteklenmiyor.",
+                 f"{text} - Key not accepted. Your public key must be in ~/.ssh/authorized_keys on the "
+                 "server; password login is not supported.")
     if "host key verification failed" in low or "remote host identification has changed" in low:
-        return f"{text} - Sunucu anahtarı değişmiş; doğruysa known_hosts'tan eski kaydı sil."
+        return t(f"{text} - Sunucu anahtarı değişmiş; doğruysa known_hosts'tan eski kaydı sil.",
+                 f"{text} - The server key has changed; if that's expected, remove the old entry from known_hosts.")
     if "could not resolve hostname" in low:
-        return f"{text} - Sunucu adı çözülemedi."
+        return t(f"{text} - Sunucu adı çözülemedi.", f"{text} - Could not resolve the host name.")
     if "connection refused" in low or "timed out" in low:
-        return f"{text} - Sunucuya ulaşılamadı (adres ya da bağlantı noktası?)."
+        return t(f"{text} - Sunucuya ulaşılamadı (adres ya da bağlantı noktası?).",
+                 f"{text} - Could not reach the server (address or port?).")
     if "no such file or directory" in low:
-        return f"{text} - Uzak klasör yok."
+        return t(f"{text} - Uzak klasör yok.", f"{text} - Remote folder doesn't exist.")
     return text
 
 
@@ -104,7 +111,7 @@ def upload(
     cfg.check()
     path = Path(path)
     if not path.is_file():
-        raise ShareError(f"Dosya bulunamadı: {path}")
+        raise ShareError(t(f"Dosya bulunamadı: {path}", f"File not found: {path}"))
     size = path.stat().st_size
     cmd = build_command(cfg, path, scp)
     log.info("SFTP: %s", subprocess.list2cmdline(cmd))
@@ -118,9 +125,9 @@ def upload(
             stdin=subprocess.DEVNULL, timeout=timeout, creationflags=_NO_WINDOW, check=False,
         )
     except subprocess.TimeoutExpired as e:
-        raise ShareError("Yükleme zaman aşımına uğradı.") from e
+        raise ShareError(t("Yükleme zaman aşımına uğradı.", "Upload timed out.")) from e
     except OSError as e:
-        raise ShareError(f"scp çalıştırılamadı: {e}") from e
+        raise ShareError(t(f"scp çalıştırılamadı: {e}", f"Could not run scp: {e}")) from e
     if out.returncode != 0:
         raise ShareError(explain(out.stderr))
     if progress:
@@ -150,9 +157,9 @@ def check_login(cfg: SftpConfig, sftp: Path | None = None) -> ShareResult:
         out = subprocess.run(cmd, input=script, capture_output=True, text=True, encoding="utf-8",
                              errors="replace", timeout=40, creationflags=_NO_WINDOW, check=False)
     except subprocess.TimeoutExpired as e:
-        raise ShareError("Sunucu zamanında yanıt vermedi.") from e
+        raise ShareError(t("Sunucu zamanında yanıt vermedi.", "The server did not respond in time.")) from e
     except OSError as e:
-        raise ShareError(f"sftp çalıştırılamadı: {e}") from e
+        raise ShareError(t(f"sftp çalıştırılamadı: {e}", f"Could not run sftp: {e}")) from e
     if out.returncode != 0:
         raise ShareError(explain(out.stderr))
     return ShareResult(0, out.stdout)

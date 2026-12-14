@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ekran.ffmpeg import find_ffmpeg
+from ekran.i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -85,8 +86,8 @@ def run_ffmpeg(
     import threading
 
     err_lines: list[str] = []
-    t = threading.Thread(target=lambda: err_lines.extend(proc.stderr), daemon=True)
-    t.start()
+    reader = threading.Thread(target=lambda: err_lines.extend(proc.stderr), daemon=True)
+    reader.start()
     last = -1
     for line in proc.stdout:
         key, _, value = line.strip().partition("=")
@@ -96,9 +97,9 @@ def run_ffmpeg(
                 last = pct
                 progress(pct)
     code = proc.wait()
-    t.join(5)
+    reader.join(5)
     if code != 0:
-        detail = "".join(err_lines[-6:]).strip() or f"çıkış kodu {code}"
+        detail = "".join(err_lines[-6:]).strip() or t(f"çıkış kodu {code}", f"exit code {code}")
         raise ConvertError(detail)
     if progress:
         progress(100)
@@ -143,7 +144,7 @@ def make_gif(
     """Videodan GIF üret; çıktı varsayılan olarak videonun yanında, aynı adla."""
     src = Path(src)
     if not src.is_file():
-        raise ConvertError(f"Dosya bulunamadı: {src}")
+        raise ConvertError(t(f"Dosya bulunamadı: {src}", f"File not found: {src}"))
     exe = ffmpeg or find_ffmpeg()
     dst = Path(dst) if dst else unique_path(src.with_suffix(".gif"))
     info = probe(src, exe)
@@ -195,9 +196,9 @@ def _piece(box: Box, mode: str) -> str:
 def blur_filter(boxes: Sequence[Box], mode: str = "blur") -> str:
     """Kutuları gizleyen filter_complex; çıkış etiketi [v]."""
     if mode not in BLUR_MODES:
-        raise ValueError(f"Bilinmeyen etki: {mode}")
+        raise ValueError(t(f"Bilinmeyen etki: {mode}", f"Unknown effect: {mode}"))
     if not boxes:
-        raise ValueError("En az bir kutu gerekli.")
+        raise ValueError(t("En az bir kutu gerekli.", "At least one box is required."))
     if mode == "black":
         draws = ",".join(
             f"drawbox=x={b.x}:y={b.y}:w={b.width}:h={b.height}:color=black:t=fill" for b in boxes
@@ -236,14 +237,15 @@ def blur_video(
     """Kutuları gizleyip yeni video yaz (varsayılan: <ad>_gizli.mp4). Orijinale dokunmaz."""
     src = Path(src)
     if not src.is_file():
-        raise ConvertError(f"Dosya bulunamadı: {src}")
+        raise ConvertError(t(f"Dosya bulunamadı: {src}", f"File not found: {src}"))
     exe = ffmpeg or find_ffmpeg()
     info = probe(src, exe)
     if not info.width or not info.height:
-        raise ConvertError("Videonun boyutu okunamadı.")
+        raise ConvertError(t("Videonun boyutu okunamadı.", "Could not read the video size."))
     clean = [c for b in boxes if (c := b.clamp(info.width, info.height))]
     if not clean:
-        raise ConvertError("Gizlenecek alan yok (kutular çok küçük ya da videonun dışında).")
+        raise ConvertError(t("Gizlenecek alan yok (kutular çok küçük ya da videonun dışında).",
+                               "Nothing to hide (the boxes are too small or outside the video)."))
     dst = Path(dst) if dst else unique_path(src.with_name(f"{src.stem}_gizli{src.suffix}"))
     run_ffmpeg(blur_command(src, dst, clean, mode, crf), info.duration, progress, exe)
     log.info("Gizlenmiş video: %s (%d kutu, %s)", dst, len(clean), mode)
@@ -275,10 +277,10 @@ def concat_videos(parts: Sequence[Path], dst: Path, ffmpeg: Path | None = None,
     `outpoints`: her parçanın bitiş saniyesi (None: sonuna kadar); bkz. concat_list."""
     parts = [Path(p) for p in parts]
     if not parts:
-        raise ConvertError("Birleştirilecek parça yok.")
+        raise ConvertError(t("Birleştirilecek parça yok.", "No parts to join."))
     missing = [p for p in parts if not p.is_file()]
     if missing:
-        raise ConvertError(f"Parça bulunamadı: {missing[0]}")
+        raise ConvertError(t(f"Parça bulunamadı: {missing[0]}", f"Part not found: {missing[0]}"))
     exe = ffmpeg or find_ffmpeg()
     fd, name = tempfile.mkstemp(prefix="ekran-parcalar-", suffix=".txt")
     os.close(fd)  # Windows'ta açık tanıtıcı FFmpeg'in okumasını engellemesin
@@ -314,9 +316,11 @@ def check_trim(start: float, end: float, duration: float | None) -> tuple[float,
     if duration:
         end = min(end, duration)
     if end - start < MIN_TRIM - 1e-6:
-        raise ConvertError(f"Kalan parça en az {MIN_TRIM:g} saniye olmalı.")
+        raise ConvertError(t(f"Kalan parça en az {MIN_TRIM:g} saniye olmalı.",
+                               f"The remaining part must be at least {MIN_TRIM:g} seconds long."))
     if duration and start <= 0.05 and end >= duration - 0.05:
-        raise ConvertError("Başlangıç ya da bitişi değiştir; şu an videonun tamamı seçili.")
+        raise ConvertError(t("Başlangıç ya da bitişi değiştir; şu an videonun tamamı seçili.",
+                               "Change the start or end; the whole video is selected."))
     return start, end
 
 
@@ -332,7 +336,7 @@ def trim_video(
     """Videonun [start, end] saniyelerini yeni dosyaya yaz (varsayılan: <ad>_kirpik.mp4)."""
     src = Path(src)
     if not src.is_file():
-        raise ConvertError(f"Dosya bulunamadı: {src}")
+        raise ConvertError(t(f"Dosya bulunamadı: {src}", f"File not found: {src}"))
     exe = ffmpeg or find_ffmpeg()
     info = probe(src, exe)
     start, end = check_trim(start, end, info.duration)
@@ -351,7 +355,7 @@ def extract_frame(src: Path, seconds: float, ffmpeg: Path | None = None) -> byte
         check=False, capture_output=True, creationflags=_NO_WINDOW, timeout=30,
     )
     if out.returncode != 0 or not out.stdout:
-        raise ConvertError(out.stderr.decode("utf-8", "replace").strip()[-300:] or "Kare alınamadı.")
+        raise ConvertError(out.stderr.decode("utf-8", "replace").strip()[-300:] or t("Kare alınamadı.", "Could not get the frame."))
     return out.stdout
 
 
@@ -360,7 +364,8 @@ def move_to_recycle_bin(path: Path) -> None:
     import sys
 
     if sys.platform != "win32":
-        raise OSError("Geri Dönüşüm Kutusu yalnız Windows'ta destekleniyor.")
+        raise OSError(t("Geri Dönüşüm Kutusu yalnız Windows'ta destekleniyor.",
+                        "The Recycle Bin is only supported on Windows."))
     import ctypes
     from ctypes import wintypes
 
@@ -379,4 +384,5 @@ def move_to_recycle_bin(path: Path) -> None:
     )
     code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
     if code != 0 or op.fAnyOperationsAborted:
-        raise OSError(f"Geri Dönüşüm Kutusu'na taşınamadı (kod {code}).")
+        raise OSError(t(f"Geri Dönüşüm Kutusu'na taşınamadı (kod {code}).",
+                        f"Could not move to the Recycle Bin (code {code})."))

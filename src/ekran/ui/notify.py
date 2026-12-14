@@ -24,6 +24,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from ekran import convert, naming
+from ekran.i18n import t
 from ekran.ui import theme
 from ekran.ui.overlay import format_elapsed
 
@@ -110,8 +111,10 @@ class DoneToast(theme.FloatingCard):
     renamed = Signal(object)  # yeni Path
 
     def __init__(self, path: Path, duration: float | None, can_share: bool = False,
-                 can_blur: bool = False, title: str = "Kayıt kaydedildi", gif_fps: int = 10):
+                 can_blur: bool = False, title: str | None = None, gif_fps: int = 10):
         super().__init__()
+        if title is None:
+            title = t("Kayıt kaydedildi", "Recording saved")
         self.path = path
         self.duration = duration
         self.gif_fps = gif_fps
@@ -144,7 +147,7 @@ class DoneToast(theme.FloatingCard):
         col.addLayout(head)
 
         self.name_label = QLabel()
-        self.name_label.setToolTip("Videoyu aç")
+        self.name_label.setToolTip(t("Videoyu aç", "Open video"))
         self.name_label.setCursor(Qt.PointingHandCursor)
         self.name_label.linkActivated.connect(lambda _: (open_file(self.path), self.close()))
         self._set_name_label()
@@ -157,12 +160,12 @@ class DoneToast(theme.FloatingCard):
         nrow.setSpacing(6)
         self.name_edit = NameEdit()
         self.name_edit.setMaxLength(naming.MAX_STEM)
-        self.name_edit.setPlaceholderText("Dosya adı")
+        self.name_edit.setPlaceholderText(t("Dosya adı", "File name"))
         self.name_edit.returnPressed.connect(self._apply_rename)
         self.name_edit.cancelled.connect(self._cancel_rename)
         self.suffix_label = QLabel(path.suffix)
         self.suffix_label.setObjectName("dim")
-        self.name_ok = QPushButton("Kaydet")
+        self.name_ok = QPushButton(t("Kaydet", "Save"))
         self.name_ok.setObjectName("primary")
         self.name_ok.setCursor(Qt.PointingHandCursor)
         self.name_ok.clicked.connect(self._apply_rename)
@@ -186,20 +189,22 @@ class DoneToast(theme.FloatingCard):
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
-        folder = QPushButton(" Klasörü aç")
+        folder = QPushButton(t(" Klasörü aç", " Show in folder"))
         folder.setObjectName("primary")
         folder.setIcon(theme.glyph("folder", "white"))
         folder.setIconSize(QSize(15, 15))
         folder.clicked.connect(lambda: (reveal_in_explorer(self.path), self.close()))
-        self.copy_btn = QPushButton(" Kopyala")
+        self.copy_btn = QPushButton(t(" Kopyala", " Copy"))
         self.copy_btn.setIcon(theme.glyph("copy"))
         self.copy_btn.setIconSize(QSize(15, 15))
-        self.copy_btn.setToolTip("Videoyu panoya kopyala; istediğin yere yapıştır")
+        self.copy_btn.setToolTip(t("Videoyu panoya kopyala; istediğin yere yapıştır",
+                                      "Copy the video to the clipboard; paste it anywhere"))
         self.copy_btn.clicked.connect(self._copy)
-        self.share_btn = QPushButton(" Gönder")
+        self.share_btn = QPushButton(t(" Gönder", " Send"))
         self.share_btn.setIcon(theme.glyph("send"))
         self.share_btn.setIconSize(QSize(15, 15))
-        self.share_btn.setToolTip("Videoyu ayarlardaki paylaşım hedefine gönder")
+        self.share_btn.setToolTip(t("Videoyu ayarlardaki paylaşım hedefine gönder",
+                                       "Send the video to the share target set in Settings"))
         self.share_btn.clicked.connect(self._on_share_clicked)
         self.share_btn.setVisible(can_share)
         for b in (folder, self.copy_btn, self.share_btn):
@@ -211,23 +216,24 @@ class DoneToast(theme.FloatingCard):
         # ikincil eylemler: küçük bağlantı düğmeleri
         extra = QHBoxLayout()
         extra.setSpacing(4)
-        self.gif_btn = QPushButton(" GIF yap")
+        self.gif_btn = QPushButton(t(" GIF yap", " Make GIF"))
         self.gif_btn.setIcon(theme.glyph("gif"))
-        self.gif_btn.setToolTip("Videodan GIF üret (videonun yanına kaydedilir)")
+        self.gif_btn.setToolTip(t("Videodan GIF üret (videonun yanına kaydedilir)",
+                                     "Make a GIF from the video (saved next to it)"))
         self.gif_btn.clicked.connect(self._on_gif_clicked)
-        self.blur_btn = QPushButton(" Bulanıklaştır")
+        self.blur_btn = QPushButton(t(" Bulanıklaştır", " Blur"))
         self.blur_btn.setIcon(theme.glyph("blur"))
-        self.blur_btn.setToolTip("Videoda gizlenecek alanları seç")
+        self.blur_btn.setToolTip(t("Videoda gizlenecek alanları seç", "Choose areas of the video to hide"))
         self.blur_btn.clicked.connect(lambda: (self.blur_requested.emit(), self.close()))
         self.blur_btn.setVisible(can_blur)
-        self.trim_btn = QPushButton(" Kırp")
+        self.trim_btn = QPushButton(t(" Kırp", " Trim"))
         self.trim_btn.setIcon(theme.glyph("trim"))
-        self.trim_btn.setToolTip("Videonun başını ve sonunu kes")
+        self.trim_btn.setToolTip(t("Videonun başını ve sonunu kes", "Cut the start and end of the video"))
         self.trim_btn.clicked.connect(lambda: (self.trim_requested.emit(), self.close()))
         self.trim_btn.setVisible(can_blur)
-        self.rename_btn = QPushButton(" Yeniden adlandır")
+        self.rename_btn = QPushButton(t(" Yeniden adlandır", " Rename"))
         self.rename_btn.setIcon(theme.glyph("rename"))
-        self.rename_btn.setToolTip("Dosyanın adını değiştir (F2)")
+        self.rename_btn.setToolTip(t("Dosyanın adını değiştir (F2)", "Rename the file (F2)"))
         self.rename_btn.clicked.connect(self.start_rename)
         for b in (self.rename_btn, self.trim_btn, self.gif_btn, self.blur_btn):
             b.setObjectName("flat")
@@ -284,7 +290,8 @@ class DoneToast(theme.FloatingCard):
 
     def start_rename(self) -> None:
         if self._file_in_use():
-            self.name_status.set("Gönderme / GIF bitince yeniden adlandırabilirsin.", "error")
+            self.name_status.set(t("Gönderme / GIF bitince yeniden adlandırabilirsin.",
+                                   "You can rename once sending / GIF is done."), "error")
             self._show(self.name_status)
             return
         self.name_label.hide()
@@ -310,7 +317,8 @@ class DoneToast(theme.FloatingCard):
     def _apply_rename(self) -> None:
         text = self.name_edit.text()
         if self._file_in_use():
-            self.name_status.set("Dosya şu an kullanılıyor; iş bitince dene.", "error")
+            self.name_status.set(t("Dosya şu an kullanılıyor; iş bitince dene.",
+                                   "The file is in use; try again when it's done."), "error")
             self._show(self.name_status)
             return
         try:
@@ -327,7 +335,7 @@ class DoneToast(theme.FloatingCard):
         self.name_label.show()
         self.rename_btn.setEnabled(True)
         if changed:
-            self.name_status.set(f"Adı değişti: {_escape(new.name)}", "ok")
+            self.name_status.set(t(f"Adı değişti: {_escape(new.name)}", f"Renamed: {_escape(new.name)}"), "ok")
             self.renamed.emit(new)
             self._show(self.name_status)
         else:
@@ -343,7 +351,7 @@ class DoneToast(theme.FloatingCard):
 
     def _copy(self):
         QGuiApplication.clipboard().setMimeData(file_mime(self.path))
-        self.copy_btn.setText(" Kopyalandı")
+        self.copy_btn.setText(t(" Kopyalandı", " Copied"))
         self.copy_btn.setIcon(theme.glyph("check", theme.SUCCESS))
         self._restart_timer(1500)
 
@@ -372,34 +380,35 @@ class DoneToast(theme.FloatingCard):
 
     def set_sharing(self, pct: int) -> None:
         self.share_btn.setEnabled(False)
-        self.share_status.set(f"Gönderiliyor… %{pct}", "busy")
+        self.share_status.set(t(f"Gönderiliyor… %{pct}", f"Sending… {pct}%"), "busy")
         self._show(self.share_status)
 
     def set_shared(self, link: str | None) -> None:
         self.link = link
         if link:
-            self.share_status.set(f"Gönderildi · {_link('bağlantıyı kopyala')}", "ok")
-            self.share_btn.setText(" Bağlantı")
-            self.share_btn.setToolTip("Sunucunun döndürdüğü bağlantıyı panoya kopyala")
+            self.share_status.set(t(f"Gönderildi · {_link('bağlantıyı kopyala')}", f"Sent · {_link('copy link')}"), "ok")
+            self.share_btn.setText(t(" Bağlantı", " Link"))
+            self.share_btn.setToolTip(t("Sunucunun döndürdüğü bağlantıyı panoya kopyala",
+                                       "Copy the link returned by the server to the clipboard"))
             self.share_btn.setIcon(theme.glyph("copy"))
             self.share_btn.setEnabled(True)
         else:
-            self.share_status.set("Gönderildi.", "ok")
-            self.share_btn.setText(" Gönderildi")
+            self.share_status.set(t("Gönderildi.", "Sent."), "ok")
+            self.share_btn.setText(t(" Gönderildi", " Sent"))
             self.share_btn.setIcon(theme.glyph("check", theme.SUCCESS))
         self._show(self.share_status)
 
     def set_share_failed(self, message: str) -> None:
-        self.share_btn.setText(" Tekrar dene")
+        self.share_btn.setText(t(" Tekrar dene", " Try again"))
         self.share_btn.setIcon(theme.glyph("send"))
         self.share_btn.setEnabled(True)
-        self.share_status.set("Gönderilemedi: " + message, "error")
+        self.share_status.set(t("Gönderilemedi: ", "Couldn't send: ") + message, "error")
         self._show(self.share_status)  # hata okunsun diye kendiliğinden kapanmaz
 
     def _copy_link(self, *_):
         if self.link:
             QGuiApplication.clipboard().setText(self.link)
-            self.share_btn.setText(" Kopyalandı")
+            self.share_btn.setText(t(" Kopyalandı", " Copied"))
             self.share_btn.setIcon(theme.glyph("check", theme.SUCCESS))
             self._restart_timer(1500)
 
@@ -414,17 +423,20 @@ class DoneToast(theme.FloatingCard):
             # uzun video: GIF çok büyük ve yavaş olur; önce sor
             trim = ""
             if not self.trim_btn.isHidden():
-                trim = f' · <a href="trim" style="color:{theme.ACCENT_HOVER}">önce kırp</a>'
+                trim = f' · <a href="trim" style="color:{theme.ACCENT_HOVER}">{t("önce kırp", "trim first")}</a>'
             self.gif_status.set(
-                f"Video {format_elapsed(self.duration or 0)}: GIF {frames} kare olur, çok büyük olabilir. "
-                f'<a href="force" style="color:{theme.ACCENT_HOVER}">yine de yap</a>{trim}', "error")
+                t(f"Video {format_elapsed(self.duration or 0)}: GIF {frames} kare olur, çok büyük olabilir. ",
+                  f"Video is {format_elapsed(self.duration or 0)}: the GIF would have {frames} frames "
+                  "and may be very large. ")
+                + f'<a href="force" style="color:{theme.ACCENT_HOVER}">{t("yine de yap", "make it anyway")}</a>'
+                f'{trim}', "error")
             self._show(self.gif_status)
             return
         self.gif_requested.emit()
 
     def set_gif_progress(self, pct: int) -> None:
         self.gif_btn.setEnabled(False)
-        self.gif_status.set(f"GIF hazırlanıyor… %{pct}", "busy")
+        self.gif_status.set(t(f"GIF hazırlanıyor… %{pct}", f"Making GIF… {pct}%"), "busy")
         self._show(self.gif_status)
 
     def set_gif_done(self, gif: Path) -> None:
@@ -434,17 +446,18 @@ class DoneToast(theme.FloatingCard):
         except OSError:
             size = "?"
         self.gif_status.set(
-            f"GIF hazır ({size}) · {_link('kopyala')} · "
-            f'<a href="show" style="color:{theme.ACCENT_HOVER}">klasörde göster</a>', "ok"
+            t(f"GIF hazır ({size}) · {_link('kopyala')} · ", f"GIF ready ({size}) · {_link('copy')} · ")
+            + f'<a href="show" style="color:{theme.ACCENT_HOVER}">{t("klasörde göster", "show in folder")}</a>',
+            "ok"
         )
-        self.gif_btn.setText(" GIF'i kopyala")
+        self.gif_btn.setText(t(" GIF'i kopyala", " Copy GIF"))
         self.gif_btn.setEnabled(True)
         self._show(self.gif_status)
 
     def set_gif_failed(self, message: str) -> None:
-        self.gif_btn.setText(" GIF yap")
+        self.gif_btn.setText(t(" GIF yap", " Make GIF"))
         self.gif_btn.setEnabled(True)
-        self.gif_status.set("GIF yapılamadı: " + message, "error")
+        self.gif_status.set(t("GIF yapılamadı: ", "Couldn't make GIF: ") + message, "error")
         self._show(self.gif_status)
 
     def _on_gif_link(self, href: str) -> None:
@@ -468,7 +481,7 @@ class DoneToast(theme.FloatingCard):
     def _copy_gif(self) -> None:
         if self.gif_path:
             QGuiApplication.clipboard().setMimeData(file_mime(self.gif_path))
-            self.gif_btn.setText(" Kopyalandı")
+            self.gif_btn.setText(t(" Kopyalandı", " Copied"))
             self.gif_btn.setIcon(theme.glyph("check", theme.SUCCESS))
             self._restart_timer(1500)
 

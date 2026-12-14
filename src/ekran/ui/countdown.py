@@ -10,6 +10,7 @@ from PySide6.QtCore import QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from ekran.i18n import t
 from ekran.ui import theme
 
 SIZE = 200
@@ -27,7 +28,7 @@ class CountdownOverlay(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setFixedSize(SIZE, SIZE)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("Tıkla: iptal")
+        self.setToolTip(t("Tıkla: iptal", "Click to cancel"))
         self.remaining = 0
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
@@ -82,5 +83,5 @@ class CountdownOverlay(QWidget):
         f.setBold(False)
         p.setFont(f)
         p.setPen(QColor(theme.TEXT_DIM))
-        p.drawText(r.adjusted(0, 0, 0, -34), Qt.AlignHCenter | Qt.AlignBottom, "tıkla: iptal")
+        p.drawText(r.adjusted(0, 0, 0, -34), Qt.AlignHCenter | Qt.AlignBottom, t("tıkla: iptal", "click to cancel"))
         p.end()

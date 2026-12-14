@@ -56,7 +56,7 @@ def _from_settings() -> str | None:
         from ekran.config import Settings
 
         return Settings.load().language
-    except Exception:  # ayar dosyası okunamazsa sistem diline düş
+    except (ImportError, AttributeError, OSError, ValueError):  # okunamazsa sistem diline düş
         return None
 
 

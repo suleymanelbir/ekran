@@ -28,39 +28,47 @@ from PySide6.QtWidgets import (
 
 from ekran import autostart, naming, share
 from ekran.config import AUDIO_MODES, GIF_FPS_CHOICES, GIF_WIDTH_CHOICES, Settings
+from ekran.i18n import t
 from ekran.share import SHARE_TARGETS, ShareError
 from ekran.ui import theme
 from ekran.ui.hotkey import parse_hotkey
 from ekran.ui.share import TestJob
 
 AUDIO_LABELS = {
-    "system": "Sistem sesi",
-    "mic": "Mikrofon",
-    "both": "Sistem sesi + mikrofon",
-    "none": "Ses yok",
+    "system": t("Sistem sesi", "System audio"),
+    "mic": t("Mikrofon", "Microphone"),
+    "both": t("Sistem sesi + mikrofon", "System audio + microphone"),
+    "none": t("Ses yok", "No audio"),
 }
-COUNTDOWN_LABELS = {"0": "Yok, hemen başla", "3": "3 saniye", "5": "5 saniye", "10": "10 saniye"}
+COUNTDOWN_LABELS = {
+    "0": t("Yok, hemen başla", "None, start right away"),
+    "3": t("3 saniye", "3 seconds"),
+    "5": t("5 saniye", "5 seconds"),
+    "10": t("10 saniye", "10 seconds"),
+}
 FPS_LABELS = {
-    "auto": "Otomatik (önerilen)",
-    "15": "15 kare/sn (eski bilgisayarlar)",
-    "30": "30 kare/sn",
-    "60": "60 kare/sn (güçlü ekran kartı)",
+    "auto": t("Otomatik (önerilen)", "Automatic (recommended)"),
+    "15": t("15 kare/sn (eski bilgisayarlar)", "15 fps (older computers)"),
+    "30": t("30 kare/sn", "30 fps"),
+    "60": t("60 kare/sn (güçlü ekran kartı)", "60 fps (powerful graphics card)"),
 }
 KEY_LABELS = {
-    "off": "Gösterme",
-    "shortcuts": "Yalnız kısayollar (Ctrl+C, Enter, Esc…)",
-    "all": "Tüm tuşlar",
+    "off": t("Gösterme", "Don't show"),
+    "shortcuts": t("Yalnız kısayollar (Ctrl+C, Enter, Esc…)", "Shortcuts only (Ctrl+C, Enter, Esc…)"),
+    "all": t("Tüm tuşlar", "All keys"),
 }
 KEY_HINTS = {
     "off": "",
-    "shortcuts": "Düz yazılan harfler gösterilmez; parola gibi yazılar videoya girmez.",
-    "all": "Dikkat: yazdığın her şey (parolalar dahil) videoda görünür.",
+    "shortcuts": t("Düz yazılan harfler gösterilmez; parola gibi yazılar videoya girmez.",
+                   "Plain typing isn't shown, so things like passwords stay out of the video."),
+    "all": t("Dikkat: yazdığın her şey (parolalar dahil) videoda görünür.",
+             "Warning: everything you type (including passwords) will appear in the video."),
 }
-QUALITY_LABELS = {"low": "Düşük", "medium": "Orta", "high": "Yüksek"}
+QUALITY_LABELS = {"low": t("Düşük", "Low"), "medium": t("Orta", "Medium"), "high": t("Yüksek", "High")}
 QUALITY_HINTS = {
-    "low": "Küçük dosya; ince yazılar biraz bulanıklaşabilir.",
-    "medium": "Önerilen: net görüntü, makul dosya boyutu.",
-    "high": "En net görüntü; dosya yaklaşık 2 kat büyük.",
+    "low": t("Küçük dosya; ince yazılar biraz bulanıklaşabilir.", "Small file; fine text may look a bit blurry."),
+    "medium": t("Önerilen: net görüntü, makul dosya boyutu.", "Recommended: sharp image, reasonable file size."),
+    "high": t("En net görüntü; dosya yaklaşık 2 kat büyük.", "Sharpest image; file is about twice as large."),
 }
 
 _MOD_ORDER = (
@@ -99,7 +107,7 @@ class HotkeyButton(QPushButton):
 
     def _on_toggled(self, on: bool) -> None:
         if on:
-            self.setText("Tuşlara bas…  (Esc: vazgeç)")
+            self.setText(t("Tuşlara bas…  (Esc: vazgeç)", "Press keys…  (Esc: cancel)"))
             self.grabKeyboard()
         else:
             self.releaseKeyboard()
@@ -121,7 +129,8 @@ class HotkeyButton(QPushButton):
             return  # yalnız değiştirici: tuşun gelmesini bekle
         text = hotkey_from_key(key, e.modifiers())
         if text is None:
-            self.problem.emit("Bu tuş kullanılamaz; harf, rakam ya da F1-F24 seç.")
+            self.problem.emit(t("Bu tuş kullanılamaz; harf, rakam ya da F1-F24 seç.",
+                                 "This key can't be used; choose a letter, digit or F1-F24."))
             return
         try:
             parse_hotkey(text)
@@ -139,7 +148,7 @@ class SettingsDialog(QDialog):
     def __init__(self, settings: Settings, has_mic: bool | None = None, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("settings")
-        self.setWindowTitle("ekran - Ayarlar")
+        self.setWindowTitle(t("ekran - Ayarlar", "ekran - Settings"))
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setStyleSheet(theme.STYLE + theme.checkbox_style())
         self.setMinimumWidth(500)
@@ -151,7 +160,7 @@ class SettingsDialog(QDialog):
         root.setContentsMargins(24, 20, 24, 20)
         root.setSpacing(6)
 
-        title = QLabel("Ayarlar")
+        title = QLabel(t("Ayarlar", "Settings"))
         title.setFont(theme.font(14, bold=True))
         root.addWidget(title)
         root.addSpacing(8)
@@ -163,41 +172,61 @@ class SettingsDialog(QDialog):
         gen.setContentsMargins(0, 14, 0, 0)
         gen.setSpacing(6)
 
+        # dil: iki dilde yazılı, hangi dilde açılırsa açılsın bulunabilsin
+        lrow = QHBoxLayout()
+        lrow.addWidget(QLabel("Dil / Language"))
+        self.language = QComboBox()
+        for key, label in (("auto", t("Windows'un dili", "Windows language")),
+                           ("tr", "Türkçe"), ("en", "English")):
+            self.language.addItem(label, key)
+        self.language.setCurrentIndex(max(0, self.language.findData(self.draft.language)))
+        lrow.addWidget(self.language, 1)
+        gen.addLayout(lrow)
+        lang_hint = QLabel(t("Dil değişikliği uygulama yeniden başlatılınca geçerli olur.",
+                             "Language change takes effect after restarting the app."))
+        lang_hint.setObjectName("dim")
+        lang_hint.setWordWrap(True)
+        gen.addWidget(lang_hint)
+        gen.addSpacing(12)
+
         # kayıt klasörü
-        gen.addWidget(self._section("KAYIT YERİ VE ADI"))
+        gen.addWidget(self._section(t("KAYIT YERİ VE ADI", "SAVE LOCATION AND NAME")))
         row = QHBoxLayout()
         self.folder = QLineEdit(str(self.draft.output_dir))
         self.folder.setReadOnly(True)
         self.folder.setFocusPolicy(Qt.NoFocus)
         self.folder.setToolTip(str(self.draft.output_dir))
-        btn_folder = QPushButton("Değiştir…")
+        btn_folder = QPushButton(t("Değiştir…", "Change…"))
         btn_folder.setIcon(theme.glyph("folder"))
         btn_folder.clicked.connect(self._choose_folder)
         row.addWidget(self.folder, 1)
         row.addWidget(btn_folder)
         gen.addLayout(row)
         nrow = QHBoxLayout()
-        nrow.addWidget(QLabel("Dosya adı"))
+        nrow.addWidget(QLabel(t("Dosya adı", "File name")))
         self.name_template = QLineEdit(self.draft.name_template)
         self.name_template.setMaxLength(120)
         self.name_template.setToolTip(
-            "Kullanılabilen alanlar: {tarih} 2026-12-14, {saat} 10-30-05, {yil}, {ay}, {gun}.\n"
-            "Aynı adda dosya varsa sonuna _2, _3 eklenir.")
+            t("Kullanılabilen alanlar: {tarih} 2026-12-14, {saat} 10-30-05, {yil}, {ay}, {gun}.\n"
+              "Aynı adda dosya varsa sonuna _2, _3 eklenir.",
+              "Available fields: {tarih} 2026-12-14, {saat} 10-30-05, {yil}, {ay}, {gun}.\n"
+              "If a file with the same name exists, _2, _3 is appended."))
         self.name_template.textChanged.connect(self._update_name_preview)
         nrow.addWidget(self.name_template, 1)
         gen.addLayout(nrow)
         self.name_preview = QLabel()
         self.name_preview.setObjectName("dim")
         gen.addWidget(self.name_preview)
-        self.ask_name = QCheckBox("Kayıt bitince ad sor")
-        self.ask_name.setToolTip("Kayıt bitince açılan kartta ad kutusu hazır gelir; Enter kaydeder, Esc geçer.")
+        self.ask_name = QCheckBox(t("Kayıt bitince ad sor", "Ask for a name after recording"))
+        self.ask_name.setToolTip(t("Kayıt bitince açılan kartta ad kutusu hazır gelir; Enter kaydeder, Esc geçer.",
+                                      "The card shown after recording opens with a name box; Enter saves, Esc skips."))
         self.ask_name.setChecked(self.draft.ask_name)
         gen.addWidget(self.ask_name)
         self._update_name_preview()
         gen.addSpacing(12)
 
         # kalite
-        gen.addWidget(self._section("KALİTE"))
+        gen.addWidget(self._section(t("KALİTE", "QUALITY")))
         seg = QHBoxLayout()
         seg.setSpacing(0)
         self.quality_group = QButtonGroup(self)
@@ -219,7 +248,7 @@ class SettingsDialog(QDialog):
         self.quality_hint.setObjectName("dim")
         gen.addWidget(self.quality_hint)
         frow = QHBoxLayout()
-        frow.addWidget(QLabel("Kare hızı"))
+        frow.addWidget(QLabel(t("Kare hızı", "Frame rate")))
         self.fps = QComboBox()
         for key, label in FPS_LABELS.items():
             self.fps.addItem(label, key)
@@ -230,30 +259,32 @@ class SettingsDialog(QDialog):
         grow.addWidget(QLabel("GIF"))
         self.gif_fps = QComboBox()
         for v in GIF_FPS_CHOICES:
-            self.gif_fps.addItem(f"{v} kare/sn", v)
+            self.gif_fps.addItem(t(f"{v} kare/sn", f"{v} fps"), v)
         self.gif_fps.setCurrentIndex(max(0, self.gif_fps.findData(self.draft.gif_fps)))
-        self.gif_fps.setToolTip("Az kare: küçük dosya; çok kare: akıcı ama büyük GIF")
+        self.gif_fps.setToolTip(t("Az kare: küçük dosya; çok kare: akıcı ama büyük GIF",
+                                         "Fewer frames: smaller file; more frames: smoother but larger GIF"))
         self.gif_width = QComboBox()
         for v in GIF_WIDTH_CHOICES:
-            self.gif_width.addItem(f"en fazla {v} px", v)
+            self.gif_width.addItem(t(f"en fazla {v} px", f"up to {v} px"), v)
         self.gif_width.setCurrentIndex(max(0, self.gif_width.findData(self.draft.gif_width)))
-        self.gif_width.setToolTip("GIF genişliği; daha küçük video büyütülmez")
+        self.gif_width.setToolTip(t("GIF genişliği; daha küçük video büyütülmez", "GIF width; smaller videos aren't enlarged"))
         grow.addWidget(self.gif_fps, 1)
         grow.addWidget(self.gif_width, 1)
         gen.addLayout(grow)
         crow = QHBoxLayout()
-        crow.addWidget(QLabel("Geri sayım"))
+        crow.addWidget(QLabel(t("Geri sayım", "Countdown")))
         self.countdown = QComboBox()
         for key, label in COUNTDOWN_LABELS.items():
             self.countdown.addItem(label, key)
         self.countdown.setCurrentIndex(max(0, self.countdown.findData(self.draft.countdown)))
-        self.countdown.setToolTip("Kayıt başlamadan önce ekranda 3-2-1; tıklamak ya da kısayol iptal eder.")
+        self.countdown.setToolTip(t("Kayıt başlamadan önce ekranda 3-2-1; tıklamak ya da kısayol iptal eder.",
+                                        "Shows 3-2-1 on screen before recording; click or press the shortcut to cancel."))
         crow.addWidget(self.countdown, 1)
         gen.addLayout(crow)
         gen.addSpacing(12)
 
         # kısayollar
-        gen.addWidget(self._section("KISAYOLLAR"))
+        gen.addWidget(self._section(t("KISAYOLLAR", "SHORTCUTS")))
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(8)
@@ -263,11 +294,11 @@ class SettingsDialog(QDialog):
         self.hk_shot = HotkeyButton(self.draft.shot_hotkey)
         self.hk_pause = HotkeyButton(self.draft.pause_hotkey)
         for i, (label, btn) in enumerate(
-            (("Tam ekran kaydı başlat / durdur", self.hk_full),
-             ("Alan seçip kaydet", self.hk_region),
-             ("Pencere seçip kaydet", self.hk_window),
-             ("Ekran görüntüsü al (alan seç)", self.hk_shot),
-             ("Kaydı duraklat / sürdür", self.hk_pause))
+            ((t("Tam ekran kaydı başlat / durdur", "Start / stop full-screen recording"), self.hk_full),
+             (t("Alan seçip kaydet", "Select an area and record"), self.hk_region),
+             (t("Pencere seçip kaydet", "Select a window and record"), self.hk_window),
+             (t("Ekran görüntüsü al (alan seç)", "Take a screenshot (select area)"), self.hk_shot),
+             (t("Kaydı duraklat / sürdür", "Pause / resume recording"), self.hk_pause))
         ):
             grid.addWidget(QLabel(label), i, 0)
             grid.addWidget(btn, i, 1)
@@ -279,21 +310,21 @@ class SettingsDialog(QDialog):
         gen.addSpacing(12)
 
         # ses
-        gen.addWidget(self._section("SES"))
+        gen.addWidget(self._section(t("SES", "AUDIO")))
         self.audio = QComboBox()
         for mode in ("system", "mic", "both", "none"):
             label = AUDIO_LABELS[mode]
             if has_mic is False and mode in ("mic", "both"):
-                label += "  (mikrofon bulunamadı)"
+                label += t("  (mikrofon bulunamadı)", "  (no microphone found)")
             self.audio.addItem(label, mode)
         self.audio.setCurrentIndex(self.audio.findData(self.draft.audio))
         gen.addWidget(self.audio)
         gen.addSpacing(12)
 
         # tuş ve tıklama gösterimi
-        gen.addWidget(self._section("KAYITTA GÖSTER"))
+        gen.addWidget(self._section(t("KAYITTA GÖSTER", "SHOW IN RECORDING")))
         krow = QHBoxLayout()
-        krow.addWidget(QLabel("Tuşlar"))
+        krow.addWidget(QLabel(t("Tuşlar", "Keys")))
         self.show_keys = QComboBox()
         for mode, label in KEY_LABELS.items():
             self.show_keys.addItem(label, mode)
@@ -305,26 +336,29 @@ class SettingsDialog(QDialog):
         self.key_hint.setObjectName("dim")
         self.key_hint.setWordWrap(True)
         gen.addWidget(self.key_hint)
-        self.show_clicks = QCheckBox("Fare tıklamalarını göster")
+        self.show_clicks = QCheckBox(t("Fare tıklamalarını göster", "Show mouse clicks"))
         self.show_clicks.setChecked(self.draft.show_clicks)
         gen.addWidget(self.show_clicks)
-        self.show_cursor = QCheckBox("Fare imlecini göster")
+        self.show_cursor = QCheckBox(t("Fare imlecini göster", "Show mouse cursor"))
         self.show_cursor.setChecked(self.draft.show_cursor)
         gen.addWidget(self.show_cursor)
         gen.addSpacing(12)
 
         # başlangıç
-        gen.addWidget(self._section("BAŞLANGIÇ"))
-        self.autostart = QCheckBox("Windows açılınca başlat")
+        gen.addWidget(self._section(t("BAŞLANGIÇ", "STARTUP")))
+        self.autostart = QCheckBox(t("Windows açılınca başlat", "Start with Windows"))
         self.autostart.setChecked(autostart.is_enabled())
         if not autostart.available():
             self.autostart.setEnabled(False)
-            self.autostart.setToolTip("Yalnız kurulu ya da taşınabilir pakette (ekran.exe) kullanılabilir.")
+            self.autostart.setToolTip(t("Yalnız kurulu ya da taşınabilir pakette (ekran.exe) kullanılabilir.",
+                                          "Only available in the installed or portable package (ekran.exe)."))
         gen.addWidget(self.autostart)
-        self.update_check = QCheckBox("Yeni sürüm çıkınca haber ver")
+        self.update_check = QCheckBox(t("Yeni sürüm çıkınca haber ver", "Notify me when a new version is out"))
         self.update_check.setToolTip(
-            "Günde en fazla bir kez GitHub'a son sürümün numarasını sorar; başka hiçbir bilgi gönderilmez. "
-            "Uygulama kendini güncellemez, yalnız indirme sayfasını gösterir.")
+            t("Günde en fazla bir kez GitHub'a son sürümün numarasını sorar; başka hiçbir bilgi gönderilmez. "
+              "Uygulama kendini güncellemez, yalnız indirme sayfasını gösterir.",
+              "Asks GitHub for the latest version number at most once a day; nothing else is sent. "
+              "The app doesn't update itself, it only shows the download page."))
         self.update_check.setChecked(self.draft.update_check)
         gen.addWidget(self.update_check)
         self._update_key_hint()
@@ -343,8 +377,8 @@ class SettingsDialog(QDialog):
         room = screen.availableGeometry().height() - 260 if screen else 600
         scroll.setMinimumHeight(max(300, min(general.sizeHint().height(), room)))
         self.general_scroll = scroll
-        self.tabs.addTab(scroll, "Genel")
-        self.tabs.addTab(self._share_page(), "Paylaşım")
+        self.tabs.addTab(scroll, t("Genel", "General"))
+        self.tabs.addTab(self._share_page(), t("Paylaşım", "Sharing"))
         root.addWidget(self.tabs)
 
         root.addSpacing(10)
@@ -355,9 +389,9 @@ class SettingsDialog(QDialog):
 
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        cancel = QPushButton("İptal")
+        cancel = QPushButton(t("İptal", "Cancel"))
         cancel.clicked.connect(self.reject)
-        self.save_btn = QPushButton("Kaydet")
+        self.save_btn = QPushButton(t("Kaydet", "Save"))
         self.save_btn.setObjectName("primary")
         self.save_btn.setDefault(True)
         self.save_btn.clicked.connect(self._save)
@@ -370,21 +404,23 @@ class SettingsDialog(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 14, 0, 0)
         lay.setSpacing(6)
-        intro = QLabel("Kayıt bittiğinde videoyu bir yere gönder. Varsayılan kapalı; "
-                       "açmadıkça hiçbir şey gönderilmez.")
+        intro = QLabel(t("Kayıt bittiğinde videoyu bir yere gönder. Varsayılan kapalı; "
+                         "açmadıkça hiçbir şey gönderilmez.",
+                         "Send the video somewhere when recording ends. Off by default; "
+                         "nothing is sent unless you turn it on."))
         intro.setObjectName("dim")
         intro.setWordWrap(True)
         lay.addWidget(intro)
         lay.addSpacing(6)
 
-        self.share_enabled = QCheckBox("Paylaşımı aç")
+        self.share_enabled = QCheckBox(t("Paylaşımı aç", "Enable sharing"))
         self.share_enabled.setChecked(self.draft.share_enabled)
         self.share_enabled.toggled.connect(self._update_share_state)
         lay.addWidget(self.share_enabled)
         lay.addSpacing(6)
 
         trow = QHBoxLayout()
-        trow.addWidget(QLabel("Hedef"))
+        trow.addWidget(QLabel(t("Hedef", "Destination")))
         self.share_target = QComboBox()
         for key, label in SHARE_TARGETS.items():
             self.share_target.addItem(label, key)
@@ -400,16 +436,17 @@ class SettingsDialog(QDialog):
         self.share_target.currentIndexChanged.connect(self._on_target_changed)
         lay.addWidget(self.share_stack)
 
-        self.share_auto = QCheckBox("Kayıt bitince sormadan gönder")
+        self.share_auto = QCheckBox(t("Kayıt bitince sormadan gönder", "Send automatically after recording"))
         self.share_auto.setChecked(self.draft.share_auto)
-        self.share_auto.setToolTip("Kapalıyken bitti bildiriminde Gönder düğmesi çıkar.")
+        self.share_auto.setToolTip(t("Kapalıyken bitti bildiriminde Gönder düğmesi çıkar.",
+                                         "When off, the finished notification shows a Send button."))
         lay.addWidget(self.share_auto)
         lay.addSpacing(6)
 
         row = QHBoxLayout()
-        self.test_btn = QPushButton("Bağlantıyı dene")
+        self.test_btn = QPushButton(t("Bağlantıyı dene", "Test connection"))
         self.test_btn.setIcon(theme.glyph("send"))
-        self.test_btn.setToolTip("Hiçbir dosya yazmadan bağlantıyı sınar")
+        self.test_btn.setToolTip(t("Hiçbir dosya yazmadan bağlantıyı sınar", "Tests the connection without writing any file"))
         self.test_btn.clicked.connect(self._test_share)
         row.addWidget(self.test_btn)
         self.test_result = QLabel("")
@@ -417,7 +454,8 @@ class SettingsDialog(QDialog):
         self.test_result.setWordWrap(True)
         row.addWidget(self.test_result, 1)
         lay.addLayout(row)
-        secret = QLabel("Belirteç ve gizli anahtar ayarlar.json dosyasında Windows hesabına bağlı olarak şifreli saklanır.")
+        secret = QLabel(t("Belirteç ve gizli anahtar ayarlar.json dosyasında Windows hesabına bağlı olarak şifreli saklanır.",
+                          "The token and secret key are stored encrypted in ayarlar.json, tied to your Windows account."))
         secret.setObjectName("dim")
         secret.setWordWrap(True)
         lay.addWidget(secret)
@@ -450,11 +488,14 @@ class SettingsDialog(QDialog):
     def _webhook_form(self) -> QWidget:
         w, g = self._form()
         d = self.draft
-        self.webhook_url = self._field(g, 0, "Adres", d.webhook_url, "https://n8n.ornek.com/webhook/ekran")
-        self.webhook_token = self._field(g, 1, "Belirteç", d.webhook_token,
-                                         "isteğe bağlı; tek kelimeyse Bearer eklenir", secret=True)
-        hint = QLabel("Video multipart/form-data ile <b>data</b> alanında gider. Yanıtta "
-                      '{"url": …} dönerse bağlantı bildirimde kopyalanabilir.')
+        self.webhook_url = self._field(g, 0, t("Adres", "URL"), d.webhook_url, t("https://n8n.ornek.com/webhook/ekran", "https://n8n.example.com/webhook/ekran"))
+        self.webhook_token = self._field(g, 1, t("Belirteç", "Token"), d.webhook_token,
+                                         t("isteğe bağlı; tek kelimeyse Bearer eklenir",
+                                           "optional; Bearer is added if it's a single word"), secret=True)
+        hint = QLabel(t("Video multipart/form-data ile <b>data</b> alanında gider. Yanıtta "
+                        '{"url": …} dönerse bağlantı bildirimde kopyalanabilir.',
+                        "The video is sent as multipart/form-data in the <b>data</b> field. If the response "
+                        'returns {"url": …}, the link can be copied from the notification.'))
         hint.setObjectName("dim")
         hint.setWordWrap(True)
         g.addWidget(hint, 2, 0, 1, 2)
@@ -463,29 +504,36 @@ class SettingsDialog(QDialog):
     def _s3_form(self) -> QWidget:
         w, g = self._form()
         d = self.draft
-        self.s3_endpoint = self._field(g, 0, "Uç nokta", d.s3_endpoint, "https://minio.ornek.com")
-        self.s3_bucket = self._field(g, 1, "Kova", d.s3_bucket, "videolar")
-        self.s3_access_key = self._field(g, 2, "Erişim anahtarı", d.s3_access_key)
-        self.s3_secret_key = self._field(g, 3, "Gizli anahtar", d.s3_secret_key, secret=True)
-        self.s3_region = self._field(g, 4, "Bölge", d.s3_region, "us-east-1")
-        self.s3_prefix = self._field(g, 5, "Klasör öneki", d.s3_prefix, "isteğe bağlı, ör. ekran/")
-        self.s3_public_url = self._field(g, 6, "Genel adres", d.s3_public_url,
-                                         "isteğe bağlı; boşsa 7 gün geçerli imzalı bağlantı")
+        self.s3_endpoint = self._field(g, 0, t("Uç nokta", "Endpoint"), d.s3_endpoint, t("https://minio.ornek.com", "https://minio.example.com"))
+        self.s3_bucket = self._field(g, 1, t("Kova", "Bucket"), d.s3_bucket, t("videolar", "videos"))
+        self.s3_access_key = self._field(g, 2, t("Erişim anahtarı", "Access key"), d.s3_access_key)
+        self.s3_secret_key = self._field(g, 3, t("Gizli anahtar", "Secret key"), d.s3_secret_key, secret=True)
+        self.s3_region = self._field(g, 4, t("Bölge", "Region"), d.s3_region, "us-east-1")
+        self.s3_prefix = self._field(g, 5, t("Klasör öneki", "Folder prefix"), d.s3_prefix,
+                                     t("isteğe bağlı, ör. ekran/", "optional, e.g. ekran/"))
+        self.s3_public_url = self._field(g, 6, t("Genel adres", "Public URL"), d.s3_public_url,
+                                         t("isteğe bağlı; boşsa 7 gün geçerli imzalı bağlantı",
+                                           "optional; if empty, a signed link valid for 7 days"))
         return w
 
     def _sftp_form(self) -> QWidget:
         w, g = self._form()
         d = self.draft
-        self.sftp_host = self._field(g, 0, "Sunucu", d.sftp_host, "sunucu.ornek.com")
+        self.sftp_host = self._field(g, 0, t("Sunucu", "Host"), d.sftp_host, t("sunucu.ornek.com", "server.example.com"))
         self.sftp_port = self._field(g, 1, "Port", d.sftp_port, "22")
-        self.sftp_user = self._field(g, 2, "Kullanıcı", d.sftp_user)
-        self.sftp_dir = self._field(g, 3, "Uzak klasör", d.sftp_dir, "isteğe bağlı, ör. /srv/videolar")
-        self.sftp_key = self._field(g, 4, "Özel anahtar", d.sftp_key,
-                                    "isteğe bağlı; boşsa ssh-agent / ~/.ssh anahtarları")
-        self.sftp_public_url = self._field(g, 5, "Genel adres", d.sftp_public_url,
-                                           "isteğe bağlı, ör. https://ornek.com/videolar")
-        hint = QLabel("Windows'un OpenSSH istemcisi (scp) kullanılır. Yalnız anahtarla giriş: "
-                      "parola sorulmaz ve saklanmaz.")
+        self.sftp_user = self._field(g, 2, t("Kullanıcı", "User"), d.sftp_user)
+        self.sftp_dir = self._field(g, 3, t("Uzak klasör", "Remote folder"), d.sftp_dir,
+                                    t("isteğe bağlı, ör. /srv/videolar", "optional, e.g. /srv/videolar"))
+        self.sftp_key = self._field(g, 4, t("Özel anahtar", "Private key"), d.sftp_key,
+                                    t("isteğe bağlı; boşsa ssh-agent / ~/.ssh anahtarları",
+                                      "optional; if empty, ssh-agent / ~/.ssh keys"))
+        self.sftp_public_url = self._field(g, 5, t("Genel adres", "Public URL"), d.sftp_public_url,
+                                           t("isteğe bağlı, ör. https://ornek.com/videolar",
+                                             "optional, e.g. https://example.com/videos"))
+        hint = QLabel(t("Windows'un OpenSSH istemcisi (scp) kullanılır. Yalnız anahtarla giriş: "
+                        "parola sorulmaz ve saklanmaz.",
+                        "Uses the Windows OpenSSH client (scp). Key-based login only: "
+                        "no password is asked for or stored."))
         hint.setObjectName("dim")
         hint.setWordWrap(True)
         g.addWidget(hint, 6, 0, 1, 2)
@@ -537,7 +585,7 @@ class SettingsDialog(QDialog):
         except ShareError as e:
             self._set_test_result(str(e), ok=False)
             return
-        self._set_test_result("Deneniyor…", ok=None)
+        self._set_test_result(t("Deneniyor…", "Testing…"), ok=None)
         job = self._test_job = TestJob(draft)
         job.done.connect(lambda text: self._on_test_done(text, True))
         job.failed.connect(lambda m: self._on_test_done(m, False))
@@ -573,7 +621,7 @@ class SettingsDialog(QDialog):
         self.key_hint.setVisible(bool(KEY_HINTS.get(mode)))
 
     def _choose_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Kayıt klasörünü seç", self.folder.text())
+        folder = QFileDialog.getExistingDirectory(self, t("Kayıt klasörünü seç", "Choose recordings folder"), self.folder.text())
         if folder:
             self.folder.setText(str(Path(folder)))
             self.folder.setToolTip(str(Path(folder)))
@@ -598,8 +646,8 @@ class SettingsDialog(QDialog):
             self.name_preview.setStyleSheet(f"color: {theme.RECORD};")
         else:
             self.name_preview.setText(
-                "Örnek: " + naming.stem_for(self.name_template.text()) + ".mp4"
-                "   ·   alanlar: {tarih} {saat} {yil} {ay} {gun}")
+                t("Örnek: ", "Example: ") + naming.stem_for(self.name_template.text()) + ".mp4"
+                + t("   ·   alanlar: {tarih} {saat} {yil} {ay} {gun}", "   ·   fields: {tarih} {saat} {yil} {ay} {gun}"))
             self.name_preview.setStyleSheet("")
 
     def _validate(self) -> bool:
@@ -610,7 +658,7 @@ class SettingsDialog(QDialog):
             return False
         keys = [b.value.lower() for b in self.hotkey_buttons]
         if len(set(keys)) != len(keys):
-            self.error.setText("Kısayollar birbirinden farklı olmalı.")
+            self.error.setText(t("Kısayollar birbirinden farklı olmalı.", "Shortcuts must all be different."))
             return False
         if self.share_enabled.isChecked():
             try:
@@ -652,6 +700,7 @@ class SettingsDialog(QDialog):
             countdown=self.countdown.currentData() or "0",
             gif_fps=self.gif_fps.currentData() or "10",
             gif_width=self.gif_width.currentData() or "960",
+            language=self.language.currentData() or "auto",
         )
         self.autostart_wanted = self.autostart.isChecked() if self.autostart.isEnabled() else None
         self.accept()

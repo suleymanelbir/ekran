@@ -32,7 +32,7 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
   Gizli anahtarlar diskte DPAPI ile şifreli. Tuş gösterimi düz yazılan harfleri göstermez, parolalar videoya girmez.
 - **İşlemciyi yormaz.** Görüntü ekran kartından alınır (Desktop Duplication); NVIDIA NVENC, Intel Quick Sync
   ve AMD AMF kodlayıcıları kendiliğinden kullanılır, yoksa x264.
-- **Türkçe arayüz, MIT lisans.**
+- **Türkçe ve İngilizce arayüz, MIT lisans.** Dil Windows'un diline göre seçilir; Ayarlar'dan değiştirilebilir.
 
 ## Özellikler
 
@@ -172,8 +172,9 @@ Paketi kendin üretmek için: [installer/README.md](installer/README.md). README
 - [x] GIF, bulanıklaştırma, tuş / tıklama gösterimi, kırpma, duraklat / sürdür, ekran görüntüsü
 - [ ] Kayıtta köşede kamera görüntüsü
 - [ ] Kayıt sırasında ekrana çizim (ok, kutu, kalem)
+- [x] İngilizce arayüz, yeni sürüm bildirimi
 - [ ] Kod imzalama (SmartScreen uyarısı olmadan kurulum)
-- [ ] winget / Scoop paketi
+- [ ] winget paketi (manifest hazır: [packaging/winget](packaging/winget)), Scoop
 - [ ] Linux (x11grab / PipeWire): katkıya açık
 
 Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneriler için
@@ -191,7 +192,8 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
 - No telemetry, no account, no watermark. Secrets are encrypted at rest with DPAPI. The only network calls are
   uploads you configure and an optional once-a-day check of the latest version number on GitHub.
 
-The interface is in Turkish; issues and pull requests in English are welcome.
+The interface is available in **English and Turkish** (follows the Windows display language; switch it in
+Settings → General → Language). Issues and pull requests in English are welcome.
 [Download the latest release](https://github.com/suleymanelbir/ekran/releases/latest).
 
 ## Lisans

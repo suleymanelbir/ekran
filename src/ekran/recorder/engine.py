@@ -30,6 +30,7 @@ from pathlib import Path
 
 from ekran.config import Settings
 from ekran.ffmpeg import find_ffmpeg
+from ekran.i18n import t
 from ekran.recorder import audio as audio_mod
 from ekran.recorder import probe
 from ekran.recorder.probe import Monitor
@@ -75,7 +76,8 @@ class Region:
     def parse(cls, text: str) -> Region:
         parts = [int(p) for p in text.replace(" ", "").split(",")]
         if len(parts) != 4 or parts[2] <= 0 or parts[3] <= 0:
-            raise ValueError("Alan biçimi: x,y,genişlik,yükseklik (ör. 0,0,1280,720)")
+            raise ValueError(t("Alan biçimi: x,y,genişlik,yükseklik (ör. 0,0,1280,720)",
+                               "Area format: x,y,width,height (e.g. 0,0,1280,720)"))
         return cls(*parts)
 
 
@@ -293,11 +295,12 @@ class Recorder:
     def __init__(self, opts: RecordOptions | None = None, ffmpeg: Path | None = None):
         self.opts = opts or RecordOptions()
         if self.opts.backend not in BACKENDS:
-            raise RecorderError(f"Bilinmeyen yakalama yöntemi: {self.opts.backend}")
+            raise RecorderError(t(f"Bilinmeyen yakalama yöntemi: {self.opts.backend}",
+                                   f"Unknown capture method: {self.opts.backend}"))
         self.ffmpeg = ffmpeg or find_ffmpeg()
         self.output = self.opts.output or default_output()
         if self.opts.audio not in audio_mod.AUDIO_MODES:
-            raise RecorderError(f"Bilinmeyen ses seçeneği: {self.opts.audio}")
+            raise RecorderError(t(f"Bilinmeyen ses seçeneği: {self.opts.audio}", f"Unknown audio option: {self.opts.audio}"))
         self.warnings: list[str] = []
         self.monitor: Monitor | None = None
         self.plan = self._with_audio(self._plan())
@@ -319,7 +322,8 @@ class Recorder:
         if o.monitor is not None:
             if not 0 <= o.monitor < len(monitors):
                 raise RecorderError(
-                    f"Monitör {o.monitor} yok; {len(monitors)} monitör bulundu (0-{len(monitors) - 1})."
+                    t(f"Monitör {o.monitor} yok; {len(monitors)} monitör bulundu (0-{len(monitors) - 1}).",
+                      f"No monitor {o.monitor}; found {len(monitors)} monitors (0-{len(monitors) - 1}).")
                 )
             return monitors[o.monitor]
         if o.region:
@@ -346,8 +350,9 @@ class Recorder:
 
         if mon is None:
             if o.region is None:
-                raise RecorderError("Monitör bulunamadı.")
-            msg = "Alan tek bir monitörün içinde değil; gdigrab kullanılıyor."
+                raise RecorderError(t("Monitör bulunamadı.", "No monitor found."))
+            msg = t("Alan tek bir monitörün içinde değil; gdigrab kullanılıyor.",
+                    "Area is not inside a single monitor; using gdigrab.")
             if o.backend == "ddagrab":
                 raise RecorderError(msg)
             self.warnings.append(msg)
@@ -373,13 +378,17 @@ class Recorder:
                 output=mon.output,
             )
         if o.backend == "ddagrab":
-            raise RecorderError(f"ddagrab açılamadı ({mon.adapter_name}): {err}")
+            raise RecorderError(t(f"ddagrab açılamadı ({mon.adapter_name}): {err}",
+                                   f"ddagrab could not start ({mon.adapter_name}): {err}"))
         plan = self._gdigrab(desktop)
-        self.warnings.append(
+        self.warnings.append(t(
             f"ddagrab bu monitörün ekran kartında açılamadı ({mon.adapter_name}: {err}). "
             f"gdigrab'a geçildi; akıcı kalsın diye {plan.fps} kare/sn kaydediliyor. "
-            "Olası sebep: Uzak Masaüstü ya da Direct3D 11 desteklemeyen ekran kartı."
-        )
+            "Olası sebep: Uzak Masaüstü ya da Direct3D 11 desteklemeyen ekran kartı.",
+            f"ddagrab could not start on this monitor's graphics card ({mon.adapter_name}: {err}). "
+            f"Switched to gdigrab; recording at {plan.fps} fps to keep it smooth. "
+            "Likely cause: Remote Desktop or a graphics card without Direct3D 11 support.",
+        ))
         return plan
 
     def _with_audio(self, plan: CapturePlan) -> CapturePlan:
@@ -393,13 +402,15 @@ class Recorder:
                 changes.update(system_audio=True, audio_rate=dev.rate,
                                audio_channels=dev.channels, pipe_path=audio_mod.new_pipe_path())
             else:
-                self.warnings.append("Hoparlör bulunamadı; sistem sesi kaydedilmeyecek.")
+                self.warnings.append(t("Hoparlör bulunamadı; sistem sesi kaydedilmeyecek.",
+                                       "No speaker found; system audio won't be recorded."))
         if want_mic:
             mic = self.opts.mic_device or audio_mod.pick_mic(str(self.ffmpeg))
             if mic:
                 changes["mic"] = mic
             else:
-                self.warnings.append("Mikrofon bulunamadı; mikrofon kaydedilmeyecek.")
+                self.warnings.append(t("Mikrofon bulunamadı; mikrofon kaydedilmeyecek.",
+                                       "No microphone found; microphone won't be recorded."))
         return dataclasses.replace(plan, **changes) if changes else plan
 
     def _encoder(self) -> str:
@@ -407,9 +418,10 @@ class Recorder:
             return self.opts.encoder
         enc = probe.pick_encoder(self.ffmpeg)
         if enc == probe.SW_ENCODER:
-            msg = (
+            msg = t(
                 "Donanım kodlayıcı (NVENC/QSV/AMF) bulunamadı; libx264 kullanılıyor "
-                "(işlemci kullanımı daha yüksek)."
+                "(işlemci kullanımı daha yüksek).",
+                "No hardware encoder (NVENC/QSV/AMF) found; using libx264 (higher CPU usage).",
             )
             if msg not in self.warnings:
                 self.warnings.append(msg)
@@ -426,13 +438,14 @@ class Recorder:
 
     def start(self) -> None:
         if self.running:
-            raise RecorderError("Kayıt zaten sürüyor.")
+            raise RecorderError(t("Kayıt zaten sürüyor.", "Recording is already running."))
         self.output.parent.mkdir(parents=True, exist_ok=True)
         p = self.plan
         if p.system_audio:
             dev = audio_mod.loopback_device()
             if dev is None:
-                raise RecorderError("Hoparlör bulunamadı; sistem sesi kaydedilemiyor.")
+                raise RecorderError(t("Hoparlör bulunamadı; sistem sesi kaydedilemiyor.",
+                                       "No speaker found; system audio can't be recorded."))
             # Kanal FFmpeg başlamadan var olmalı; FFmpeg onu dosya gibi açar
             self._loopback = audio_mod.LoopbackStream(dev, p.pipe_path or "")
             self._loopback.open()
@@ -510,7 +523,8 @@ class Recorder:
         if self._loopback:
             self._loopback.close()
             if self._loopback.error:
-                self.warnings.append(f"Sistem sesi kaydında sorun: {self._loopback.error}")
+                self.warnings.append(t(f"Sistem sesi kaydında sorun: {self._loopback.error}",
+                                       f"Problem recording system audio: {self._loopback.error}"))
 
     def stop(self, timeout: float = 15) -> RecordResult:
         """Kaydı düzgünce bitir: FFmpeg'e 'q' gönder ki MP4 dosyası kapansın."""
@@ -522,7 +536,7 @@ class Recorder:
 
     def wait(self, timeout: float | None = None) -> RecordResult:
         if not self._proc:
-            raise RecorderError("Kayıt başlatılmadı.")
+            raise RecorderError(t("Kayıt başlatılmadı.", "Recording was not started."))
         try:
             self._proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -551,5 +565,6 @@ class Recorder:
         )
         if result.returncode != 0 or not self.output.is_file():
             tail = "\n".join(log.strip().splitlines()[-8:])
-            raise RecorderError(f"FFmpeg hata verdi (kod {result.returncode}):\n{tail}")
+            raise RecorderError(t(f"FFmpeg hata verdi (kod {result.returncode}):\n{tail}",
+                                   f"FFmpeg failed (code {result.returncode}):\n{tail}"))
         return result

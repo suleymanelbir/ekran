@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, Signal
 
 from ekran import share
 from ekran.config import Settings
+from ekran.i18n import t
 from ekran.share.webhook import ShareError
 from ekran.ui.jobs import keep_alive
 
@@ -60,7 +61,7 @@ class ShareJob(QObject):
         except Exception as e:  # beklenmeyen: arayüz takılı kalmasın
             log.exception("Paylaşımda beklenmeyen hata")
             self.running = False
-            self.failed.emit(f"Beklenmeyen hata: {e}")
+            self.failed.emit(t(f"Beklenmeyen hata: {e}", f"Unexpected error: {e}"))
             return
         self.running = False
         self.done.emit(result)
@@ -88,6 +89,6 @@ class TestJob(QObject):
             return
         except Exception as e:
             log.exception("Bağlantı denemesinde beklenmeyen hata")
-            self.failed.emit(f"Beklenmeyen hata: {e}")
+            self.failed.emit(t(f"Beklenmeyen hata: {e}", f"Unexpected error: {e}"))
             return
         self.done.emit(text)

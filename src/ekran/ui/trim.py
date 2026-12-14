@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from ekran import convert
 from ekran.ffmpeg import FFmpegNotFound
+from ekran.i18n import t
 from ekran.ui import theme
 from ekran.ui.jobs import BackgroundJob
 
@@ -140,7 +141,7 @@ class FrameView(QLabel):
     """Kareyi oranını koruyarak gösterir."""
 
     def __init__(self):
-        super().__init__("Kare yükleniyor…")
+        super().__init__(t("Kare yükleniyor…", "Loading frame…"))
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumSize(480, 270)
         self.setStyleSheet(f"background: #111214; color: {theme.TEXT_DIM}; border-radius: 8px;")
@@ -169,13 +170,13 @@ class TrimDialog(QDialog):
         self.path = Path(path)
         self.crf = crf
         self.setObjectName("settings")
-        self.setWindowTitle(f"ekran - Kırp: {self.path.name}")
+        self.setWindowTitle(t(f"ekran - Kırp: {self.path.name}", f"ekran - Trim: {self.path.name}"))
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setStyleSheet(theme.STYLE + theme.checkbox_style())
         self.info = convert.probe(self.path)
         self.duration = self.info.duration or 0.0
         if self.duration < convert.MIN_TRIM * 2:
-            raise convert.ConvertError("Video kırpmak için çok kısa.")
+            raise convert.ConvertError(t("Video kırpmak için çok kısa.", "The video is too short to trim."))
         self._job: BackgroundJob | None = None
         self._frame_job: BackgroundJob | None = None
         self._frame_wanted: float | None = None
@@ -183,11 +184,13 @@ class TrimDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 16, 20, 16)
         root.setSpacing(8)
-        title = QLabel("Baştan ve sondan kes")
+        title = QLabel(t("Baştan ve sondan kes", "Trim the start and end"))
         title.setFont(theme.font(13, bold=True))
         root.addWidget(title)
-        hint = QLabel("Tutamaçları sürükle; ←/→ onda bir saniye, Shift ile bir saniye kaydırır. "
-                      "Önizlemede sürüklediğin tutamacın karesi görünür.")
+        hint = QLabel(t("Tutamaçları sürükle; ←/→ onda bir saniye, Shift ile bir saniye kaydırır. "
+                        "Önizlemede sürüklediğin tutamacın karesi görünür.",
+                        "Drag the handles; ←/→ move by a tenth of a second, with Shift by one second. "
+                        "The preview shows the frame at the handle you are dragging."))
         hint.setObjectName("dim")
         hint.setWordWrap(True)
         root.addWidget(hint)
@@ -211,7 +214,8 @@ class TrimDialog(QDialog):
         trow.addWidget(self.end_label)
         root.addLayout(trow)
 
-        self.recycle = QCheckBox("Kaydettikten sonra orijinali Geri Dönüşüm Kutusu'na taşı")
+        self.recycle = QCheckBox(t("Kaydettikten sonra orijinali Geri Dönüşüm Kutusu'na taşı",
+                                     "Move the original to the Recycle Bin after saving"))
         root.addWidget(self.recycle)
 
         brow = QHBoxLayout()
@@ -219,9 +223,9 @@ class TrimDialog(QDialog):
         self.status.setObjectName("dim")
         self.status.setWordWrap(True)
         brow.addWidget(self.status, 1)
-        self.cancel_btn = QPushButton("İptal")
+        self.cancel_btn = QPushButton(t("İptal", "Cancel"))
         self.cancel_btn.clicked.connect(self.reject)
-        self.save_btn = QPushButton("Kırp ve kaydet")
+        self.save_btn = QPushButton(t("Kırp ve kaydet", "Trim and save"))
         self.save_btn.setObjectName("primary")
         self.save_btn.clicked.connect(self.save)
         brow.addWidget(self.cancel_btn)
@@ -256,15 +260,16 @@ class TrimDialog(QDialog):
         return self.bar.start == 0 and self.bar.end >= self.bar.maximum
 
     def _update_labels(self) -> None:
-        self.start_label.setText("Başlangıç  " + format_precise(self.start))
-        self.end_label.setText("Bitiş  " + format_precise(self.end))
+        self.start_label.setText(t("Başlangıç  ", "Start  ") + format_precise(self.start))
+        self.end_label.setText(t("Bitiş  ", "End  ") + format_precise(self.end))
         cut = self.duration - (self.end - self.start)
         self.length_label.setText(
-            f"Kalan {format_precise(self.end - self.start)} · kesilen {format_precise(cut)}")
+            t(f"Kalan {format_precise(self.end - self.start)} · kesilen {format_precise(cut)}",
+              f"Kept {format_precise(self.end - self.start)} · cut {format_precise(cut)}"))
         if self._job is None:
             self.save_btn.setEnabled(not self.whole)
             self.status.setStyleSheet("")
-            self.status.setText("Başı ya da sonu seç." if self.whole else "")
+            self.status.setText(t("Başı ya da sonu seç.", "Move the start or end.") if self.whole else "")
 
     def _on_range(self, _which: int) -> None:
         self._update_labels()
@@ -320,13 +325,13 @@ class TrimDialog(QDialog):
             return out, note, end - start
 
         job = self._job = BackgroundJob(work, expected=_ERRORS)
-        job.progress.connect(lambda pct: self.status.setText(f"Kırpılıyor… %{pct}"))
+        job.progress.connect(lambda pct: self.status.setText(t(f"Kırpılıyor… %{pct}", f"Trimming… {pct}%")))
         job.done.connect(self._on_saved)
         job.failed.connect(self._on_failed)
         for w in (self.bar, self.recycle, self.save_btn):
             w.setEnabled(False)
         self.status.setStyleSheet("")
-        self.status.setText("Kırpılıyor… %0")
+        self.status.setText(t("Kırpılıyor… %0", "Trimming… 0%"))
         job.start()
 
     def _on_saved(self, result) -> None:
@@ -343,7 +348,7 @@ class TrimDialog(QDialog):
             w.setEnabled(True)
         self._update_labels()
         self.status.setStyleSheet("color: #ff8a8b;")
-        self.status.setText("Olmadı: " + message)
+        self.status.setText(t("Olmadı: ", "Failed: ") + message)
 
     def reject(self) -> None:
         if self._job is not None:

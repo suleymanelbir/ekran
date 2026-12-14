@@ -19,6 +19,7 @@ from PySide6.QtCore import QObject, QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPen, QRegion
 from PySide6.QtWidgets import QWidget
 
+from ekran.i18n import t
 from ekran.recorder import Region
 from ekran.ui import theme
 
@@ -204,7 +205,8 @@ class WindowShade(QWidget):
             r = self.hover.rect
             self._label(p, f"{title}   ·   {r.width} × {r.height}", visible.topLeft() + QPoint(8, 8))
         else:
-            text = "Kaydedilecek pencereye tıkla   ·   Boş yer: tüm ekran   ·   Esc: iptal"
+            text = t("Kaydedilecek pencereye tıkla   ·   Boş yer: tüm ekran   ·   Esc: iptal",
+                     "Click the window to record   ·   Empty area: full screen   ·   Esc: cancel")
             fm = p.fontMetrics()
             self._label(p, text, QPoint((self.width() - fm.horizontalAdvance(text)) // 2 - 14, 40))
         p.end()

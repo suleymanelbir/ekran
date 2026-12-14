@@ -10,6 +10,7 @@ import time
 from ekran import __version__
 from ekran.config import Settings
 from ekran.ffmpeg import FFmpegNotFound, find_ffmpeg, version
+from ekran.i18n import t
 
 
 def cmd_doctor(_: argparse.Namespace) -> int:
@@ -22,46 +23,51 @@ def cmd_doctor(_: argparse.Namespace) -> int:
         print(f"FFmpeg: {exe}")
         print(f"        {version(exe)}")
     except FFmpegNotFound as e:
-        print(f"FFmpeg: YOK - {e}")
+        print(t(f"FFmpeg: YOK - {e}", f"FFmpeg: MISSING - {e}"))
         ok = False
     try:
         import PySide6
 
         print(f"PySide6 {PySide6.__version__}")
     except ImportError:
-        print("PySide6: YOK")
+        print(t("PySide6: YOK", "PySide6: MISSING"))
         ok = False
-    print(f"Kayıt klasörü: {Settings().output_dir}")
+    print(t(f"Kayıt klasörü: {Settings().output_dir}", f"Recordings folder: {Settings().output_dir}"))
 
     from ekran.recorder import probe
 
-    print("Monitörler:")
+    print(t("Monitörler:", "Monitors:"))
     for m in probe.list_monitors():
         if exe:
             err = probe.ddagrab_error(str(exe), m.adapter, m.output)
-            dda = "ddagrab çalışıyor" if err is None else f"ddagrab YOK ({err})"
+            dda = (t("ddagrab çalışıyor", "ddagrab works") if err is None
+                   else t(f"ddagrab YOK ({err})", f"ddagrab MISSING ({err})"))
         else:
             dda = "?"
-        tag = " (birincil)" if m.primary else ""
-        print(
+        tag = t(" (birincil)", " (primary)") if m.primary else ""
+        print(t(
             f"  [{m.index}] {m.width}x{m.height} @ {m.x},{m.y}{tag} - "
-            f"kart {m.adapter}: {m.adapter_name} - {dda}"
-        )
+            f"kart {m.adapter}: {m.adapter_name} - {dda}",
+            f"  [{m.index}] {m.width}x{m.height} @ {m.x},{m.y}{tag} - "
+            f"adapter {m.adapter}: {m.adapter_name} - {dda}",
+        ))
     if exe:
-        print(f"Kodlayıcı: {probe.pick_encoder(exe)}")
+        print(t(f"Kodlayıcı: {probe.pick_encoder(exe)}", f"Encoder: {probe.pick_encoder(exe)}"))
 
     from ekran.recorder import audio
 
     lb = audio.loopback_device()
-    print(f"Sistem sesi: {lb.name} ({lb.rate} Hz, {lb.channels} kanal)" if lb else "Sistem sesi: YOK")
+    print(t(f"Sistem sesi: {lb.name} ({lb.rate} Hz, {lb.channels} kanal)",
+            f"System audio: {lb.name} ({lb.rate} Hz, {lb.channels} channels)") if lb
+          else t("Sistem sesi: YOK", "System audio: MISSING"))
     mics = audio.dshow_audio_devices(str(exe)) if exe else ()
     if mics:
         chosen = audio.pick_mic(str(exe))
-        print("Mikrofonlar:")
+        print(t("Mikrofonlar:", "Microphones:"))
         for m in mics:
             print(f"  {'*' if m == chosen else ' '} {m}")
     else:
-        print("Mikrofon: YOK")
+        print(t("Mikrofon: YOK", "Microphone: MISSING"))
     return 0 if ok else 1
 
 
@@ -82,11 +88,12 @@ def _window_title(text: str) -> str | None:
         return text
     found = resolve_window(text, titles)
     if found is None:
-        print(f"Başlığında {text!r} geçen pencere yok. Açık pencereler:", file=sys.stderr)
-        for t in titles[:15]:
-            print(f"  {t}", file=sys.stderr)
+        print(t(f"Başlığında {text!r} geçen pencere yok. Açık pencereler:",
+                f"No window with {text!r} in its title. Open windows:"), file=sys.stderr)
+        for title in titles[:15]:
+            print(f"  {title}", file=sys.stderr)
     elif found != text:
-        print(f"Pencere: {found}")
+        print(t(f"Pencere: {found}", f"Window: {found}"))
     return found
 
 
@@ -128,19 +135,23 @@ def cmd_record(args: argparse.Namespace) -> int:
     try:
         rec = Recorder(opts)
         p = rec.plan
-        print(f"Kayıt: {rec.output}")
-        where = f", kart {p.adapter} çıkış {p.output}" if p.backend == "ddagrab" else ""
-        print(f"Yakalama: {p.backend}{where}, {p.fps} kare/sn, kodlayıcı: {p.encoder}")
-        sources = (["sistem sesi"] if p.system_audio else []) + ([f"mikrofon ({p.mic})"] if p.mic else [])
-        print(f"Ses: {', '.join(sources) if sources else 'yok'}")
+        print(t(f"Kayıt: {rec.output}", f"Recording: {rec.output}"))
+        where = (t(f", kart {p.adapter} çıkış {p.output}", f", adapter {p.adapter} output {p.output}")
+                 if p.backend == "ddagrab" else "")
+        print(t(f"Yakalama: {p.backend}{where}, {p.fps} kare/sn, kodlayıcı: {p.encoder}",
+                f"Capture: {p.backend}{where}, {p.fps} fps, encoder: {p.encoder}"))
+        sources = ([t("sistem sesi", "system audio")] if p.system_audio else []) + (
+            [t(f"mikrofon ({p.mic})", f"microphone ({p.mic})")] if p.mic else [])
+        print(t(f"Ses: {', '.join(sources) if sources else 'yok'}",
+                f"Audio: {', '.join(sources) if sources else 'none'}"))
         for w in rec.warnings:
-            print(f"UYARI: {w}", file=sys.stderr)
+            print(t(f"UYARI: {w}", f"WARNING: {w}"), file=sys.stderr)
         rec.start()
         if opts.duration:
-            print(f"{opts.duration:g} saniye kaydediliyor...")
+            print(t(f"{opts.duration:g} saniye kaydediliyor...", f"Recording for {opts.duration:g} seconds..."))
             result = rec.wait(timeout=opts.duration + 30)
         else:
-            print("Kaydediliyor. Durdurmak için Ctrl+C.")
+            print(t("Kaydediliyor. Durdurmak için Ctrl+C.", "Recording. Press Ctrl+C to stop."))
             try:
                 while rec.running:
                     time.sleep(0.2)
@@ -151,10 +162,12 @@ def cmd_record(args: argparse.Namespace) -> int:
         print(e, file=sys.stderr)
         return 1
     size_mb = result.path.stat().st_size / 1_048_576
-    print(
+    print(t(
         f"Bitti: {result.path} ({size_mb:.1f} MB, {result.frames} kare, "
-        f"atlanan {result.dropped}, tekrarlanan {result.duplicated})"
-    )
+        f"atlanan {result.dropped}, tekrarlanan {result.duplicated})",
+        f"Done: {result.path} ({size_mb:.1f} MB, {result.frames} frames, "
+        f"dropped {result.dropped}, duplicated {result.duplicated})",
+    ))
     if args.share:
         duration = result.frames / result.plan.fps if result.frames else None
         return _share(result.path, duration, args.url, args.token)
@@ -174,8 +187,10 @@ def _share(path, duration: float | None, url: str | None, token: str | None) -> 
         settings.webhook_token = token
     settings.share_enabled = True
     if not share.ready(settings):
-        print("Paylaşım hedefi ayarlı değil: --url ver ya da tepsi uygulamasında "
-              "Ayarlar → Paylaşım'dan gir.", file=sys.stderr)
+        print(t("Paylaşım hedefi ayarlı değil: --url ver ya da tepsi uygulamasında "
+                "Ayarlar → Paylaşım'dan gir.",
+                "No share target set: pass --url or set one in the tray app under "
+                "Settings → Sharing."), file=sys.stderr)
         return 2
     last = [-1]
 
@@ -185,13 +200,14 @@ def _share(path, duration: float | None, url: str | None, token: str | None) -> 
             last[0] = pct // 10
             print(f"  %{pct}", flush=True)
 
-    print(f"Gönderiliyor ({share.SHARE_TARGETS[settings.share_target]}): {path}")
+    print(t(f"Gönderiliyor ({share.SHARE_TARGETS[settings.share_target]}): {path}",
+            f"Sending ({share.SHARE_TARGETS[settings.share_target]}): {path}"))
     try:
         result = share.upload(settings, path, duration, progress)
     except share.ShareError as e:
-        print(f"Gönderilemedi: {e}", file=sys.stderr)
+        print(t(f"Gönderilemedi: {e}", f"Send failed: {e}"), file=sys.stderr)
         return 1
-    print("Gönderildi" + (f": {result.link}" if result.link else "."))
+    print(t("Gönderildi", "Sent") + (f": {result.link}" if result.link else "."))
     return 0
 
 
@@ -200,7 +216,7 @@ def cmd_share(args: argparse.Namespace) -> int:
 
     path = Path(args.file)
     if not path.is_file():
-        print(f"Dosya yok: {path}", file=sys.stderr)
+        print(t(f"Dosya yok: {path}", f"File not found: {path}"), file=sys.stderr)
         return 2
     return _share(path, None, args.url, args.token)
 
@@ -221,7 +237,7 @@ def cmd_gif(args: argparse.Namespace) -> int:
         gif = make_gif(Path(args.file), Path(args.output) if args.output else None,
                        fps=args.fps, max_width=args.width, progress=progress)
     except (ConvertError, FFmpegNotFound) as e:
-        print(f"GIF yapılamadı: {e}", file=sys.stderr)
+        print(t(f"GIF yapılamadı: {e}", f"Could not make GIF: {e}"), file=sys.stderr)
         return 1
     print(f"GIF: {gif} ({gif.stat().st_size / 1_048_576:.1f} MB)")
     return 0
@@ -231,15 +247,15 @@ def parse_time(text: str) -> float:
     """"90", "1:30", "1:30.5", "0:01:30" → saniye."""
     parts = text.strip().split(":")
     if not 1 <= len(parts) <= 3 or not all(parts):
-        raise argparse.ArgumentTypeError(f"Geçersiz süre: {text}")
+        raise argparse.ArgumentTypeError(t(f"Geçersiz süre: {text}", f"Invalid time: {text}"))
     try:
         total = 0.0
         for part in parts:
             total = total * 60 + float(part)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"Geçersiz süre: {text}") from None
+        raise argparse.ArgumentTypeError(t(f"Geçersiz süre: {text}", f"Invalid time: {text}")) from None
     if total < 0:
-        raise argparse.ArgumentTypeError(f"Geçersiz süre: {text}")
+        raise argparse.ArgumentTypeError(t(f"Geçersiz süre: {text}", f"Invalid time: {text}"))
     return total
 
 
@@ -257,9 +273,9 @@ def cmd_trim(args: argparse.Namespace) -> int:
                 end -= args.cut_end
         out = trim_video(src, args.start, end, Path(args.output) if args.output else None)
     except (ConvertError, FFmpegNotFound, OSError) as e:
-        print(f"Kırpılamadı: {e}", file=sys.stderr)
+        print(t(f"Kırpılamadı: {e}", f"Could not trim: {e}"), file=sys.stderr)
         return 1
-    print(f"Kırpıldı: {out}")
+    print(t(f"Kırpıldı: {out}", f"Trimmed: {out}"))
     return 0
 
 
@@ -278,7 +294,8 @@ def cmd_shot(args: argparse.Namespace) -> int:
         else:
             mons = probe.list_monitors()
             if args.monitor is not None and not 0 <= args.monitor < len(mons):
-                print(f"Monitör {args.monitor} yok (numaralar: ekran doctor)", file=sys.stderr)
+                print(t(f"Monitör {args.monitor} yok (numaralar: ekran doctor)",
+                        f"No monitor {args.monitor} (numbers: ekran doctor)"), file=sys.stderr)
                 return 2
             m = mons[args.monitor or 0] if mons else None
             region = Region(m.x, m.y, m.width, m.height) if m else None
@@ -289,42 +306,45 @@ def cmd_shot(args: argparse.Namespace) -> int:
     try:
         take_screenshot(region, out)
     except (ConvertError, FFmpegNotFound, OSError) as e:
-        print(f"Ekran görüntüsü alınamadı: {e}", file=sys.stderr)
+        print(t(f"Ekran görüntüsü alınamadı: {e}", f"Could not take screenshot: {e}"), file=sys.stderr)
         return 1
-    print(f"Kaydedildi: {out}")
+    print(t(f"Kaydedildi: {out}", f"Saved: {out}"))
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="ekran", description="Açık kaynak ekran kaydedici")
+    p = argparse.ArgumentParser(prog="ekran", description=t("Açık kaynak ekran kaydedici", "Open source screen recorder"))
     p.add_argument("--version", action="version", version=f"ekran {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    d = sub.add_parser("doctor", help="Ortamı denetle (FFmpeg, monitörler, kodlayıcı)")
+    d = sub.add_parser("doctor", help=t("Ortamı denetle (FFmpeg, monitörler, kodlayıcı)", "Check the environment (FFmpeg, monitors, encoder)"))
     d.set_defaults(func=cmd_doctor)
 
-    r = sub.add_parser("record", help="Ekranı kaydet")
-    r.add_argument("-o", "--output", help="Çıktı dosyası")
+    r = sub.add_parser("record", help=t("Ekranı kaydet", "Record the screen"))
+    r.add_argument("-o", "--output", help=t("Çıktı dosyası", "Output file"))
     r.add_argument(
         "--fps", type=int, default=None,
-        help="Kare/sn (varsayılan: ddagrab 30, gdigrab 15)",
+        help=t("Kare/sn (varsayılan: ddagrab 30, gdigrab 15)", "Frames/sec (default: ddagrab 30, gdigrab 15)"),
     )
-    r.add_argument("--duration", type=float, help="Saniye; verilmezse Ctrl+C ile durur")
+    r.add_argument("--duration", type=float, help=t("Saniye; verilmezse Ctrl+C ile durur", "Seconds; if omitted, stop with Ctrl+C"))
     target = r.add_mutually_exclusive_group()
     target.add_argument(
-        "--fullscreen", action="store_true", help="Birincil monitörün tamamı (varsayılan)"
+        "--fullscreen", action="store_true", help=t("Birincil monitörün tamamı (varsayılan)", "Whole primary monitor (default)")
     )
     target.add_argument(
         "--monitor", type=int, metavar="N",
-        help="N numaralı monitörün tamamı (numaralar: ekran doctor)",
+        help=t("N numaralı monitörün tamamı (numaralar: ekran doctor)", "Whole monitor number N (numbers: ekran doctor)"),
     )
-    target.add_argument("--window", metavar="BAŞLIK", help="Başlığına göre pencere (tam başlık ya da bir parçası)")
+    target.add_argument("--window", metavar=t("BAŞLIK", "TITLE"),
+                        help=t("Başlığına göre pencere (tam başlık ya da bir parçası)",
+                               "Window by title (full title or part of it)"))
     target.add_argument(
-        "--region", metavar="X,Y,G,Y", help="Alan: x,y,genişlik,yükseklik (masaüstü koordinatı)"
+        "--region", metavar=t("X,Y,G,Y", "X,Y,W,H"),
+        help=t("Alan: x,y,genişlik,yükseklik (masaüstü koordinatı)", "Area: x,y,width,height (desktop coordinates)"),
     )
     r.add_argument(
         "--backend", choices=["auto", "ddagrab", "gdigrab"], default="auto",
-        help="Yakalama yöntemi (auto: ddagrab, olmazsa gdigrab)",
+        help=t("Yakalama yöntemi (auto: ddagrab, olmazsa gdigrab)", "Capture method (auto: ddagrab, else gdigrab)"),
     )
     r.add_argument(
         "--encoder", default="auto",
@@ -332,54 +352,63 @@ def build_parser() -> argparse.ArgumentParser:
     )
     r.add_argument(
         "--audio", choices=["none", "mic", "system", "both"], default="system",
-        help="Ses: none (yok), mic (mikrofon), system (sistem sesi, varsayılan), both (ikisi)",
+        help=t("Ses: none (yok), mic (mikrofon), system (sistem sesi, varsayılan), both (ikisi)",
+               "Audio: none, mic (microphone), system (system audio, default), both"),
     )
     r.add_argument(
-        "--mic", metavar="AD",
-        help="Mikrofon adı (varsayılan: Windows'un varsayılanı; liste: ekran doctor)",
+        "--mic", metavar=t("AD", "NAME"),
+        help=t("Mikrofon adı (varsayılan: Windows'un varsayılanı; liste: ekran doctor)",
+               "Microphone name (default: Windows default; list: ekran doctor)"),
     )
     r.add_argument("--share", action="store_true",
-                   help="Kayıt bitince videoyu paylaş (hedef: ayarlar; --url verilirse o webhook)")
+                   help=t("Kayıt bitince videoyu paylaş (hedef: ayarlar; --url verilirse o webhook)",
+                          "Share the video when recording ends (target: settings; --url gives a webhook)"))
     _share_args(r)
     r.set_defaults(func=cmd_record)
 
-    s = sub.add_parser("share", help="Bir videoyu paylaş (ayarlardaki hedef ya da --url ile webhook)")
-    s.add_argument("file", metavar="DOSYA")
+    s = sub.add_parser("share", help=t("Bir videoyu paylaş (ayarlardaki hedef ya da --url ile webhook)",
+                                        "Share a video (target from settings, or a webhook with --url)"))
+    s.add_argument("file", metavar=t("DOSYA", "FILE"))
     _share_args(s)
     s.set_defaults(func=cmd_share)
 
     from ekran.convert import GIF_FPS, GIF_MAX_WIDTH
 
-    g = sub.add_parser("gif", help="Videodan GIF üret")
-    g.add_argument("file", metavar="DOSYA")
-    g.add_argument("-o", "--output", help="Çıktı (varsayılan: videonun yanında .gif)")
-    g.add_argument("--fps", type=int, default=GIF_FPS, help=f"Kare/sn (varsayılan {GIF_FPS})")
+    g = sub.add_parser("gif", help=t("Videodan GIF üret", "Make a GIF from a video"))
+    g.add_argument("file", metavar=t("DOSYA", "FILE"))
+    g.add_argument("-o", "--output", help=t("Çıktı (varsayılan: videonun yanında .gif)", "Output (default: .gif next to the video)"))
+    g.add_argument("--fps", type=int, default=GIF_FPS, help=t(f"Kare/sn (varsayılan {GIF_FPS})", f"Frames/sec (default {GIF_FPS})"))
     g.add_argument("--width", type=int, default=GIF_MAX_WIDTH,
-                   help=f"En fazla genişlik, piksel (varsayılan {GIF_MAX_WIDTH}; büyütmez)")
+                   help=t(f"En fazla genişlik, piksel (varsayılan {GIF_MAX_WIDTH}; büyütmez)",
+                         f"Max width in pixels (default {GIF_MAX_WIDTH}; never upscales)"))
     g.set_defaults(func=cmd_gif)
 
-    sh = sub.add_parser("shot", help="Ekran görüntüsü al (PNG)")
-    sh.add_argument("-o", "--output", help="PNG dosyası (varsayılan: ayarlardaki klasör ve ad kalıbı)")
+    sh = sub.add_parser("shot", help=t("Ekran görüntüsü al (PNG)", "Take a screenshot (PNG)"))
+    sh.add_argument("-o", "--output", help=t("PNG dosyası (varsayılan: ayarlardaki klasör ve ad kalıbı)",
+                                                "PNG file (default: folder and name pattern from settings)"))
     where = sh.add_mutually_exclusive_group()
-    where.add_argument("--monitor", type=int, metavar="N", help="N numaralı monitör (varsayılan: birincil)")
-    where.add_argument("--region", metavar="X,Y,G,Y", help="Alan: x,y,genişlik,yükseklik")
-    where.add_argument("--all", action="store_true", help="Bütün monitörler tek görüntüde")
+    where.add_argument("--monitor", type=int, metavar="N", help=t("N numaralı monitör (varsayılan: birincil)", "Monitor number N (default: primary)"))
+    where.add_argument("--region", metavar=t("X,Y,G,Y", "X,Y,W,H"),
+                       help=t("Alan: x,y,genişlik,yükseklik", "Area: x,y,width,height"))
+    where.add_argument("--all", action="store_true", help=t("Bütün monitörler tek görüntüde", "All monitors in one image"))
     sh.set_defaults(func=cmd_shot)
 
-    t = sub.add_parser("trim", help="Videonun başını / sonunu kes (yeni dosya yazar)")
-    t.add_argument("file", metavar="DOSYA")
-    t.add_argument("--start", type=parse_time, default=0.0, help="Başlangıç (ör. 2, 1:05.5)")
-    t.add_argument("--end", type=parse_time, help="Bitiş (varsayılan: videonun sonu)")
-    t.add_argument("--cut-end", type=parse_time, help="Sondan kesilecek süre (--end yerine)")
-    t.add_argument("-o", "--output", help="Çıktı (varsayılan: <ad>_kirpik.mp4)")
-    t.set_defaults(func=cmd_trim)
+    tr = sub.add_parser("trim", help=t("Videonun başını / sonunu kes (yeni dosya yazar)", "Cut the start / end of a video (writes a new file)"))
+    tr.add_argument("file", metavar=t("DOSYA", "FILE"))
+    tr.add_argument("--start", type=parse_time, default=0.0, help=t("Başlangıç (ör. 2, 1:05.5)", "Start (e.g. 2, 1:05.5)"))
+    tr.add_argument("--end", type=parse_time, help=t("Bitiş (varsayılan: videonun sonu)", "End (default: end of video)"))
+    tr.add_argument("--cut-end", type=parse_time,
+                    help=t("Sondan kesilecek süre (--end yerine)", "Time to cut from the end (instead of --end)"))
+    tr.add_argument("-o", "--output", help=t("Çıktı (varsayılan: <ad>_kirpik.mp4)", "Output (default: <name>_kirpik.mp4)"))
+    tr.set_defaults(func=cmd_trim)
     return p
 
 
 def _share_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--url", help="Webhook adresi (varsayılan: ayarlardaki)")
+    p.add_argument("--url", help=t("Webhook adresi (varsayılan: ayarlardaki)", "Webhook URL (default: from settings)"))
     p.add_argument("--token", default=None,
-                   help="Authorization belirteci (varsayılan: ayarlardaki; boş vermek kapatır)")
+                   help=t("Authorization belirteci (varsayılan: ayarlardaki; boş vermek kapatır)",
+                          "Authorization token (default: from settings; empty turns it off)"))
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -12,6 +12,8 @@ import sys
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
+from ekran.i18n import t
+
 log = logging.getLogger(__name__)
 
 MOD_ALT = 0x0001
@@ -33,21 +35,22 @@ def parse_hotkey(text: str) -> tuple[int, int]:
     """'Ctrl+Shift+R' → (değiştiriciler, sanal tuş kodu)."""
     parts = [p.strip().lower() for p in text.split("+") if p.strip()]
     if not parts:
-        raise ValueError("Kısayol boş.")
+        raise ValueError(t("Kısayol boş.", "Shortcut is empty."))
     *mod_names, key = parts
     mods = 0
     for name in mod_names:
         if name not in _MODS:
-            raise ValueError(f"Bilinmeyen değiştirici: {name}")
+            raise ValueError(t(f"Bilinmeyen değiştirici: {name}", f"Unknown modifier: {name}"))
         mods |= _MODS[name]
     if not mods:
-        raise ValueError("Kısayolda en az bir değiştirici (Ctrl, Shift, Alt, Win) olmalı.")
+        raise ValueError(t("Kısayolda en az bir değiştirici (Ctrl, Shift, Alt, Win) olmalı.",
+                           "Shortcut needs at least one modifier (Ctrl, Shift, Alt, Win)."))
     if len(key) == 1 and key.isascii() and key.isalnum():
         vk = ord(key.upper())
     elif key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
         vk = 0x70 + int(key[1:]) - 1  # VK_F1 = 0x70
     else:
-        raise ValueError(f"Desteklenmeyen tuş: {key}")
+        raise ValueError(t(f"Desteklenmeyen tuş: {key}", f"Unsupported key: {key}"))
     return mods, vk
 
 

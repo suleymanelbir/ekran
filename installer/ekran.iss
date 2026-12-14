@@ -23,6 +23,13 @@
   #define LinksFile "..\build\installer_links.iss"
 #endif
 #include LinksFile
+; Eski build\installer_links.iss dosyalarında İngilizce metin yoksa Türkçesi kullanılır
+#ifndef FinishTextEn
+  #define FinishTextEn FinishText
+#endif
+#ifndef FinishLinkTextEn
+  #define FinishLinkTextEn FinishLinkText
+#endif
 ; VersionInfoVersion yalnız rakam kabul eder: "0.1.0.dev0" -> "0.1.0"
 #define NumVersion Copy(AppVersion, 1, (Pos(".dev", AppVersion) > 0 ? Pos(".dev", AppVersion) - 1 : Len(AppVersion)))
 
@@ -57,11 +64,16 @@ Compression=lzma2/max
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
 WizardStyle=modern
+; Dil sorulmaz: Windows arayüz dili Türkçe ise Türkçe, değilse İngilizce (ilk dil)
+ShowLanguageDialog=no
+LanguageDetectionMethod=uilanguage
 ; Güncellemede/kaldırmada çalışan ekran.exe'yi kapat
 CloseApplications=force
 RestartApplications=no
 
 [Languages]
+; Sihirbaz Windows'un diline göre açılır: Türkçe değilse İngilizce
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [CustomMessages]
@@ -70,6 +82,13 @@ turkish.OtherTasks=Diğer seçenekler:
 turkish.LaunchApp=ekran'ı şimdi başlat
 turkish.FinishText={#FinishText}
 turkish.FinishLinkText={#FinishLinkText}
+turkish.ShortcutComment=Ekran kaydedici
+english.AutoStart=Start ekran when Windows starts
+english.OtherTasks=Other options:
+english.LaunchApp=Start ekran now
+english.FinishText={#FinishTextEn}
+english.FinishLinkText={#FinishLinkTextEn}
+english.ShortcutComment=Screen recorder
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -83,7 +102,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Ekran kaydedici"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:ShortcutComment}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]

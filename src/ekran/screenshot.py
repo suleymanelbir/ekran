@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ekran.convert import ConvertError, run_ffmpeg
+from ekran.i18n import t
 from ekran.recorder.engine import Region
 
 __all__ = ["ConvertError", "default_shot_path", "shot_command", "take_screenshot"]
@@ -31,9 +32,9 @@ def default_shot_path(settings) -> Path:
 
 def take_screenshot(region: Region | None, out: Path, ffmpeg: Path | None = None) -> Path:
     if region is not None and (region.width < 2 or region.height < 2):
-        raise ConvertError("Alan çok küçük.")
+        raise ConvertError(t("Alan çok küçük.", "The area is too small."))
     out.parent.mkdir(parents=True, exist_ok=True)
     run_ffmpeg(shot_command(region, out), None, ffmpeg=ffmpeg)
     if not out.is_file() or out.stat().st_size == 0:
-        raise ConvertError("Ekran görüntüsü yazılamadı.")
+        raise ConvertError(t("Ekran görüntüsü yazılamadı.", "Could not save the screenshot."))
     return out

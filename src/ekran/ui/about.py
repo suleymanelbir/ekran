@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from ekran import __version__
+from ekran.i18n import t
 from ekran.project import APP_NAME, LICENSE_NAME, ProjectInfo, licenses_dir, load_projects
 from ekran.ui import theme
 from ekran.ui.notify import open_file
@@ -66,7 +67,7 @@ class AboutDialog(QDialog):
         super().__init__(parent)
         info = info or load_projects()
         self.setObjectName("about")
-        self.setWindowTitle(f"{APP_NAME} - Hakkında")
+        self.setWindowTitle(t(f"{APP_NAME} - Hakkında", f"{APP_NAME} - About"))
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setWindowIcon(theme.tray_icon(False))
         self.setStyleSheet(theme.STYLE)
@@ -87,7 +88,8 @@ class AboutDialog(QDialog):
         title = QLabel(APP_NAME)
         title.setFont(theme.font(16, bold=True))
         names.addWidget(title)
-        self.version = QLabel(f"Sürüm {__version__} · Açık kaynak ekran kaydedici")
+        self.version = QLabel(t(f"Sürüm {__version__} · Açık kaynak ekran kaydedici",
+                                f"Version {__version__} · Open-source screen recorder"))
         self.version.setObjectName("dim")
         names.addWidget(self.version)
         self.update_note = QLabel()
@@ -103,24 +105,26 @@ class AboutDialog(QDialog):
         grid = QGridLayout()
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(6)
-        grid.addWidget(self._key("Lisans"), 0, 0)
+        grid.addWidget(self._key(t("Lisans", "License")), 0, 0)
         lic = QLabel(
-            f"{LICENSE_NAME} Lisansı &nbsp;·&nbsp; "
+            t(f"{LICENSE_NAME} Lisansı", f"{LICENSE_NAME} License") + " &nbsp;·&nbsp; "
             f'<a href="#" style="color:{theme.ACCENT_HOVER}; text-decoration:none">'
-            "lisans metinleri</a>"
+            + t("lisans metinleri", "license texts") + "</a>"
         )
         lic.setObjectName("link")
         lic.setTextFormat(Qt.RichText)
         lic.linkActivated.connect(lambda _: open_file(licenses_dir()))  # yerel klasör
         grid.addWidget(lic, 0, 1)
         if info.github:
-            grid.addWidget(self._key("Kaynak kod"), 1, 0)
+            grid.addWidget(self._key(t("Kaynak kod", "Source code")), 1, 0)
             grid.addWidget(link_label(info.github), 1, 1)
         grid.setColumnStretch(1, 1)
         root.addLayout(grid)
         ffmpeg = QLabel(
-            "Video kodlama için FFmpeg kullanılır; FFmpeg ayrı bir projedir ve GPL v3 "
-            "lisansıyla dağıtılır."
+            t("Video kodlama için FFmpeg kullanılır; FFmpeg ayrı bir projedir ve GPL v3 "
+              "lisansıyla dağıtılır.",
+              "Video encoding uses FFmpeg, a separate project distributed under the GPL v3 "
+              "license.")
         )
         ffmpeg.setObjectName("dim")
         ffmpeg.setWordWrap(True)
@@ -135,7 +139,7 @@ class AboutDialog(QDialog):
             root.addSpacing(10)
             root.addWidget(line)
             root.addSpacing(8)
-            heading = QLabel("Diğer projelerimiz")
+            heading = QLabel(t("Diğer projelerimiz", "Our other projects"))
             heading.setFont(theme.font(12, bold=True))
             root.addWidget(heading)
             self._developer(root, info)
@@ -163,11 +167,11 @@ class AboutDialog(QDialog):
         buttons = QHBoxLayout()
         self.check_btn: QPushButton | None = None
         if on_check_update:
-            self.check_btn = QPushButton("Güncellemeleri denetle")
+            self.check_btn = QPushButton(t("Güncellemeleri denetle", "Check for updates"))
             self.check_btn.clicked.connect(on_check_update)
             buttons.addWidget(self.check_btn)
         buttons.addStretch(1)
-        close = QPushButton("Kapat")
+        close = QPushButton(t("Kapat", "Close"))
         close.setObjectName("primary")
         close.setDefault(True)
         close.clicked.connect(self.accept)

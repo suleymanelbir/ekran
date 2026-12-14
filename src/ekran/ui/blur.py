@@ -28,13 +28,18 @@ from PySide6.QtWidgets import (
 from ekran import convert
 from ekran.convert import Box
 from ekran.ffmpeg import FFmpegNotFound
+from ekran.i18n import t
 from ekran.ui import theme
 from ekran.ui.jobs import BackgroundJob
 from ekran.ui.overlay import format_elapsed
 
 log = logging.getLogger(__name__)
 
-MODE_LABELS = {"blur": "Bulanık", "pixel": "Pikselli", "black": "Siyah kutu"}
+MODE_LABELS = {
+    "blur": t("Bulanık", "Blur"),
+    "pixel": t("Pikselli", "Pixelate"),
+    "black": t("Siyah kutu", "Black box"),
+}
 _ERRORS = (convert.ConvertError, FFmpegNotFound, OSError)
 
 
@@ -199,7 +204,7 @@ class BoxCanvas(QWidget):
             p.drawPixmap(view, self.frame, QRectF(self.frame.rect()))
         else:
             p.setPen(QColor(theme.TEXT_DIM))
-            p.drawText(self.rect(), Qt.AlignCenter, "Kare yükleniyor…")
+            p.drawText(self.rect(), Qt.AlignCenter, t("Kare yükleniyor…", "Loading frame…"))
         for i, b in enumerate(self.boxes):
             target = self.to_view(b)
             self._preview(p, b, target)
@@ -223,12 +228,12 @@ class BlurDialog(QDialog):
         self.path = Path(path)
         self.crf = crf
         self.setObjectName("settings")
-        self.setWindowTitle(f"ekran - Bulanıklaştır: {self.path.name}")
+        self.setWindowTitle(t(f"ekran - Bulanıklaştır: {self.path.name}", f"ekran - Blur: {self.path.name}"))
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setStyleSheet(theme.STYLE + theme.checkbox_style())
         self.info = convert.probe(self.path)
         if not self.info.width or not self.info.height:
-            raise convert.ConvertError("Videonun boyutu okunamadı.")
+            raise convert.ConvertError(t("Videonun boyutu okunamadı.", "Could not read the video size."))
         self.duration = self.info.duration or 0.0
         self._job: BackgroundJob | None = None
         self._frame_job: BackgroundJob | None = None
@@ -237,11 +242,13 @@ class BlurDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 16, 20, 16)
         root.setSpacing(8)
-        title = QLabel("Gizlenecek alanları seç")
+        title = QLabel(t("Gizlenecek alanları seç", "Select areas to hide"))
         title.setFont(theme.font(13, bold=True))
         root.addWidget(title)
-        hint = QLabel("Sürükleyerek kutu çiz · kutuyu sürükleyerek taşı · sağ tık ya da Delete: sil. "
-                      "Kutular videonun tamamına uygulanır.")
+        hint = QLabel(t("Sürükleyerek kutu çiz · kutuyu sürükleyerek taşı · sağ tık ya da Delete: sil. "
+                        "Kutular videonun tamamına uygulanır.",
+                        "Drag to draw a box · drag a box to move it · right-click or Delete to remove. "
+                        "Boxes apply to the whole video."))
         hint.setObjectName("dim")
         hint.setWordWrap(True)
         root.addWidget(hint)
@@ -268,7 +275,7 @@ class BlurDialog(QDialog):
         # etki
         mrow = QHBoxLayout()
         mrow.setSpacing(0)
-        mrow.addWidget(QLabel("Etki:  "))
+        mrow.addWidget(QLabel(t("Etki:  ", "Effect:  ")))
         self.mode_group = QButtonGroup(self)
         self.mode_buttons: dict[str, QPushButton] = {}
         names = {"blur": "segmentLeft", "pixel": "segment", "black": "segmentRight"}
@@ -282,13 +289,14 @@ class BlurDialog(QDialog):
             self.mode_buttons[key] = b
             mrow.addWidget(b)
         mrow.addStretch(1)
-        self.clear_btn = QPushButton("Tümünü temizle")
+        self.clear_btn = QPushButton(t("Tümünü temizle", "Clear all"))
         self.clear_btn.setObjectName("flat")
         self.clear_btn.clicked.connect(self.canvas.clear)
         mrow.addWidget(self.clear_btn)
         root.addLayout(mrow)
 
-        self.recycle = QCheckBox("Kaydettikten sonra orijinali Geri Dönüşüm Kutusu'na taşı")
+        self.recycle = QCheckBox(t("Kaydettikten sonra orijinali Geri Dönüşüm Kutusu'na taşı",
+                                     "Move the original to the Recycle Bin after saving"))
         root.addWidget(self.recycle)
 
         brow = QHBoxLayout()
@@ -296,9 +304,9 @@ class BlurDialog(QDialog):
         self.status.setObjectName("dim")
         self.status.setWordWrap(True)
         brow.addWidget(self.status, 1)
-        self.cancel_btn = QPushButton("İptal")
+        self.cancel_btn = QPushButton(t("İptal", "Cancel"))
         self.cancel_btn.clicked.connect(self.reject)
-        self.save_btn = QPushButton("Gizle ve kaydet")
+        self.save_btn = QPushButton(t("Gizle ve kaydet", "Hide and save"))
         self.save_btn.setObjectName("primary")
         self.save_btn.clicked.connect(self.save)
         brow.addWidget(self.cancel_btn)
@@ -330,7 +338,8 @@ class BlurDialog(QDialog):
         self.clear_btn.setEnabled(has and not busy)
         if not busy:
             n = len(self.canvas.boxes)
-            self.status.setText(f"{n} alan seçili." if n else "Henüz alan seçilmedi.")
+            self.status.setText(t(f"{n} alan seçili.", f"{n} area(s) selected.") if n
+                                 else t("Henüz alan seçilmedi.", "No areas selected yet."))
 
     # --- kare ------------------------------------------------------------
 
@@ -379,14 +388,14 @@ class BlurDialog(QDialog):
             return out, note
 
         job = self._job = BackgroundJob(work, expected=_ERRORS)
-        job.progress.connect(lambda pct: self.status.setText(f"İşleniyor… %{pct}"))
+        job.progress.connect(lambda pct: self.status.setText(t(f"İşleniyor… %{pct}", f"Processing… {pct}%")))
         job.done.connect(self._on_saved)
         job.failed.connect(self._on_failed)
         for w in (self.canvas, self.slider, self.recycle, *self.mode_buttons.values()):
             w.setEnabled(False)
         self._update_buttons()
         self.status.setStyleSheet("")
-        self.status.setText("İşleniyor… %0")
+        self.status.setText(t("İşleniyor… %0", "Processing… 0%"))
         job.start()
 
     def _on_saved(self, result) -> None:
@@ -403,7 +412,7 @@ class BlurDialog(QDialog):
             w.setEnabled(True)
         self._update_buttons()
         self.status.setStyleSheet("color: #ff8a8b;")
-        self.status.setText("Olmadı: " + message)
+        self.status.setText(t("Olmadı: ", "Failed: ") + message)
 
     def reject(self) -> None:
         if self._job is not None:

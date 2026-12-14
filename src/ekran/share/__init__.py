@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ekran.config import Settings
+from ekran.i18n import t
 from ekran.share.webhook import ShareError, ShareResult
 
 SHARE_TARGETS = {"webhook": "Webhook (n8n)", "s3": "MinIO / S3", "sftp": "SFTP (scp)"}
@@ -78,13 +79,14 @@ def check(s: Settings) -> str:
         from ekran.share import s3
 
         s3.check_bucket(s3_config(s))
-        return f"Çalışıyor: '{s.s3_bucket}' kovasına erişildi."
+        return t(f"Çalışıyor: '{s.s3_bucket}' kovasına erişildi.", f"Working: bucket '{s.s3_bucket}' is reachable.")
     if s.share_target == "sftp":
         from ekran.share import sftp
 
         sftp.check_login(sftp_config(s))
-        return "Çalışıyor: giriş yapıldı" + (", klasör var." if s.sftp_dir.strip() else ".")
+        return t("Çalışıyor: giriş yapıldı", "Working: logged in") + (
+            t(", klasör var.", ", folder exists.") if s.sftp_dir.strip() else ".")
     from ekran.share.webhook import send_test
 
     r = send_test(s.webhook_url, s.webhook_token)
-    return f"Çalışıyor: sunucu {r.status} döndü."
+    return t(f"Çalışıyor: sunucu {r.status} döndü.", f"Working: server returned {r.status}.")

@@ -15,6 +15,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from ekran.i18n import t
+
 EXE = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
 
 
@@ -50,9 +52,10 @@ def find_ffmpeg() -> Path:
     for path in candidates():
         if path.is_file():
             return path
-    raise FFmpegNotFound(
-        "FFmpeg bulunamadı. PATH'e ekleyin ya da EKRAN_FFMPEG ile yolunu belirtin."
-    )
+    raise FFmpegNotFound(t(
+        "FFmpeg bulunamadı. PATH'e ekleyin ya da EKRAN_FFMPEG ile yolunu belirtin.",
+        "FFmpeg not found. Add it to PATH or set its path with EKRAN_FFMPEG.",
+    ))
 
 
 def version(ffmpeg: Path | None = None) -> str:

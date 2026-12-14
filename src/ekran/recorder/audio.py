@@ -24,6 +24,8 @@ import threading
 from dataclasses import dataclass
 from functools import lru_cache
 
+from ekran.i18n import t
+
 log = logging.getLogger(__name__)
 
 AUDIO_MODES = ("none", "mic", "system", "both")
@@ -316,7 +318,7 @@ class _NamedPipe:
         self._h = k.CreateNamedPipeW(path, PIPE_ACCESS_OUTBOUND, PIPE_TYPE_BYTE_WAIT, 1,
                                      buffer_size, 0, 0, None)
         if self._h in (None, wintypes.HANDLE(-1).value):
-            raise OSError(ctypes.get_last_error(), f"Adlandırılmış kanal açılamadı: {path}")
+            raise OSError(ctypes.get_last_error(), t(f"Adlandırılmış kanal açılamadı: {path}", f"Could not open named pipe: {path}"))
         self._written = wintypes.DWORD()
         self._ctypes = ctypes
 
@@ -326,11 +328,11 @@ class _NamedPipe:
         if not self._k.ConnectNamedPipe(self._h, None):
             err = self._ctypes.get_last_error()
             if err != ERROR_PIPE_CONNECTED:
-                raise OSError(err, "Kanala bağlanılamadı")
+                raise OSError(err, t("Kanala bağlanılamadı", "Could not connect to pipe"))
 
     def write(self, data: bytes) -> None:
         if not self._k.WriteFile(self._h, data, len(data), self._ctypes.byref(self._written), None):
-            raise OSError(self._ctypes.get_last_error(), "Kanala yazılamadı")
+            raise OSError(self._ctypes.get_last_error(), t("Kanala yazılamadı", "Could not write to pipe"))
 
     def unblock_connect(self) -> None:
         """connect()'te bekleyen iş parçacığını uyandır (FFmpeg hiç bağlanmadıysa)."""

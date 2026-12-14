@@ -2,6 +2,10 @@
 
 İçerik src/ekran/data/projects.json dosyasındadır; uygulama onu yalnız diskten okur,
 internetten hiçbir şey çekmez. Kurucunun son sayfası ve README de aynı dosyadan beslenir.
+
+Metinlerin isteğe bağlı İngilizceleri `<alan>_en` adıyla durur (title_en, description_en,
+slogan_en, text_en, link_text_en). `lang` verilmezse arayüz dili kullanılır; İngilizce alan
+yoksa Türkçesine düşülür. README ve kurucu Türkçe kalsın diye onlar lang="tr" vermeli.
 """
 
 from __future__ import annotations
@@ -61,13 +65,27 @@ def _str(d: dict, key: str) -> str:
     return v.strip() if isinstance(v, str) else ""
 
 
+def _text(d: dict, key: str, lang: str) -> str:
+    """Kullanıcıya görünen metin: lang "en" ise `<key>_en`, boşsa Türkçesi."""
+    return (_str(d, f"{key}_en") if lang == "en" else "") or _str(d, key)
+
+
 def _dict(d: dict, key: str) -> dict:
     v = d.get(key)
     return v if isinstance(v, dict) else {}
 
 
-def parse_projects(data: object) -> ProjectInfo:
-    """JSON içeriğini doğrula; bozuk ya da eksik alanlar atlanır."""
+def _lang(lang: str | None) -> str:
+    if lang is None:
+        from ekran.i18n import language
+
+        return language()
+    return lang
+
+
+def parse_projects(data: object, lang: str | None = None) -> ProjectInfo:
+    """JSON içeriğini doğrula; bozuk ya da eksik alanlar atlanır. lang None: arayüz dili."""
+    lang = _lang(lang)
     if not isinstance(data, dict):
         return ProjectInfo()
     groups = []
@@ -75,24 +93,30 @@ def parse_projects(data: object) -> ProjectInfo:
         if not isinstance(g, dict) or not _str(g, "title"):
             continue
         items = tuple(
-            OtherProject(_str(p, "name"), _str(p, "description"), _str(p, "url"))
+            OtherProject(_str(p, "name"), _text(p, "description", lang), _str(p, "url"))
             for p in g.get("projects") or []
             if isinstance(p, dict) and _str(p, "name")
         )
-        groups.append(ProjectGroup(_str(g, "title"), items))
+        groups.append(ProjectGroup(_text(g, "title", lang), items))
     dev, inst = _dict(data, "developer"), _dict(data, "installer")
     return ProjectInfo(
         github=_str(_dict(data, "app"), "github"),
-        developer=Developer(*(_str(dev, k) for k in ("name", "web", "github", "slogan"))),
-        installer=InstallerLink(*(_str(inst, k) for k in ("text", "link_text", "url"))),
+        developer=Developer(_str(dev, "name"), _str(dev, "web"), _str(dev, "github"),
+                            _text(dev, "slogan", lang)),
+        installer=InstallerLink(_text(inst, "text", lang), _text(inst, "link_text", lang), _str(inst, "url")),
         groups=tuple(groups),
     )
 
 
-@lru_cache(maxsize=1)
-def load_projects(path: Path = PROJECTS_FILE) -> ProjectInfo:
+def load_projects(path: Path = PROJECTS_FILE, lang: str | None = None) -> ProjectInfo:
+    """lang None: arayüz dili ("tr" / "en")."""
+    return _load_projects(path, _lang(lang))
+
+
+@lru_cache(maxsize=4)
+def _load_projects(path: Path, lang: str) -> ProjectInfo:
     try:
-        return parse_projects(json.loads(path.read_text(encoding="utf-8")))
+        return parse_projects(json.loads(path.read_text(encoding="utf-8")), lang)
     except (OSError, ValueError):
         log.warning("Proje listesi okunamadı: %s", path, exc_info=True)
         return ProjectInfo()

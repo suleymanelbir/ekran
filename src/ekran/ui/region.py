@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject, QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPen, QRegion
 from PySide6.QtWidgets import QWidget
 
+from ekran.i18n import t
 from ekran.recorder import Region
 from ekran.ui import theme
 
@@ -83,7 +84,8 @@ class ScreenShade(QWidget):
             w, h = round(r.width() * self.dpr), round(r.height() * self.dpr)
             self._label(p, f"{w} × {h}", r.bottomLeft() + QPoint(0, 8), below=True)
         else:
-            text = "Kaydedilecek alanı sürükleyerek seç   ·   Tıkla: tüm ekran   ·   Esc: iptal"
+            text = t("Kaydedilecek alanı sürükleyerek seç   ·   Tıkla: tüm ekran   ·   Esc: iptal",
+                     "Drag to select the area to record   ·   Click: full screen   ·   Esc: cancel")
             fm = p.fontMetrics()
             pos = QPoint((self.width() - fm.horizontalAdvance(text)) // 2 - 14, 40)
             self._label(p, text, pos, below=True)

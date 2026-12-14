@@ -147,6 +147,7 @@ def test_bar_mic_indicator(qapp):
 # --- hoparlör değişimi ------------------------------------------------------
 
 import threading
+import time
 from array import array
 
 from ekran.recorder.audio import DefaultDeviceWatcher, PcmConverter
@@ -212,7 +213,9 @@ def test_watcher_ignores_errors_and_none():
 
     w = DefaultDeviceWatcher(interval=0.01, probe=probe)
     w.start()
-    threading.Event().wait(0.15)
+    end = time.monotonic() + 3  # yük altında iş parçacığı geç çalışabilir: sabit süre değil, koşul bekle
+    while len(calls) <= 3 and time.monotonic() < end:
+        threading.Event().wait(0.01)
     w.stop()
     assert not w.changed.is_set() and len(calls) > 3
 

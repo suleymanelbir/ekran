@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
+from ekran.i18n import t
 from ekran.share.webhook import ShareError, ShareResult
 
 log = logging.getLogger(__name__)
@@ -42,11 +43,12 @@ class S3Config:
     def check(self) -> None:
         parts = urlsplit(self.endpoint.strip())
         if parts.scheme not in ("http", "https") or not parts.hostname:
-            raise ShareError("S3 uç noktası http:// ya da https:// ile başlamalı (ör. https://minio.ornek.com).")
+            raise ShareError(t("S3 uç noktası http:// ya da https:// ile başlamalı (ör. https://minio.ornek.com).",
+                               "S3 endpoint must start with http:// or https:// (e.g. https://minio.example.com)."))
         if not self.bucket.strip():
-            raise ShareError("S3 kova (bucket) adı boş.")
+            raise ShareError(t("S3 kova (bucket) adı boş.", "S3 bucket name is empty."))
         if not self.access_key.strip() or not self.secret_key.strip():
-            raise ShareError("S3 erişim anahtarı ve gizli anahtar gerekli.")
+            raise ShareError(t("S3 erişim anahtarı ve gizli anahtar gerekli.", "S3 access key and secret key are required."))
 
 
 def _enc(s: str, safe: str = "-_.~") -> str:
@@ -121,7 +123,7 @@ def upload(
     cfg.check()
     path = Path(path)
     if not path.is_file():
-        raise ShareError(f"Dosya bulunamadı: {path}")
+        raise ShareError(t(f"Dosya bulunamadı: {path}", f"File not found: {path}"))
     scheme, host, port, base = _host_header(cfg.endpoint)
     key = object_key(cfg, path.name)
     obj = base + object_path(cfg.bucket.strip(), key)
@@ -168,23 +170,24 @@ def upload(
         resp = conn.getresponse()
         text = resp.read(16 * 1024).decode("utf-8", "replace")
     except ssl.SSLError as e:
-        raise ShareError(f"TLS hatası: {e.reason or e}") from e
+        raise ShareError(t(f"TLS hatası: {e.reason or e}", f"TLS error: {e.reason or e}")) from e
     except TimeoutError as e:
-        raise ShareError("Sunucu zamanında yanıt vermedi.") from e
+        raise ShareError(t("Sunucu zamanında yanıt vermedi.", "The server did not respond in time.")) from e
     except OSError as e:
-        raise ShareError(f"Bağlanılamadı: {e.strerror or e}") from e
+        raise ShareError(t(f"Bağlanılamadı: {e.strerror or e}", f"Could not connect: {e.strerror or e}")) from e
     except http.client.HTTPException as e:
-        raise ShareError(f"Geçersiz HTTP yanıtı: {e}") from e
+        raise ShareError(t(f"Geçersiz HTTP yanıtı: {e}", f"Invalid HTTP response: {e}")) from e
     finally:
         conn.close()
     if not 200 <= resp.status < 300:
         code = _xml_tag(text, "Code")
         msg = _xml_tag(text, "Message")
         hint = {
-            "NoSuchBucket": " Kova yok; önce MinIO'da oluştur.",
-            "SignatureDoesNotMatch": " Gizli anahtar ya da bölge (region) yanlış olabilir.",
-            "InvalidAccessKeyId": " Erişim anahtarı tanınmadı.",
-            "AccessDenied": " Bu anahtarın kovaya yazma izni yok.",
+            "NoSuchBucket": t(" Kova yok; önce MinIO'da oluştur.", " Bucket doesn't exist; create it in MinIO first."),
+            "SignatureDoesNotMatch": t(" Gizli anahtar ya da bölge (region) yanlış olabilir.",
+                                      " The secret key or region may be wrong."),
+            "InvalidAccessKeyId": t(" Erişim anahtarı tanınmadı.", " Access key not recognized."),
+            "AccessDenied": t(" Bu anahtarın kovaya yazma izni yok.", " This key has no write permission on the bucket."),
         }.get(code or "", "")
         raise ShareError(f"S3 {resp.status}: {code or resp.reason}" + (f" - {msg}" if msg else "") + hint)
 
@@ -228,15 +231,17 @@ def check_bucket(cfg: S3Config, timeout: float = 15, now: datetime | None = None
         resp = conn.getresponse()
         resp.read()
     except OSError as e:
-        raise ShareError(f"Bağlanılamadı: {getattr(e, 'strerror', None) or e}") from e
+        raise ShareError(t(f"Bağlanılamadı: {getattr(e, 'strerror', None) or e}",
+                           f"Could not connect: {getattr(e, 'strerror', None) or e}")) from e
     except http.client.HTTPException as e:
-        raise ShareError(f"Geçersiz HTTP yanıtı: {e}") from e
+        raise ShareError(t(f"Geçersiz HTTP yanıtı: {e}", f"Invalid HTTP response: {e}")) from e
     finally:
         conn.close()
     if resp.status == 404:
-        raise ShareError("Kova bulunamadı; önce oluştur.")
+        raise ShareError(t("Kova bulunamadı; önce oluştur.", "Bucket not found; create it first."))
     if resp.status in (401, 403):
-        raise ShareError(f"Erişim reddedildi ({resp.status}): anahtarlar, bölge ya da izinler yanlış.")
+        raise ShareError(t(f"Erişim reddedildi ({resp.status}): anahtarlar, bölge ya da izinler yanlış.",
+                           f"Access denied ({resp.status}): keys, region or permissions are wrong."))
     if not 200 <= resp.status < 300:
         raise ShareError(f"S3 {resp.status} {resp.reason}")
     return ShareResult(resp.status, "")

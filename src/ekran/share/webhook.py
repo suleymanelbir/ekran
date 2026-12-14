@@ -31,6 +31,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from ekran import __version__
+from ekran.i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +57,8 @@ def check_url(url: str) -> str:
     url = url.strip()
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ShareError("Webhook adresi http:// ya da https:// ile başlamalı (ör. https://n8n.ornek.com/webhook/...).")
+        raise ShareError(t("Webhook adresi http:// ya da https:// ile başlamalı (ör. https://n8n.ornek.com/webhook/...).",
+                           "Webhook URL must start with http:// or https:// (e.g. https://n8n.example.com/webhook/...)."))
     return url
 
 
@@ -138,11 +140,15 @@ def _finish(conn: http.client.HTTPConnection) -> ShareResult:
         detail = body.strip()[:200]
         hint = ""
         if resp.status == 404:
-            hint = (" n8n'de test adresi (/webhook-test/) yalnız 'Listen for test event' açıkken"
-                    " çalışır; kalıcı kullanım için akışı etkinleştirip /webhook/ adresini kullan.")
+            hint = t(" n8n'de test adresi (/webhook-test/) yalnız 'Listen for test event' açıkken"
+                     " çalışır; kalıcı kullanım için akışı etkinleştirip /webhook/ adresini kullan.",
+                     " In n8n the test URL (/webhook-test/) only works while 'Listen for test event'"
+                     " is on; for permanent use, activate the workflow and use the /webhook/ URL.")
         elif resp.status in (401, 403):
-            hint = " Belirteç (Authorization) yanlış ya da eksik olabilir."
-        raise ShareError(f"Sunucu {resp.status} {resp.reason} döndü.{hint}"
+            hint = t(" Belirteç (Authorization) yanlış ya da eksik olabilir.",
+                     " The token (Authorization) may be wrong or missing.")
+        raise ShareError(t(f"Sunucu {resp.status} {resp.reason} döndü.{hint}",
+                           f"Server returned {resp.status} {resp.reason}.{hint}")
                          + (f"\n{detail}" if detail else ""))
     return result
 
@@ -176,13 +182,13 @@ def _request(url: str, token: str, body, headers: dict[str, str], timeout: float
     except ShareError:
         raise
     except ssl.SSLError as e:
-        raise ShareError(f"TLS hatası: {e.reason or e}") from e
+        raise ShareError(t(f"TLS hatası: {e.reason or e}", f"TLS error: {e.reason or e}")) from e
     except TimeoutError as e:
-        raise ShareError("Sunucu zamanında yanıt vermedi.") from e
+        raise ShareError(t("Sunucu zamanında yanıt vermedi.", "The server did not respond in time.")) from e
     except OSError as e:
-        raise ShareError(f"Bağlanılamadı: {e.strerror or e}") from e
+        raise ShareError(t(f"Bağlanılamadı: {e.strerror or e}", f"Could not connect: {e.strerror or e}")) from e
     except http.client.HTTPException as e:
-        raise ShareError(f"Geçersiz HTTP yanıtı: {e}") from e
+        raise ShareError(t(f"Geçersiz HTTP yanıtı: {e}", f"Invalid HTTP response: {e}")) from e
     finally:
         conn.close()
 
@@ -198,7 +204,7 @@ def send_video(
     """Videoyu webhook'a gönder. Başarısızsa ShareError."""
     path = Path(path)
     if not path.is_file():
-        raise ShareError(f"Dosya bulunamadı: {path}")
+        raise ShareError(t(f"Dosya bulunamadı: {path}", f"File not found: {path}"))
     fields = {
         "event": "recording",
         "filename": path.name,

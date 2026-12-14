@@ -8,6 +8,8 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Signal
 
+from ekran.i18n import t
+
 log = logging.getLogger(__name__)
 
 # Süren işler. İş parçacığı sinyal yayarken QObject silinirse Qt çöker ya da kilitlenir
@@ -62,7 +64,7 @@ class BackgroundJob(QObject):
         except Exception as e:
             log.exception("İşte beklenmeyen hata")
             self.running = False
-            self.failed.emit(f"Beklenmeyen hata: {e}")
+            self.failed.emit(t(f"Beklenmeyen hata: {e}", f"Unexpected error: {e}"))
             return
         self.running = False
         self.done.emit(result)

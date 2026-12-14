@@ -11,6 +11,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ekran.i18n import t
 from ekran.ui import theme
 
 
@@ -103,7 +104,7 @@ class MicChip(QFrame):
         row.setContentsMargins(6, 2, 9, 2)
         row.setSpacing(5)
         self.icon = QLabel()
-        self.text = QLabel("Mikrofon")
+        self.text = QLabel(t("Mikrofon", "Microphone"))
         self.text.setObjectName("micText")
         self.meter = LevelMeter()
         row.addWidget(self.icon)
@@ -117,14 +118,15 @@ class MicChip(QFrame):
         self.meter.muted = muted
         self.icon.setPixmap(theme.glyph("mute" if muted else "mic", "#a4a6ad" if muted else "#ffc2c3",
                                         14).pixmap(14, 14))
-        self.text.setText("Sessiz" if muted else "Mikrofon")
+        self.text.setText(t("Sessiz", "Muted") if muted else t("Mikrofon", "Microphone"))
         self.setProperty("muted", muted)
         self.setStyleSheet(
             "QFrame#micChip { background: #2a2b2f; border: 1px solid #4a4b50; border-radius: 11px; }"
             "QLabel#micText { color: #a4a6ad; }" if muted else ""
         )
-        self.setToolTip("Mikrofon sessizde: tıkla, aç" if muted
-                        else "Mikrofon açık: sesin de kaydediliyor. Tıkla, sessize al")
+        self.setToolTip(t("Mikrofon sessizde: tıkla, aç", "Microphone muted. Click to unmute") if muted
+                        else t("Mikrofon açık: sesin de kaydediliyor. Tıkla, sessize al",
+                               "Microphone on: your voice is being recorded. Click to mute"))
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -151,7 +153,7 @@ class RecordingBar(theme.FloatingCard):
 
         texts = QVBoxLayout()
         texts.setSpacing(0)
-        self.status = QLabel("Hazırlanıyor…")
+        self.status = QLabel(t("Hazırlanıyor…", "Preparing…"))
         self.status.setObjectName("dim")
         self.timer = QLabel("00:00")
         self.timer.setObjectName("timer")
@@ -163,7 +165,7 @@ class RecordingBar(theme.FloatingCard):
         # Ses göstergeleri: mikrofon açıkken belirgin kırmızı etiket, sistem sesi için simge
         self.speaker = QLabel()
         self.speaker.setPixmap(theme.glyph("speaker", theme.TEXT_DIM, 16).pixmap(16, 16))
-        self.speaker.setToolTip("Sistem sesi kaydediliyor")
+        self.speaker.setToolTip(t("Sistem sesi kaydediliyor", "Recording system audio"))
         self.speaker.hide()
         row.addWidget(self.speaker)
         self.mic_chip = MicChip()
@@ -181,12 +183,13 @@ class RecordingBar(theme.FloatingCard):
         row.addWidget(self.pause_btn)
         self._set_pause_look(False)
 
-        self.stop_btn = QPushButton(" Durdur")
+        self.stop_btn = QPushButton(t(" Durdur", " Stop"))
         self.stop_btn.setObjectName("stop")
         self.stop_btn.setIcon(theme.glyph("stop", "white", 14))
         self.stop_btn.setIconSize(QSize(12, 12))
         self.stop_btn.setCursor(Qt.PointingHandCursor)
-        self.stop_btn.setToolTip(f"Kaydı durdur ({hotkey_text})" if hotkey_text else "Kaydı durdur")
+        self.stop_btn.setToolTip(t(f"Kaydı durdur ({hotkey_text})", f"Stop recording ({hotkey_text})") if hotkey_text
+                                    else t("Kaydı durdur", "Stop recording"))
         self.stop_btn.clicked.connect(self.stop_clicked)
         row.addWidget(self.stop_btn)
 
@@ -212,11 +215,11 @@ class RecordingBar(theme.FloatingCard):
     def _set_pause_look(self, paused: bool) -> None:
         self.pause_btn.setChecked(paused)
         self.pause_btn.setIcon(theme.glyph("play" if paused else "pause", "white", 14))
-        self.pause_btn.setToolTip("Kaydı sürdür" if paused else "Kaydı duraklat")
+        self.pause_btn.setToolTip(t("Kaydı sürdür", "Resume recording") if paused else t("Kaydı duraklat", "Pause recording"))
 
     def set_paused(self, elapsed: float) -> None:
         self.dot.active = False
-        self.status.setText("Duraklatıldı")
+        self.status.setText(t("Duraklatıldı", "Paused"))
         self.timer.setText(format_elapsed(elapsed))
         self._set_pause_look(True)
         self.pause_btn.setEnabled(True)
@@ -233,7 +236,7 @@ class RecordingBar(theme.FloatingCard):
 
     def set_starting(self):
         self.dot.active = False
-        self.status.setText("Hazırlanıyor…")
+        self.status.setText(t("Hazırlanıyor…", "Preparing…"))
         self.timer.setText("00:00")
         self.stop_btn.setEnabled(False)
         self.pause_btn.setEnabled(False)
@@ -241,7 +244,7 @@ class RecordingBar(theme.FloatingCard):
 
     def set_recording(self, elapsed: float = 0.0):
         self.dot.active = True
-        self.status.setText("Kaydediliyor")
+        self.status.setText(t("Kaydediliyor", "Recording"))
         self.timer.setText(format_elapsed(elapsed))
         self.stop_btn.setEnabled(True)
         if self.pause_btn.isChecked() or not self.pause_btn.isEnabled():
@@ -250,7 +253,7 @@ class RecordingBar(theme.FloatingCard):
 
     def set_saving(self):
         self.dot.active = False
-        self.status.setText("Kaydediliyor…")
-        self.timer.setText("Dosya yazılıyor")
+        self.status.setText(t("Kaydediliyor…", "Saving…"))
+        self.timer.setText(t("Dosya yazılıyor", "Writing file"))
         self.stop_btn.setEnabled(False)
         self.pause_btn.setEnabled(False)

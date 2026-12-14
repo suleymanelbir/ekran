@@ -1,5 +1,5 @@
 {
-  "_not": "Hakkında penceresi, kurucunun son sayfası ve README buradan beslenir. Uygulama bu dosyayı internetten güncellemez; bağlantılar yalnız kullanıcı tıklayınca tarayıcıda açılır. README'yi güncellemek için: python installer/make_assets.py --readme",
+  "_not": "Hakkında penceresi, kurucunun son sayfası ve README buradan beslenir. Uygulama bu dosyayı internetten güncellemez; bağlantılar yalnız kullanıcı tıklayınca tarayıcıda açılır. README'yi güncellemek için: python installer/make_assets.py --readme. İngilizce metinler *_en alanlarındadır (arayüz İngilizceyken kullanılır; yoksa Türkçesi gösterilir).",
   "app": {
     "github": "https://github.com/suleymanelbir/ekran"
   },
@@ -7,75 +7,90 @@
     "name": "Süleyman Elbir · Veilo",
     "web": "https://veilo.tr/",
     "github": "https://github.com/suleymanelbir",
-    "slogan": "Söylediğiniz kurumda kalır"
+    "slogan": "Söylediğiniz kurumda kalır",
+    "slogan_en": "What you say stays within your organization"
   },
   "installer": {
     "text": "ekran, Veilo tarafından geliştirildi. Belediyeler ve kurumlar için diğer çözümlerimiz:",
+    "text_en": "ekran is developed by Veilo. Our other solutions for municipalities and organizations:",
     "link_text": "veilo.tr",
     "url": "https://kentnabzi.veilo.tr/mobil-uygulamalar/"
   },
   "groups": [
     {
       "title": "Belediye çözümleri",
+      "title_en": "Municipal solutions",
       "projects": [
         {
           "name": "Cepte",
           "description": "Belediye hizmetlerini tek mobil uygulamada toplayan altyapı.",
+          "description_en": "A platform that brings municipal services together in one mobile app.",
           "url": "https://kentnabzi.veilo.tr/mobil-uygulamalar/#sehir"
         },
         {
           "name": "KentNabzı",
           "description": "Uydu verisiyle kentsel büyümeyi izleyen, belediye müdürlükleri için web aracı.",
+          "description_en": "A web tool for municipal departments that tracks urban growth with satellite data.",
           "url": "https://kentnabzi.veilo.tr/"
         }
       ]
     },
     {
       "title": "Kurumsal güvenlik",
+      "title_en": "Enterprise security",
       "projects": [
         {
           "name": "Veilo Messenger",
           "description": "Kendi sunucunuzda çalışan şifreli kurumsal mesajlaşma ve arama.",
+          "description_en": "Encrypted business messaging and calls on your own servers.",
           "url": "https://veilo.tr/"
         },
         {
           "name": "Voltbox",
           "description": "Kurumsal şifre kasası.",
+          "description_en": "Enterprise password vault.",
           "url": "https://volt.veilo.tr/"
         },
         {
           "name": "Gateway",
           "description": "Kurum içi çok faktörlü kimlik doğrulama (MFA) sunucusu.",
+          "description_en": "On-premises multi-factor authentication (MFA) server.",
           "url": "https://gateway.veilo.tr/"
         },
         {
           "name": "Axon",
           "description": "Cihaz ve sunucu yönetimi.",
+          "description_en": "Device and server management.",
           "url": "https://axon.veilo.tr/"
         },
         {
           "name": "Radar",
           "description": "Saldırı tespiti ve tepki.",
+          "description_en": "Intrusion detection and response.",
           "url": "https://radar.veilo.tr/"
         }
       ]
     },
     {
       "title": "Ücretsiz uygulamalar",
+      "title_en": "Free apps",
       "projects": [
         {
           "name": "Veilo Authenticator",
           "description": "İnternet izni olmayan, çevrimdışı 2FA uygulaması.",
+          "description_en": "An offline 2FA app with no internet permission.",
           "url": "https://auth.veilo.tr/"
         },
         {
           "name": "Mümin Kur'an",
           "description": "Android uygulaması (Google Play).",
+          "description_en": "Android app (Google Play).",
           "url": "https://play.google.com/store/apps/details?id=com.selbir.hafizapp"
         },
         {
           "name": "Tecvid Okulu",
           "description": "Android uygulaması (Google Play).",
+          "description_en": "Android app (Google Play).",
           "url": "https://play.google.com/store/apps/details?id=com.selbir.tecvidokulu"
         }
       ]

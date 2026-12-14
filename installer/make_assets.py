@@ -63,7 +63,7 @@ def update_readme(readme: Path) -> bool:
     from ekran.project import load_projects, projects_markdown
 
     text = readme.read_text(encoding="utf-8")
-    section = projects_markdown(load_projects())
+    section = projects_markdown(load_projects(lang="tr"))  # README bölümü Türkçe
     head = text.split(README_HEADING)[0].rstrip() + "\n\n"
     new = head + section
     if new != text:
@@ -76,8 +76,9 @@ def write_installer_defines(path: Path) -> None:
     """Kurucunun son sayfası için projects.json'daki metin ve bağlantı (ISPP #define)."""
     from ekran.project import load_projects
 
-    inst = load_projects().installer
-    gh = load_projects().github
+    inst = load_projects(lang="tr").installer
+    inst_en = load_projects(lang="en").installer
+    gh = load_projects(lang="tr").github
 
     def q(s: str) -> str:
         return s.replace('"', "'")
@@ -85,6 +86,8 @@ def write_installer_defines(path: Path) -> None:
     path.write_text(
         f'#define FinishText "{q(inst.text)}"\n'
         f'#define FinishLinkText "{q(inst.link_text)}"\n'
+        f'#define FinishTextEn "{q(inst_en.text)}"\n'
+        f'#define FinishLinkTextEn "{q(inst_en.link_text)}"\n'
         f'#define FinishURL "{q(inst.url)}"\n'
         f'#define GithubURL "{q(gh)}"\n',
         encoding="utf-8-sig",

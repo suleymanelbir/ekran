@@ -29,6 +29,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from ekran.i18n import t
 from ekran.ui import theme
 
 log = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ MOD_ORDER = ("Ctrl", "Alt", "Shift", "Win")
 
 # Yalnız kısayollar kipinde de gösterilen tuşlar (yazı içeriği sızdırmaz)
 SPECIAL_KEYS = {
-    0x08: "⌫", 0x09: "Tab", 0x0D: "Enter", 0x1B: "Esc", 0x20: "Boşluk",
+    0x08: "⌫", 0x09: "Tab", 0x0D: "Enter", 0x1B: "Esc", 0x20: t("Boşluk", "Space"),
     0x21: "PgUp", 0x22: "PgDn", 0x23: "End", 0x24: "Home",
     0x25: "←", 0x26: "↑", 0x27: "→", 0x28: "↓",
     0x2C: "PrtSc", 0x2D: "Ins", 0x2E: "Del",

@@ -49,6 +49,9 @@ Geliştirme ortamında: `.\.venv\Scripts\ekran-gui.exe`.
   (ör. `@`) gösterilmez, böylece parolalar videoya girmez. "Tüm tuşlar" her şeyi gösterir.
 - Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
   **Güncellemeleri denetle** düğmesi son sürümü hemen sorar.
+- **Dil:** arayüz Türkçe ya da İngilizce. Varsayılan Windows'un dili; Ayarlar → Genel → **Dil / Language**
+  (değişiklik uygulama yeniden başlatılınca geçerli olur). Komut satırı da aynı dili kullanır;
+  `EKRAN_LANG=en` ortam değişkeni ikisini de zorlar.
 - **Yeni sürüm bildirimi:** uygulama günde en fazla bir kez GitHub'a son sürümün numarasını sorar
   (`api.github.com`, yalnız `ekran/<sürüm>` tarayıcı kimliğiyle; başka bilgi gönderilmez). Yeni sürüm varsa
   bir kez bildirim çıkar ve tepsi menüsünde **Yeni sürüm: … · indir** satırı görünür; tıklamak indirme

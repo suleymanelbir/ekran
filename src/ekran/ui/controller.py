@@ -21,6 +21,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from ekran import convert, naming
 from ekran.ffmpeg import FFmpegNotFound
+from ekran.i18n import t
 from ekran.recorder import Recorder, RecorderError, RecordOptions, RecordResult
 
 log = logging.getLogger(__name__)
@@ -193,7 +194,7 @@ class RecordingController(QObject):
         if rec is not None:
             parts.append(rec.stop(timeout))
         if not parts:
-            raise RecorderError("Kaydedilmiş parça yok.")
+            raise RecorderError(t("Kaydedilmiş parça yok.", "No recorded parts."))
         if len(parts) == 1 and (self._final is None or parts[0].path == self._final):
             return parts[0]
         final = self._final or parts[0].path
@@ -203,7 +204,8 @@ class RecordingController(QObject):
         except convert.ConvertError as e:
             where = ", ".join(r.path.name for r in parts)
             raise convert.ConvertError(
-                f"Parçalar birleştirilemedi ({e}). Parçalar klasörde duruyor: {where}") from e
+                t(f"Parçalar birleştirilemedi ({e}). Parçalar klasörde duruyor: {where}",
+                  f"Couldn't join the parts ({e}). The parts are still in the folder: {where}")) from e
         for r in parts:
             try:
                 r.path.unlink()
@@ -229,7 +231,7 @@ class RecordingController(QObject):
         except _ERRORS as e:
             log.exception("Duraklatılamadı")
             if self._parts:  # önceki parçalar kaybolmasın: onlarla bitir
-                self._resume_failed_bg.emit("Kayıt duraklatılamadı: " + str(e))
+                self._resume_failed_bg.emit(t("Kayıt duraklatılamadı: ", "Couldn't pause recording: ") + str(e))
             else:
                 self._failed_bg.emit(str(e))
             return
@@ -244,7 +246,7 @@ class RecordingController(QObject):
             rec.start()
         except _ERRORS as e:
             log.exception("Sürdürülemedi")
-            self._resume_failed_bg.emit("Kayıt sürdürülemedi: " + str(e))
+            self._resume_failed_bg.emit(t("Kayıt sürdürülemedi: ", "Couldn't resume recording: ") + str(e))
             return
         self._resumed_bg.emit(rec)
 
