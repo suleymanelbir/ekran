@@ -411,7 +411,7 @@ class SettingsDialog(QDialog):
         self.test_result.setWordWrap(True)
         row.addWidget(self.test_result, 1)
         lay.addLayout(row)
-        secret = QLabel("Belirteç ve anahtarlar bu bilgisayarda ayarlar.json dosyasında düz metin saklanır.")
+        secret = QLabel("Belirteç ve gizli anahtar ayarlar.json dosyasında Windows hesabına bağlı olarak şifreli saklanır.")
         secret.setObjectName("dim")
         secret.setWordWrap(True)
         lay.addWidget(secret)
