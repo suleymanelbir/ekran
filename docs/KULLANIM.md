@@ -36,8 +36,10 @@ Geliştirme ortamında: `.\.venv\Scripts\ekran-gui.exe`.
   hiçbir zaman kaydedilmez. Duraklatılan aralıktaki ve kaydedilen alanın dışındaki tıklamalar atlanır.
   Komut satırı: `ekran trim DOSYA --start 2 --end 1:30` ya da `--cut-end 3` (sondan 3 sn).
   **Bulanıklaştır**: videonun bir karesi üzerinde gizlenecek alanları sürükleyerek seç
-  (Bulanık / Pikselli / Siyah kutu); kutular videonun tamamına uygulanır ve `<ad>_gizli.mp4`
-  yazılır. İstersen orijinal Geri Dönüşüm Kutusu'na taşınır. Bulanık etki çok küçük yazılarda
+  (Bulanık / Pikselli / Siyah kutu) ve `<ad>_gizli.mp4` yazılır. Seçili kutunun köşe ve kenar
+  tutamaçlarıyla boyutu değişir. Kutu varsayılan olarak videonun tamamında; kaydırıcıyı istediğin
+  saniyeye getirip **Buradan başlasın** / **Burada bitsin** ile yalnız o aralığa sınırlanır (**Tüm video**
+  geri alır). O karede etkin olmayan kutu soluk görünür. İstersen orijinal Geri Dönüşüm Kutusu'na taşınır. Bulanık etki çok küçük yazılarda
   tahmin edilebilir kalabilir; kesin gizlilik için Siyah kutu önerilir.
 - **Dosya adı**: varsayılan `ekran_2026-12-14_10-30-05.mp4`. Ayarlar → Kayıt yeri ve adı → **Dosya adı**
   kalıbıyla değiştirilebilir: `{tarih}` 2026-12-14, `{saat}` 10-30-05, `{yil}`, `{ay}`, `{gun}`
@@ -46,13 +48,24 @@ Geliştirme ortamında: `.\.venv\Scripts\ekran-gui.exe`.
 - **Geri sayım** (Ayarlar → Geri sayım: 3 / 5 / 10 sn; varsayılan kapalı): kayıt başlamadan önce kaydedilecek
   alanın ortasında 3-2-1 çıkar; videoya girmez. Sayaca tıklamak ya da kısayola yeniden basmak iptal eder.
 - Tepside **Ayarlar…**: kayıt klasörü ve dosya adı, kalite (Düşük/Orta/Yüksek), kare hızı (Otomatik/15/30/60), geri sayım,
-  kısayollar, ses, kayıtta tuş/tıklama ve fare imleci gösterimi, **Windows açılınca başlat**;
+  kısayollar, ses, kayıtta tuş/tıklama, kamera ve fare imleci gösterimi, rehber için adım kaydı,
+  **Windows açılınca başlat**;
   **Paylaşım** sekmesinde webhook, MinIO / S3 ya da SFTP.
 - **Tuş ve tıklama gösterimi** (Ayarlar → Kayıtta göster; varsayılan kapalı): basılan kısayol kayıt
   alanının alt ortasında belirir (aynı tuş tekrarlanınca "×2"), tıklanan yerde halka çıkar (sol mavi,
   sağ turuncu). İkisi de videoya girer. "Yalnız kısayollar" kipi Ctrl/Alt/Win birleşimlerini ve
   Enter, Esc, F tuşları, oklar gibi özel tuşları gösterir; düz yazılan harfler ve AltGr karakterleri
   (ör. `@`) gösterilmez, böylece parolalar videoya girmez. "Tüm tuşlar" her şeyi gösterir.
+- **Kamera** (Ayarlar → Kayıtta göster → Kamera; varsayılan kapalı): kaydedilen alanın sağ alt köşesinde
+  yuvarlak kamera görüntüsü; videoya girer. Kayıt sırasında sürükleyerek taşınır, fare tekerleğiyle
+  büyür / küçülür, çift tıklayınca köşe değiştirir. Geri sayım başlarken açılır (ısınması kayda girmez),
+  kayıt bitince kapanır. "İlk bulunan kamera" ya da adıyla belirli bir kamera seçilebilir; boyut
+  Küçük / Orta / Büyük.
+- **Ekrana çizim** (kayıt çubuğundaki kalem ya da `Ctrl+Shift+F8`): kaydedilen alanın üstüne kalem, ok ve
+  kutu çizilir; 5 renk. Çizimler videoya girer, araç çubuğu girmez. Çizim kipinde fare tuvale gider;
+  **Bitti** (ya da `Esc`) ile çıkınca çizimler ekranda kalır, tıklamalar yeniden uygulamalara geçer.
+  Çizim kipinde: `P` kalem, `A` ok, `B` kutu, `Ctrl+Z` ya da sağ tık geri al, `Delete` temizle.
+  Kayıt bitince çizimler silinir.
 - Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
   **Güncellemeleri denetle** düğmesi son sürümü hemen sorar.
 - **Dil:** arayüz Türkçe ya da İngilizce. Varsayılan Windows'un dili; Ayarlar → Genel → **Dil / Language**

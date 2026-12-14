@@ -38,11 +38,11 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 
 | | |
 |---|---|
-| **Kayıt** | Tam ekran, alan, pencere; çoklu monitör · sistem sesi, mikrofon ya da ikisi (canlı seviye göstergesi, kayıtta sessize alma) · duraklat / sürdür · 3-2-1 geri sayım · kulaklık takılınca sistem sesi yeni aygıta geçer |
+| **Kayıt** | Tam ekran, alan, pencere; çoklu monitör · sistem sesi, mikrofon ya da ikisi (canlı seviye göstergesi, kayıtta sessize alma) · köşede kamera görüntüsü · duraklat / sürdür · 3-2-1 geri sayım · kulaklık takılınca sistem sesi yeni aygıta geçer |
 | **Ekran görüntüsü** | Alan seç → PNG kayıt klasörüne ve panoya (`Ctrl+Shift+4`) |
-| **Düzenleme** | Kare doğruluğunda kırpma · GIF (kare hızı ve genişlik ayarlı) · bulanık / pikselli / siyah kutu ile gizleme · yeniden adlandırma ve dosya adı kalıbı |
+| **Düzenleme** | Kare doğruluğunda kırpma · GIF (kare hızı ve genişlik ayarlı) · bulanık / pikselli / siyah kutu ile gizleme (boyutlandırılabilir, istenirse yalnız belli saniyelerde) · yeniden adlandırma ve dosya adı kalıbı |
 | **Rehber** | Kayıttaki tıklamalardan adım adım, ekran görüntülü rehber (HTML + Markdown); yazılan metin kaydedilmez |
-| **Kayıtta göster** | Basılan kısayollar ve fare tıklamaları (sunum ve eğitim videoları için) |
+| **Kayıtta göster** | Basılan kısayollar ve fare tıklamaları · ekrana çizim: kalem, ok, kutu (sunum ve eğitim videoları için) |
 | **Paylaşım** | Webhook (n8n, Make, kendi API'n), MinIO / S3, SFTP · kayıt bitince otomatik ya da tek tıkla · dönen bağlantıyı kopyala |
 | **Otomasyon** | `ekran-cli`: `record`, `shot`, `trim`, `gif`, `guide`, `share`, `doctor` |
 | **Kurulum** | Yönetici izni istemeyen `setup.exe` ya da portable zip · FFmpeg gömülü · Windows açılınca başlat |
@@ -72,6 +72,7 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 | `Ctrl+Shift+E` | Pencere seçip kaydet |
 | `Ctrl+Shift+4` | Alan seçip ekran görüntüsü al |
 | `Ctrl+Shift+F9` | Kaydı duraklat / sürdür |
+| `Ctrl+Shift+F8` | Kayıtta ekrana çiz (kalem, ok, kutu) |
 
 Hepsi Ayarlar → Kısayollar'dan değiştirilebilir. Ayrıntılar: [kullanım kılavuzu](docs/KULLANIM.md).
 
@@ -172,11 +173,12 @@ Paketi kendin üretmek için: [installer/README.md](installer/README.md). README
 - [x] `setup.exe` ve portable zip
 - [x] Paylaşım: webhook (n8n), MinIO / S3, SFTP
 - [x] GIF, bulanıklaştırma, tuş / tıklama gösterimi, kırpma, duraklat / sürdür, ekran görüntüsü
-- [ ] Kayıtta köşede kamera görüntüsü
-- [ ] Kayıt sırasında ekrana çizim (ok, kutu, kalem)
+- [x] Kayıtta köşede kamera görüntüsü, kayıt sırasında ekrana çizim (ok, kutu, kalem)
+- [x] Tıklamalardan adım adım rehber; bulanıklaştırmada zaman aralığı ve boyutlandırma
+- [ ] Rehbere sesin yazıya dökümü ve tıklanan düğmenin adı
 - [x] İngilizce arayüz, yeni sürüm bildirimi
 - [ ] Kod imzalama (SmartScreen uyarısı olmadan kurulum)
-- [ ] winget paketi (manifest hazır: [packaging/winget](packaging/winget)), Scoop
+- [ ] winget paketi (gönderildi, Microsoft incelemesinde: [packaging/winget](packaging/winget)), Scoop
 - [ ] Linux (x11grab / PipeWire): katkıya açık
 
 Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneriler için
@@ -187,7 +189,9 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
 **ekran** ("screen" in Turkish) is a lightweight, open-source (MIT) screen recorder for Windows 10/11.
 
 - One hotkey to record full screen, a region or a window; `Ctrl+Shift+4` for a screenshot to the clipboard.
-- Built-in post-recording tools: frame-accurate trim, GIF export, blur / pixelate / black-box redaction, rename.
+- Built-in post-recording tools: frame-accurate trim, GIF export, blur / pixelate / black-box redaction
+  (resizable boxes, optionally limited to a time range), rename.
+- While recording: a round webcam bubble in the corner, on-screen drawing (pen, arrow, box), key and click display.
 - Step-by-step guides: clicks and shortcuts during recording become an HTML / Markdown guide with marked
   screenshots, each step linked to its moment in the video. Typed text is never saved.
 - Auto-upload to **your own** infrastructure: webhook (n8n), MinIO / S3-compatible storage, SFTP.

@@ -101,6 +101,23 @@
 
 ## Test notları
 
+### 2026-12-14 — 0.6.0: kamera, ekrana çizim, bulanıklaştırmada zaman aralığı, rehber
+
+- **Canlı uçtan uca deneme** (gerçek tepsi uygulaması, gerçek kancalar, gdigrab, kendi test penceresinin
+  alanı): iki gönderilmiş tıklama rehberde tam yerinde (fark 0,000), adım 1'de kırmızı işaret; çizilen
+  sarı ok ve köşedeki kamera balonu (sahte lavfi kamera) videoda. İlk denemede balon videoda yoktu:
+  gösterilirken öne alınmıyordu, düzeltildi. Kayıtlar silindi.
+- **Kamera:** FFmpeg dshow → 320x320 RGB ham kare → yuvarlak balon (kayıttan dışlanmaz). Bu makinede kamera
+  yok: gerçek kamerayla denenmedi.
+- **Çizim:** tuval kaydedilen alanın üstünde (videoya girer), araç çubuğu dışlanır. Çizim kipinde neredeyse
+  saydam örtü (tamamen saydam piksel tıklamayı geçirir); kipten çıkınca `WindowTransparentForInput`.
+- **Bulanıklaştırma:** `Box.start/end` → `enable='between(t,…)'` (overlay ve drawbox). Tutamaçlarla
+  boyutlandırma; etkin olmayan kutu soluk.
+- [ ] Gerçek bir kamerayla dene (dshow adı, ilk karenin gelme süresi, kamera başka uygulamadaysa hata metni)
+- [ ] Çizim tuvali çoklu monitörde, farklı DPI'da dene
+- [ ] Kamera balonu ve çizim yalnız masaüstü yakalamada videoya girer (pencere kaydı da alan olarak
+  yakalandığı için şu an hepsi masaüstü); ileride pencere başlığıyla yakalama eklenirse görünmez
+
 ### 2026-12-14 — Rehber prototipi (tıklamalardan adım adım rehber)
 
 - **Kayıt:** Ayarlar → Genel → *Rehber için adımları kaydet*. Mevcut tuş/tıklama kancaları gösterim kapalıyken

@@ -113,9 +113,9 @@ def test_pause_hotkey(tray, monkeypatch):
     assert toggled == [1]
 
 
-def test_tray_registers_five_hotkeys(tray):
+def test_tray_registers_all_hotkeys(tray):
     t, _ = tray
-    assert [h.text for h in t.hotkeys][-2:] == ["Ctrl+Shift+4", "Ctrl+Shift+F9"]
+    assert [h.text for h in t.hotkeys][-3:] == ["Ctrl+Shift+4", "Ctrl+Shift+F9", "Ctrl+Shift+F8"]
 
 
 def test_settings_dialog_hotkeys(qapp, tmp_path):
