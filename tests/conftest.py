@@ -8,6 +8,8 @@ import pytest
 
 # Arayüz testleri ekranda pencere açmasın
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Testler Türkçe metinleri denetler; İngilizce test_i18n.py'de ayrıca denenir
+os.environ["EKRAN_LANG"] = "tr"
 
 
 @pytest.fixture(scope="session")

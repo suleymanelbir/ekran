@@ -65,7 +65,7 @@ _SAVED_FIELDS = (
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
-    "update_last", "update_seen",
+    "update_last", "update_seen", "language",
 )
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
@@ -135,6 +135,7 @@ class Settings:
     update_check: bool = True
     update_last: str = ""     # son denetim (Unix zamanı)
     update_seen: str = ""     # bildirimi gösterilmiş en son sürüm (aynı sürüm için tekrar sorulmaz)
+    language: str = "auto"    # auto (Windows'un dili) | tr | en; değişiklik yeniden başlatınca geçerli
 
     @property
     def countdown_seconds(self) -> int:
@@ -187,6 +188,8 @@ class Settings:
             s.share_target = "webhook"
         if s.show_keys not in KEY_MODES:
             s.show_keys = "off"
+        if s.language not in ("auto", "tr", "en"):
+            s.language = "auto"
         return s
 
     def save(self, folder: Path | None = None) -> None:
