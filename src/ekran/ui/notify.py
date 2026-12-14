@@ -3,9 +3,11 @@
 [✓] Kayıt kaydedildi                         ×
     ekran_2026-12-13_21-04-10.mp4
     0:10 · 1,2 MB
-    [Klasörü aç]  [Kopyala]
+    [Klasörü aç]  [Kopyala]  [Gönder]
+    Gönderiliyor… %42
 
-Dosya adına tıklamak videoyu açar. Fare üstündeyken kapanmaz.
+Dosya adına tıklamak videoyu açar. Fare üstündeyken ve gönderim sürerken kapanmaz.
+"Gönder" yalnız paylaşım (webhook) ayarlanmışsa görünür.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QMimeData, QPropertyAnimation, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QMimeData, QPropertyAnimation, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
@@ -57,9 +59,13 @@ def open_file(path: Path) -> None:
 
 
 class DoneToast(theme.FloatingCard):
-    def __init__(self, path: Path, duration: float | None):
+    share_requested = Signal()
+
+    def __init__(self, path: Path, duration: float | None, can_share: bool = False):
         super().__init__()
         self.path = path
+        self.sharing = False
+        self.link: str | None = None
         self.setAttribute(Qt.WA_DeleteOnClose)
 
         root = QHBoxLayout(self.card)
@@ -115,13 +121,28 @@ class DoneToast(theme.FloatingCard):
         self.copy_btn.setIconSize(QSize(15, 15))
         self.copy_btn.setToolTip("Videoyu panoya kopyala; istediğin yere yapıştır")
         self.copy_btn.clicked.connect(self._copy)
-        for b in (folder, self.copy_btn):
+        self.share_btn = QPushButton(" Gönder")
+        self.share_btn.setIcon(theme.glyph("send"))
+        self.share_btn.setIconSize(QSize(15, 15))
+        self.share_btn.setToolTip("Videoyu ayarlardaki webhook adresine gönder")
+        self.share_btn.clicked.connect(self._on_share_clicked)
+        self.share_btn.setVisible(can_share)
+        for b in (folder, self.copy_btn, self.share_btn):
             b.setCursor(Qt.PointingHandCursor)
             buttons.addWidget(b)
         buttons.addStretch()
         col.addLayout(buttons)
+
+        self.share_status = QLabel("")
+        self.share_status.setObjectName("dim")
+        self.share_status.setWordWrap(True)
+        self.share_status.setOpenExternalLinks(False)
+        self.share_status.linkActivated.connect(self._copy_link)
+        self.share_status.setMaximumWidth(360)
+        self.share_status.hide()
+        col.addWidget(self.share_status)
         root.addLayout(col)
-        self.card.setMinimumWidth(330)
+        self.card.setMinimumWidth(380 if can_share else 330)
 
         self._close_timer = QTimer(self)
         self._close_timer.setSingleShot(True)
@@ -132,6 +153,67 @@ class DoneToast(theme.FloatingCard):
         self.copy_btn.setText(" Kopyalandı")
         self.copy_btn.setIcon(theme.glyph("check", theme.SUCCESS))
         self._close_timer.start(1500)
+
+    # --- paylaşım --------------------------------------------------------
+
+    def _on_share_clicked(self):
+        if self.link:
+            self._copy_link()
+            return
+        self.share_requested.emit()
+
+    def set_sharing(self, pct: int) -> None:
+        self.sharing = True
+        self._close_timer.stop()
+        self.share_btn.setEnabled(False)
+        self.share_status.setText(f"Gönderiliyor… %{pct}")
+        self.share_status.setStyleSheet("")
+        self._show_status()
+
+    def set_shared(self, link: str | None) -> None:
+        self.sharing = False
+        self.link = link
+        if link:
+            self.share_status.setText(
+                f'Gönderildi · <a href="#" style="color:{theme.ACCENT_HOVER}">bağlantıyı kopyala</a>'
+            )
+            self.share_btn.setText(" Bağlantı")
+            self.share_btn.setToolTip("Sunucunun döndürdüğü bağlantıyı panoya kopyala")
+            self.share_btn.setIcon(theme.glyph("copy"))
+            self.share_btn.setEnabled(True)
+        else:
+            self.share_status.setText("Gönderildi.")
+            self.share_btn.setText(" Gönderildi")
+            self.share_btn.setIcon(theme.glyph("check", theme.SUCCESS))
+        self.share_status.setStyleSheet(f"color: {theme.SUCCESS};")
+        self._show_status()
+        self._close_timer.start(AUTO_CLOSE_MS)
+
+    def set_share_failed(self, message: str) -> None:
+        self.sharing = False
+        self.share_btn.setText(" Tekrar dene")
+        self.share_btn.setIcon(theme.glyph("send"))
+        self.share_btn.setEnabled(True)
+        self.share_status.setText("Gönderilemedi: " + message)
+        self.share_status.setStyleSheet("color: #ff8a8b;")
+        self._show_status()
+        self._close_timer.stop()  # hatayı okuyabilsin; kendisi kapatır
+
+    def _show_status(self) -> None:
+        grow = self.share_status.isHidden()
+        self.share_status.show()
+        if self.isVisible():
+            # kart büyüdü: sağ alt köşeye yapışık kalsın
+            self.place_bottom_right(QGuiApplication.primaryScreen().availableGeometry())
+        elif grow:
+            self.adjustSize()
+
+    def _copy_link(self, *_):
+        if self.link:
+            QGuiApplication.clipboard().setText(self.link)
+            self.share_btn.setText(" Kopyalandı")
+            self.share_btn.setIcon(theme.glyph("check", theme.SUCCESS))
+            self._close_timer.start(1500)
 
     def popup(self):
         screen = QGuiApplication.primaryScreen().availableGeometry()
@@ -151,5 +233,6 @@ class DoneToast(theme.FloatingCard):
         super().enterEvent(e)
 
     def leaveEvent(self, e):
-        self._close_timer.start(AUTO_CLOSE_MS // 2)
+        if not self.sharing and not self.share_status.text().startswith("Gönderilemedi"):
+            self._close_timer.start(AUTO_CLOSE_MS // 2)
         super().leaveEvent(e)

@@ -57,7 +57,12 @@ def config_dir() -> Path:
 
 SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
-_SAVED_FIELDS = ("audio", "quality", "hotkey", "region_hotkey", "output_dir")
+_SAVED_FIELDS = (
+    "audio", "quality", "hotkey", "region_hotkey", "output_dir",
+    "webhook_url", "webhook_token",
+)
+# Açık/kapalı seçenekler (JSON'da true/false)
+_BOOL_FIELDS = ("share_enabled", "share_auto")
 
 AUDIO_MODES = ("none", "mic", "system", "both")
 # Kalite → CRF/CQ (düşük sayı = daha net, daha büyük dosya)
@@ -74,9 +79,11 @@ class Settings:
     fps: int = 30
     audio: str = "system"  # none | mic | system | both
     quality: str = "medium"  # low | medium | high
-    # Paylaşım (webhook) varsayılan olarak kapalı; 3. adımda doldurulacak
+    # Paylaşım (webhook, ör. n8n). Varsayılan kapalı; hiçbir şey kendiliğinden gönderilmez.
     share_enabled: bool = False
     webhook_url: str = ""
+    webhook_token: str = ""   # isteğe bağlı; Authorization başlığı olarak gönderilir
+    share_auto: bool = False  # kayıt bitince sormadan gönder
 
     @property
     def crf(self) -> int:
@@ -95,7 +102,10 @@ class Settings:
         for key in _SAVED_FIELDS:
             value = data.get(key)
             if isinstance(value, str) and value.strip():
-                setattr(s, key, Path(value) if key == "output_dir" else value)
+                setattr(s, key, Path(value) if key == "output_dir" else value.strip())
+        for key in _BOOL_FIELDS:
+            if isinstance(data.get(key), bool):
+                setattr(s, key, data[key])
         if s.audio not in AUDIO_MODES:
             s.audio = "system"
         if s.quality not in QUALITY_CRF:
@@ -105,7 +115,8 @@ class Settings:
     def save(self, folder: Path | None = None) -> None:
         folder = folder or config_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        data = {key: str(getattr(self, key)) for key in _SAVED_FIELDS}
+        data: dict[str, object] = {key: str(getattr(self, key)) for key in _SAVED_FIELDS}
+        data.update({key: bool(getattr(self, key)) for key in _BOOL_FIELDS})
         (folder / SETTINGS_FILE).write_text(
             json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
         )

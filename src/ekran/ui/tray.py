@@ -18,6 +18,7 @@ from ekran.ui.notify import DoneToast, open_file
 from ekran.ui.overlay import RecordingBar, format_elapsed
 from ekran.ui.region import RegionFrame, RegionSelector
 from ekran.ui.settings import AUDIO_LABELS, SettingsDialog
+from ekran.ui.share import ShareJob, share_ready
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class TrayApp(QObject):
         self._toast: DoneToast | None = None
         self._settings_dlg: SettingsDialog | None = None
         self._about_dlg: AboutDialog | None = None
+        self._share_jobs: list[ShareJob] = []  # sürenler (çöp toplayıcı silmesin)
         self.selector = RegionSelector()
         self.selector.selected.connect(self._on_region_selected)
         self.frame = RegionFrame()
@@ -415,11 +417,61 @@ class TrayApp(QObject):
 
     def _on_finished(self, result: RecordResult) -> None:
         duration = result.frames / result.plan.fps if result.frames else None
-        if self._toast:
+        if self._toast and not self._toast.sharing:
             self._toast.close()
-        self._toast = DoneToast(result.path, duration)
-        self._toast.destroyed.connect(lambda *_: setattr(self, "_toast", None))
-        self._toast.popup()
+        can_share = share_ready(self.settings)
+        toast = self._toast = DoneToast(result.path, duration, can_share)
+        toast.destroyed.connect(lambda *_: self._toast is toast and setattr(self, "_toast", None))
+        toast.share_requested.connect(lambda: self.share(result.path, duration, toast))
+        toast.popup()
+        if can_share and self.settings.share_auto:
+            self.share(result.path, duration, toast)
+
+    # --- paylaşım --------------------------------------------------------
+
+    def share(self, path, duration: float | None, toast: DoneToast | None = None) -> ShareJob | None:
+        """Videoyu webhook'a gönder. İlerleme bildirimde; bildirim kapandıysa tepside."""
+        if not share_ready(self.settings):
+            return None
+        job = ShareJob(self.settings, path, duration)
+        self._share_jobs.append(job)
+        alive = {"toast": toast}
+
+        def toast_alive() -> DoneToast | None:
+            t = alive["toast"]
+            try:
+                return t if t is not None and t.isVisible() else None
+            except RuntimeError:  # C++ nesnesi silinmiş
+                return None
+
+        def on_progress(pct: int) -> None:
+            if t := toast_alive():
+                t.set_sharing(pct)
+
+        def on_done(res) -> None:
+            self._share_jobs.remove(job)
+            if t := toast_alive():
+                t.set_shared(res.link)
+            else:
+                extra = f"\n{res.link}" if res.link else ""
+                self.tray.showMessage("Gönderildi", f"{path.name}{extra}", theme.tray_icon(False), 5000)
+
+        def on_failed(msg: str) -> None:
+            self._share_jobs.remove(job)
+            if t := toast_alive():
+                t.set_share_failed(msg)
+            else:
+                self.tray.showMessage("Gönderilemedi", f"{path.name}: {msg}"[:400],
+                                      QSystemTrayIcon.Warning, 10000)
+
+        job.progress.connect(on_progress)
+        job.done.connect(on_done)
+        job.failed.connect(on_failed)
+        if toast:
+            toast.destroyed.connect(lambda *_: alive.update(toast=None))
+            toast.set_sharing(0)
+        job.start()
+        return job
 
     def _on_failed(self, message: str) -> None:
         self.tray.showMessage("Kayıt başarısız", message[-400:], QSystemTrayIcon.Critical, 10000)

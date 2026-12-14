@@ -106,6 +106,20 @@ QPushButton#hotkey {{
     font-size: 9.5pt; font-weight: 600; text-align: left;
 }}
 QPushButton#hotkey:checked {{ border-color: {ACCENT}; color: {ACCENT_HOVER}; }}
+QTabWidget::pane {{ border: none; border-top: 1px solid {BORDER}; }}
+QTabBar::tab {{
+    background: transparent; color: {TEXT_DIM}; padding: 7px 14px; margin-right: 4px;
+    border: none; border-bottom: 2px solid transparent; font-size: 9.5pt;
+}}
+QTabBar::tab:selected {{ color: {TEXT}; border-bottom-color: {ACCENT}; font-weight: 600; }}
+QTabBar::tab:hover {{ color: {TEXT}; }}
+QCheckBox {{ font-size: 9.5pt; spacing: 8px; }}
+QCheckBox:disabled, QLineEdit:disabled {{ color: {TEXT_DIM}; }}
+QCheckBox::indicator {{
+    width: 16px; height: 16px; border-radius: 4px;
+    border: 1px solid {BORDER}; background: #17181a;
+}}
+QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; }}
 QMenu {{
     background: {SURFACE};
     border: 1px solid {BORDER};
@@ -117,6 +131,20 @@ QMenu::item:selected {{ background: {SURFACE_HOVER}; }}
 QMenu::item:disabled {{ color: {TEXT_DIM}; }}
 QMenu::separator {{ height: 1px; background: {BORDER}; margin: 5px 8px; }}
 """
+
+
+def checkbox_style() -> str:
+    """İşaretli kutuya onay imi. Stil sayfası resmi dosyadan ister; çizip geçici klasöre yazılır."""
+    import tempfile
+    from pathlib import Path
+
+    path = Path(tempfile.gettempdir()) / "ekran-check.png"
+    if not path.is_file():
+        try:
+            glyph("check", "white", 16).pixmap(16, 16).save(str(path))
+        except OSError:
+            return ""
+    return f'QCheckBox::indicator:checked {{ image: url("{path.as_posix()}"); }}'
 
 
 def font(size: float = 9.0, bold: bool = False) -> QFont:
@@ -233,6 +261,17 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         p.setBrush(c)
         for x, y in ((0.14, 0.22), (0.86, 0.22), (0.14, 0.78), (0.86, 0.78)):
             p.drawEllipse(QPointF(s * x, s * y), s * 0.08, s * 0.08)
+    elif kind == "send":
+        # kağıt uçak
+        p.setPen(pen)
+        path = QPainterPath()
+        path.moveTo(s * 0.12, s * 0.46)
+        path.lineTo(s * 0.88, s * 0.14)
+        path.lineTo(s * 0.62, s * 0.86)
+        path.lineTo(s * 0.46, s * 0.56)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawLine(QPointF(s * 0.46, s * 0.56), QPointF(s * 0.88, s * 0.14))
     elif kind == "settings":
         # üç kaydırıcı
         p.setPen(pen)

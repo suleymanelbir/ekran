@@ -8,6 +8,12 @@
   Yönetici izni yok (`%LOCALAPPDATA%\Programs\ekran`), Başlat menüsü kısayolu, isteğe bağlı masaüstü
   kısayolu ve "Windows açılınca başlat". FFmpeg ve lisans bildirimleri (`licenses\`) pakette.
 - [x] **GitHub deposu**: https://github.com/suleymanelbir/ekran (herkese açık), `projects.json` ile aynı.
+- [x] **Webhook (n8n) paylaşımı (3. adım)**: Ayarlar → Paylaşım sekmesi (adres, belirteç, otomatik gönder,
+  bağlantı denemesi). Video multipart/form-data `data` alanında, akışla (belleğe almadan) gönderiliyor;
+  yanıttaki `url`/`link` bildirimde kopyalanabiliyor. Bildirimde Gönder / ilerleme / Tekrar dene.
+  CLI: `ekran share DOSYA`, `ekran record --share`.
+- [ ] **Webhook'u gerçek bir n8n kurulumuyla dene** (şu an yerel test sunucusuyla doğrulandı).
+- [ ] Belirteci düz metin yerine Windows Kimlik Bilgisi Yöneticisi'nde (DPAPI) saklamak.
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
   kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
   derlemesi boyutu ciddi küçültür.
@@ -58,6 +64,15 @@
 - [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-14 — Webhook paylaşımı
+
+- `ekran record --duration 3 --audio none --share --url http://127.0.0.1:8765/webhook/ekran`: yerel test
+  sunucusu multipart gövdeyi ayrıştırdı; `data` 423 014 bayt (dosyayla aynı), `duration` 3.00, `created_at`
+  saat dilimiyle. Alınan dosya ffprobe'da 3,00 sn. Yanıttaki `url` CLI çıktısına yansıdı.
+- Birim testleri: alanlar, Authorization, chunked kullanılmaması, ilerleme, 404/403 ipuçları, bağlantı hatası,
+  ayarlar penceresindeki doğrulama ve "Bağlantıyı dene", bildirim durumları, tepside otomatik gönderim.
+- Ayarlar (Genel / Paylaşım sekmeleri) ve bildirim (gönderiliyor %42 / gönderildi + bağlantı) ekran görüntüleriyle kontrol edildi.
 
 ### 2026-12-13 — setup.exe kurulum testi (0.1.0.dev0)
 

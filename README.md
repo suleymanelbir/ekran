@@ -3,7 +3,7 @@
 Windows öncelikli, açık kaynak (MIT) ekran kaydedici. Python + FFmpeg + PySide6.
 
 > Durum: erken sürüm (0.1.0). Tepsi uygulaması, alan seçici, komut satırı ve
-> kurucu (setup.exe / portable zip) çalışıyor; pencere seçici, GIF ve paylaşım henüz yok.
+> kurucu (setup.exe / portable zip) ve webhook (n8n) paylaşımı çalışıyor; pencere seçici ve GIF henüz yok.
 
 ## Kurulum
 
@@ -57,6 +57,30 @@ Tepsi uygulaması:
   Ses seçimi `%APPDATA%\ekran\ayarlar.json` dosyasında saklanır. Mikrofon açıkken kayıt
   çubuğunda kırmızı **Mikrofon** etiketi görünür. Günlük: `%APPDATA%\ekran\ekran.log`
 
+### Paylaşım (webhook / n8n)
+
+Varsayılan kapalı. Tepside **Ayarlar… → Paylaşım**: webhook adresi, isteğe bağlı belirteç
+(`Authorization` başlığı; tek kelimeyse `Bearer` eklenir) ve "Kayıt bitince sormadan gönder".
+**Bağlantıyı dene** küçük bir JSON (`{"event": "test"}`) gönderir. Otomatik gönderim kapalıyken
+bitti bildiriminde **Gönder** düğmesi çıkar.
+
+Video `multipart/form-data` ile POST edilir:
+
+| Alan | İçerik |
+|---|---|
+| `data` | video dosyası (n8n'de ikili veri `data` adıyla gelir) |
+| `event` | `recording` |
+| `filename`, `size`, `duration`, `created_at`, `app` | dosya adı, bayt, saniye, ISO 8601 zaman, `ekran <sürüm>` |
+
+Sunucu JSON ile `{"url": "https://..."}` (ya da `link` / `shareUrl`) döndürürse bildirimde
+"bağlantıyı kopyala" çıkar. n8n'de: **Webhook** düğümü (HTTP Method: POST) → videoyu istediğin
+yere yükle (S3, Drive, Nextcloud…) → **Respond to Webhook** ile `{"url": ...}` döndür. Webhook
+düğümünde "Respond" seçeneğini "Using 'Respond to Webhook' Node" yap. Test adresi (`/webhook-test/`)
+yalnız n8n'de "Listen for test event" açıkken çalışır; kalıcı kullanımda akışı etkinleştirip
+`/webhook/` adresini kullan.
+
+Belirteç `ayarlar.json` dosyasında düz metin saklanır.
+
 Komut satırı (kurulu pakette `ekran-cli.exe`):
 
 ```powershell
@@ -65,6 +89,9 @@ Komut satırı (kurulu pakette `ekran-cli.exe`):
 
 Ses: `--audio none|mic|system|both` (varsayılan `system`: sistem sesi açık, mikrofon kapalı).
 Mikrofonu adıyla seçmek için `--mic "AD"`; aygıt listesi `ekran doctor` çıktısında.
+
+Webhook'a gönderme: `record ... --share` ya da var olan bir dosya için
+`ekran share DOSYA` (adres ayarlardan, ya da `--url`, `--token`).
 
 ```powershell
 .\.venv\Scripts\ekran.exe doctor

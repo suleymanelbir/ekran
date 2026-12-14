@@ -1,4 +1,4 @@
-"""Ayarlar penceresi: kayıt klasörü, kalite, kısayollar, ses."""
+"""Ayarlar penceresi: Genel (klasör, kalite, kısayollar, ses) ve Paylaşım (webhook)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
@@ -16,13 +17,16 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from ekran.config import AUDIO_MODES, Settings
+from ekran.share.webhook import ShareError, check_url
 from ekran.ui import theme
 from ekran.ui.hotkey import parse_hotkey
+from ekran.ui.share import TestJob
 
 AUDIO_LABELS = {
     "system": "Sistem sesi",
@@ -115,7 +119,7 @@ class SettingsDialog(QDialog):
         self.setObjectName("settings")
         self.setWindowTitle("ekran - Ayarlar")
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
-        self.setStyleSheet(theme.STYLE)
+        self.setStyleSheet(theme.STYLE + theme.checkbox_style())
         self.setMinimumWidth(500)
         self.draft = dataclasses.replace(settings)
         self.result_settings: Settings | None = None
@@ -129,8 +133,15 @@ class SettingsDialog(QDialog):
         root.addWidget(title)
         root.addSpacing(8)
 
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        general = QWidget()
+        gen = QVBoxLayout(general)
+        gen.setContentsMargins(0, 14, 0, 0)
+        gen.setSpacing(6)
+
         # kayıt klasörü
-        root.addWidget(self._section("KAYIT KLASÖRÜ"))
+        gen.addWidget(self._section("KAYIT KLASÖRÜ"))
         row = QHBoxLayout()
         self.folder = QLineEdit(str(self.draft.output_dir))
         self.folder.setReadOnly(True)
@@ -141,11 +152,11 @@ class SettingsDialog(QDialog):
         btn_folder.clicked.connect(self._choose_folder)
         row.addWidget(self.folder, 1)
         row.addWidget(btn_folder)
-        root.addLayout(row)
-        root.addSpacing(12)
+        gen.addLayout(row)
+        gen.addSpacing(12)
 
         # kalite
-        root.addWidget(self._section("KALİTE"))
+        gen.addWidget(self._section("KALİTE"))
         seg = QHBoxLayout()
         seg.setSpacing(0)
         self.quality_group = QButtonGroup(self)
@@ -162,14 +173,14 @@ class SettingsDialog(QDialog):
             self.quality_buttons[key] = b
             seg.addWidget(b)
         seg.addStretch(1)
-        root.addLayout(seg)
+        gen.addLayout(seg)
         self.quality_hint = QLabel(QUALITY_HINTS[self.draft.quality])
         self.quality_hint.setObjectName("dim")
-        root.addWidget(self.quality_hint)
-        root.addSpacing(12)
+        gen.addWidget(self.quality_hint)
+        gen.addSpacing(12)
 
         # kısayollar
-        root.addWidget(self._section("KISAYOLLAR"))
+        gen.addWidget(self._section("KISAYOLLAR"))
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(8)
@@ -185,11 +196,11 @@ class SettingsDialog(QDialog):
             btn.changed.connect(lambda *_: self._validate())
             btn.toggled.connect(self._on_capture)
         grid.setColumnStretch(0, 1)
-        root.addLayout(grid)
-        root.addSpacing(12)
+        gen.addLayout(grid)
+        gen.addSpacing(12)
 
         # ses
-        root.addWidget(self._section("SES"))
+        gen.addWidget(self._section("SES"))
         self.audio = QComboBox()
         for mode in ("system", "mic", "both", "none"):
             label = AUDIO_LABELS[mode]
@@ -197,7 +208,11 @@ class SettingsDialog(QDialog):
                 label += "  (mikrofon bulunamadı)"
             self.audio.addItem(label, mode)
         self.audio.setCurrentIndex(self.audio.findData(self.draft.audio))
-        root.addWidget(self.audio)
+        gen.addWidget(self.audio)
+        gen.addStretch(1)
+        self.tabs.addTab(general, "Genel")
+        self.tabs.addTab(self._share_page(), "Paylaşım")
+        root.addWidget(self.tabs)
 
         root.addSpacing(10)
         self.error = QLabel("")
@@ -216,6 +231,96 @@ class SettingsDialog(QDialog):
         buttons.addWidget(cancel)
         buttons.addWidget(self.save_btn)
         root.addLayout(buttons)
+
+    def _share_page(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 14, 0, 0)
+        lay.setSpacing(6)
+        intro = QLabel(
+            "Kayıt bittiğinde videoyu bir webhook adresine gönder (ör. n8n Webhook düğümü). "
+            "Video <b>data</b> alanında, multipart/form-data ile gider. Varsayılan kapalı."
+        )
+        intro.setObjectName("dim")
+        intro.setWordWrap(True)
+        lay.addWidget(intro)
+        lay.addSpacing(8)
+
+        self.share_enabled = QCheckBox("Webhook paylaşımını aç")
+        self.share_enabled.setChecked(self.draft.share_enabled)
+        self.share_enabled.toggled.connect(self._update_share_state)
+        lay.addWidget(self.share_enabled)
+        lay.addSpacing(8)
+
+        lay.addWidget(self._section("WEBHOOK ADRESİ"))
+        self.webhook_url = QLineEdit(self.draft.webhook_url)
+        self.webhook_url.setPlaceholderText("https://n8n.ornek.com/webhook/ekran")
+        self.webhook_url.textChanged.connect(lambda *_: self._update_share_state())
+        lay.addWidget(self.webhook_url)
+        lay.addSpacing(8)
+
+        lay.addWidget(self._section("BELİRTEÇ (İSTEĞE BAĞLI)"))
+        self.webhook_token = QLineEdit(self.draft.webhook_token)
+        self.webhook_token.setEchoMode(QLineEdit.Password)
+        self.webhook_token.setPlaceholderText("Authorization başlığı; tek kelimeyse Bearer eklenir")
+        lay.addWidget(self.webhook_token)
+        token_hint = QLabel("Belirteç bu bilgisayarda ayarlar.json dosyasında düz metin olarak saklanır.")
+        token_hint.setObjectName("dim")
+        token_hint.setWordWrap(True)
+        lay.addWidget(token_hint)
+        lay.addSpacing(8)
+
+        self.share_auto = QCheckBox("Kayıt bitince sormadan gönder")
+        self.share_auto.setChecked(self.draft.share_auto)
+        lay.addWidget(self.share_auto)
+        auto_hint = QLabel("Kapalıyken bitti bildiriminde Gönder düğmesi çıkar.")
+        auto_hint.setObjectName("dim")
+        lay.addWidget(auto_hint)
+        lay.addSpacing(10)
+
+        row = QHBoxLayout()
+        self.test_btn = QPushButton("Bağlantıyı dene")
+        self.test_btn.setIcon(theme.glyph("send"))
+        self.test_btn.clicked.connect(self._test_webhook)
+        row.addWidget(self.test_btn)
+        self.test_result = QLabel("")
+        self.test_result.setObjectName("dim")
+        self.test_result.setWordWrap(True)
+        row.addWidget(self.test_result, 1)
+        lay.addLayout(row)
+        lay.addStretch(1)
+        self._test_job: TestJob | None = None
+        self._update_share_state()
+        return page
+
+    def _update_share_state(self, *_) -> None:
+        on = self.share_enabled.isChecked()
+        for w in (self.webhook_url, self.webhook_token, self.share_auto):
+            w.setEnabled(on)
+        self.test_btn.setEnabled(bool(self.webhook_url.text().strip()) and self._test_job is None)
+
+    def _test_webhook(self) -> None:
+        try:
+            url = check_url(self.webhook_url.text())
+        except ShareError as e:
+            self._set_test_result(str(e), ok=False)
+            return
+        self._set_test_result("Gönderiliyor…", ok=None)
+        job = self._test_job = TestJob(url, self.webhook_token.text())
+        job.done.connect(lambda r: self._on_test_done(f"Çalışıyor: sunucu {r.status} döndü.", True))
+        job.failed.connect(lambda m: self._on_test_done(m, False))
+        self.test_btn.setEnabled(False)
+        job.start()
+
+    def _on_test_done(self, text: str, ok: bool) -> None:
+        self._test_job = None
+        self._set_test_result(text, ok)
+        self._update_share_state()
+
+    def _set_test_result(self, text: str, ok: bool | None) -> None:
+        color = {True: theme.SUCCESS, False: "#ff8a8b"}.get(ok, theme.TEXT_DIM)
+        self.test_result.setStyleSheet(f"color: {color}; font-size: 9pt;")
+        self.test_result.setText(text)
 
     @staticmethod
     def _section(text: str) -> QLabel:
@@ -252,6 +357,13 @@ class SettingsDialog(QDialog):
         if self.hk_full.value.lower() == self.hk_region.value.lower():
             self.error.setText("İki kısayol aynı olamaz.")
             return False
+        if self.share_enabled.isChecked():
+            try:
+                check_url(self.webhook_url.text())
+            except ShareError as e:
+                self.tabs.setCurrentIndex(1)
+                self.error.setText(str(e))
+                return False
         self.error.setText("")
         return True
 
@@ -268,5 +380,9 @@ class SettingsDialog(QDialog):
             hotkey=self.hk_full.value,
             region_hotkey=self.hk_region.value,
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
+            share_enabled=self.share_enabled.isChecked(),
+            webhook_url=self.webhook_url.text().strip(),
+            webhook_token=self.webhook_token.text().strip(),
+            share_auto=self.share_auto.isChecked(),
         )
         self.accept()

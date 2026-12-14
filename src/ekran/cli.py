@@ -1,4 +1,4 @@
-"""Komut satırı: `ekran doctor`, `ekran record ...`."""
+"""Komut satırı: `ekran doctor`, `ekran record ...`, `ekran share DOSYA`."""
 
 from __future__ import annotations
 
@@ -116,7 +116,48 @@ def cmd_record(args: argparse.Namespace) -> int:
         f"Bitti: {result.path} ({size_mb:.1f} MB, {result.frames} kare, "
         f"atlanan {result.dropped}, tekrarlanan {result.duplicated})"
     )
+    if args.share:
+        duration = result.frames / result.plan.fps if result.frames else None
+        return _share(result.path, duration, args.url, args.token)
     return 0
+
+
+def _share(path, duration: float | None, url: str | None, token: str | None) -> int:
+    from ekran.share.webhook import ShareError, send_video
+
+    settings = Settings.load()
+    url = url or settings.webhook_url
+    token = settings.webhook_token if token is None else token
+    if not url:
+        print("Webhook adresi yok: --url ver ya da tepsi uygulamasında Ayarlar → Paylaşım'dan gir.",
+              file=sys.stderr)
+        return 2
+    last = [-1]
+
+    def progress(sent: int, total: int) -> None:
+        pct = sent * 100 // max(1, total)
+        if pct // 10 != last[0]:
+            last[0] = pct // 10
+            print(f"  %{pct}", flush=True)
+
+    print(f"Gönderiliyor: {path}")
+    try:
+        result = send_video(url, path, token, duration, progress)
+    except ShareError as e:
+        print(f"Gönderilemedi: {e}", file=sys.stderr)
+        return 1
+    print(f"Gönderildi (HTTP {result.status})" + (f": {result.link}" if result.link else ""))
+    return 0
+
+
+def cmd_share(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    path = Path(args.file)
+    if not path.is_file():
+        print(f"Dosya yok: {path}", file=sys.stderr)
+        return 2
+    return _share(path, None, args.url, args.token)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -162,8 +203,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--mic", metavar="AD",
         help="Mikrofon adı (varsayılan: Windows'un varsayılanı; liste: ekran doctor)",
     )
+    r.add_argument("--share", action="store_true",
+                   help="Kayıt bitince videoyu webhook'a gönder (adres: ayarlar ya da --url)")
+    _share_args(r)
     r.set_defaults(func=cmd_record)
+
+    s = sub.add_parser("share", help="Bir videoyu webhook'a gönder (ör. n8n)")
+    s.add_argument("file", metavar="DOSYA")
+    _share_args(s)
+    s.set_defaults(func=cmd_share)
     return p
+
+
+def _share_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--url", help="Webhook adresi (varsayılan: ayarlardaki)")
+    p.add_argument("--token", default=None,
+                   help="Authorization belirteci (varsayılan: ayarlardaki; boş vermek kapatır)")
 
 
 def main(argv: list[str] | None = None) -> int:
