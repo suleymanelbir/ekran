@@ -128,8 +128,8 @@
 - **Rehber:** `guide.build_guide` → `<ad>_rehber/` (`index.html`, `rehber.md`, `adim-NN.jpg`). Çift tıklamalar
   ve art arda aynı tuş birleşir; tıklanan yere beyaz+kırmızı kare işaret. Kayıt kartında **Rehber**, CLI'da
   `ekran guide`. Sentetik videoyla üretilen örnek tarayıcıda açılıp bakıldı.
-- [ ] Gerçek bir kayıtla (canlı kancalar) uçtan uca dene; tıklama anı ile video karesi arasındaki kayma
-  (sesli kayıtta 0,1–0,4 sn) karede fark ediliyor mu bak
+- [x] Gerçek bir kayıtla (canlı kancalar) uçtan uca dene: kullanıcı 0.6.0 kurulumunda sessiz ve sistem sesli
+  kayıtla denedi (2026-12-14), işaretler doğru yerde ve doğru anda; sesli kayıttaki kayma karede fark edilmiyor
 - [ ] Pencere kaydında pencere taşınırsa konumlar kayar (başlangıçtaki dikdörtgen kullanılıyor)
 - [ ] Sonraki adımlar: sesi yazıya çevirip adım açıklamasına ekleme, tıklanan düğmenin adını
   (UI Automation) yazma, adımları düzenleme/silme ekranı
