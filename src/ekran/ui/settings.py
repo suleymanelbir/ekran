@@ -321,6 +321,12 @@ class SettingsDialog(QDialog):
             self.autostart.setEnabled(False)
             self.autostart.setToolTip("Yalnız kurulu ya da taşınabilir pakette (ekran.exe) kullanılabilir.")
         gen.addWidget(self.autostart)
+        self.update_check = QCheckBox("Yeni sürüm çıkınca haber ver")
+        self.update_check.setToolTip(
+            "Günde en fazla bir kez GitHub'a son sürümün numarasını sorar; başka hiçbir bilgi gönderilmez. "
+            "Uygulama kendini güncellemez, yalnız indirme sayfasını gösterir.")
+        self.update_check.setChecked(self.draft.update_check)
+        gen.addWidget(self.update_check)
         self._update_key_hint()
         gen.addStretch(1)
         # Genel sekmesi uzun: küçük ekranlarda (768/900 px) kaydırılabilsin
@@ -641,6 +647,7 @@ class SettingsDialog(QDialog):
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),
             show_cursor=self.show_cursor.isChecked(),
+            update_check=self.update_check.isChecked(),
             fps=self.fps.currentData() or "auto",
             countdown=self.countdown.currentData() or "0",
             gif_fps=self.gif_fps.currentData() or "10",

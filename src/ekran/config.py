@@ -65,11 +65,12 @@ _SAVED_FIELDS = (
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
+    "update_last", "update_seen",
 )
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
 SECRET_FIELDS = ("webhook_token", "s3_secret_key")  # diskte DPAPI ile şifreli (secret.py)
-_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor", "ask_name")
+_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor", "ask_name", "update_check")
 FPS_CHOICES = ("auto", "15", "30", "60")
 COUNTDOWN_CHOICES = ("0", "3", "5", "10")
 GIF_FPS_CHOICES = ("5", "10", "15", "20")
@@ -130,6 +131,10 @@ class Settings:
     # Kayıtta tuş/tıklama gösterimi (videoya girer). Varsayılan kapalı.
     show_keys: str = "off"    # off | shortcuts (yalnız kısayollar) | all (her tuş)
     show_clicks: bool = False
+    # Yeni sürüm denetimi (update.py): günde en fazla bir kez GitHub'a son sürümü sorar
+    update_check: bool = True
+    update_last: str = ""     # son denetim (Unix zamanı)
+    update_seen: str = ""     # bildirimi gösterilmiş en son sürüm (aynı sürüm için tekrar sorulmaz)
 
     @property
     def countdown_seconds(self) -> int:

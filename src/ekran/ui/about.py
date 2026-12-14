@@ -6,6 +6,7 @@ kullanıcı tıklayınca varsayılan tarayıcıda açılır.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import Qt
@@ -58,7 +59,10 @@ def _section(text: str) -> QLabel:
 
 
 class AboutDialog(QDialog):
-    def __init__(self, info: ProjectInfo | None = None, parent: QWidget | None = None):
+    """`on_check_update` verilirse "Güncellemeleri denetle" düğmesi görünür (tıklanınca çağrılır)."""
+
+    def __init__(self, info: ProjectInfo | None = None, parent: QWidget | None = None,
+                 on_check_update: Callable[[], None] | None = None):
         super().__init__(parent)
         info = info or load_projects()
         self.setObjectName("about")
@@ -86,6 +90,12 @@ class AboutDialog(QDialog):
         self.version = QLabel(f"Sürüm {__version__} · Açık kaynak ekran kaydedici")
         self.version.setObjectName("dim")
         names.addWidget(self.version)
+        self.update_note = QLabel()
+        self.update_note.setObjectName("link")
+        self.update_note.setTextFormat(Qt.RichText)
+        self.update_note.setOpenExternalLinks(True)  # yalnız tıklanınca tarayıcı açılır
+        self.update_note.hide()
+        names.addWidget(self.update_note)
         head.addLayout(names, 1)
         root.addLayout(head)
         root.addSpacing(10)
@@ -151,6 +161,11 @@ class AboutDialog(QDialog):
 
         root.addSpacing(12)
         buttons = QHBoxLayout()
+        self.check_btn: QPushButton | None = None
+        if on_check_update:
+            self.check_btn = QPushButton("Güncellemeleri denetle")
+            self.check_btn.clicked.connect(on_check_update)
+            buttons.addWidget(self.check_btn)
         buttons.addStretch(1)
         close = QPushButton("Kapat")
         close.setObjectName("primary")
@@ -158,6 +173,19 @@ class AboutDialog(QDialog):
         close.clicked.connect(self.accept)
         buttons.addWidget(close)
         root.addLayout(buttons)
+
+    def set_update_status(self, text: str, url: str | None = None, busy: bool = False) -> None:
+        """Denetim sonucu: `url` verilirse metin bağlantı olur (yeni sürüm sayfası)."""
+        if url:
+            self.update_note.setText(
+                f'<a href="{url}" style="color:{theme.ACCENT_HOVER}; text-decoration:none">{text}</a>')
+            self.update_note.setToolTip(url)
+        else:
+            self.update_note.setText(text)
+            self.update_note.setToolTip("")
+        self.update_note.setVisible(bool(text))
+        if self.check_btn:
+            self.check_btn.setEnabled(not busy)
 
     @staticmethod
     def _key(text: str) -> QLabel:

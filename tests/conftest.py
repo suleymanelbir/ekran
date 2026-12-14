@@ -42,6 +42,17 @@ def wait_until(qapp):
 
 
 @pytest.fixture(autouse=True)
+def _no_network_update_check(monkeypatch):
+    """Testler GitHub'a gerçek istek atmasın (TrayApp açılışta sürüm denetimi zamanlar)."""
+    from ekran import update
+
+    def offline(*_a, **_k):
+        raise update.UpdateError("testte ağ kapalı")
+
+    monkeypatch.setattr(update, "fetch_latest", offline)
+
+
+@pytest.fixture(autouse=True)
 def _watchdog():
     """Takılan test tüm turu asmasın: 60 sn'yi aşarsa yığın dökümü yazıp süreci bitir."""
     # pytest stderr'i yakaladığı için döküm ayrı dosyaya: %TEMP%\ekran-test-takilma.log

@@ -48,6 +48,12 @@ Geliştirme ortamında: `.\.venv\Scripts\ekran-gui.exe`.
   Enter, Esc, F tuşları, oklar gibi özel tuşları gösterir; düz yazılan harfler ve AltGr karakterleri
   (ör. `@`) gösterilmez, böylece parolalar videoya girmez. "Tüm tuşlar" her şeyi gösterir.
 - Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
+  **Güncellemeleri denetle** düğmesi son sürümü hemen sorar.
+- **Yeni sürüm bildirimi:** uygulama günde en fazla bir kez GitHub'a son sürümün numarasını sorar
+  (`api.github.com`, yalnız `ekran/<sürüm>` tarayıcı kimliğiyle; başka bilgi gönderilmez). Yeni sürüm varsa
+  bir kez bildirim çıkar ve tepsi menüsünde **Yeni sürüm: … · indir** satırı görünür; tıklamak indirme
+  sayfasını açar. Uygulama kendini güncellemez. Kapatmak için: Ayarlar → Genel → Başlangıç →
+  **Yeni sürüm çıkınca haber ver**.
 - Uygulama tek kopya çalışır: ikinci kez açılınca yeni simge açılmaz, çalışan kopya
   açık penceresini öne getirir ya da hazır olduğunu bildirir.
 - Sağ tık menüsü: **Ses** (sistem sesi / mikrofon / ikisi / ses yok), kayıt klasörü, çıkış.

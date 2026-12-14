@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
+import time
 
-from PySide6.QtCore import QObject, QRect, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage
+from PySide6.QtCore import QObject, QRect, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QImage
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ekran import autostart, convert, screenshot
+from ekran import __version__, autostart, convert, screenshot, update
 from ekran.config import (
     DEFAULT_HOTKEY,
     DEFAULT_PAUSE_HOTKEY,
@@ -46,6 +47,9 @@ log = logging.getLogger(__name__)
 
 # Seçim katmanı kapandıktan sonra kayda başlamadan önce bekleme (karartma videoya girmesin)
 REGION_START_DELAY_MS = 150
+UPDATE_FIRST_DELAY_MS = 30_000          # açılıştan sonra ilk denetim (açılışı yavaşlatmasın)
+UPDATE_POLL_MS = 3600_000               # saatte bir "denetim zamanı geldi mi" bakılır
+MESSAGE_CLICK_WINDOW = 15               # sn: bildirime bu süre içinde tıklanırsa eylem çalışır
 
 
 def _bring_to_front(widget) -> None:
@@ -92,7 +96,13 @@ class TrayApp(QObject):
         self.inputs = InputOverlay()  # tuş ve tıklama gösterimi (kayıt sırasında)
         self._region_rect: QRect | None = None  # kaydedilen alan (çerçeve için)
         self._shot = False  # alan seçici ekran görüntüsü için açık
-        self._last_shot: tuple[float, object] | None = None  # (zaman, yol): bildirime tıklayınca göster
+        self._last_shot: tuple[float, object] | None = None  # (zaman, yol): son ekran görüntüsü
+        self._msg_action = None  # (zaman, işlev): son bildirime tıklanınca çalışır
+        self.latest: update.Release | None = None  # bilinen daha yeni sürüm
+        self._update_job: BackgroundJob | None = None
+        self._update_timer = QTimer(self)
+        self._update_timer.setInterval(UPDATE_POLL_MS)
+        self._update_timer.timeout.connect(self._maybe_check_update)
         self.selector.cancelled.connect(self._on_selector_cancelled)
 
         # simge ve menü
@@ -146,6 +156,11 @@ class TrayApp(QObject):
         act_settings.setIcon(theme.glyph("settings"))
         act_settings.triggered.connect(self.open_settings)
         self.menu.addAction(act_settings)
+        self.act_update = QAction(self.menu)  # yeni sürüm varsa görünür
+        self.act_update.setIcon(theme.glyph("info", theme.ACCENT_HOVER))
+        self.act_update.triggered.connect(self.open_release_page)
+        self.act_update.setVisible(False)
+        self.menu.addAction(self.act_update)
         act_about = QAction("Hakkında", self.menu)
         act_about.setIcon(theme.glyph("info"))
         act_about.triggered.connect(self.open_about)
@@ -306,12 +321,11 @@ class TrayApp(QObject):
         return job
 
     def _on_shot_done(self, path) -> None:
-        import time
-
         image = QImage(str(path))
         if not image.isNull():
             QApplication.clipboard().setImage(image)
         self._last_shot = (time.monotonic(), path)
+        self._msg_action = (time.monotonic(), lambda: reveal_in_explorer(path))
         self.tray.showMessage(
             "Ekran görüntüsü panoda",
             f"{path.name} · istediğin yere yapıştırabilirsin. Tıkla: klasörde göster",
@@ -319,11 +333,9 @@ class TrayApp(QObject):
         )
 
     def _on_message_clicked(self) -> None:
-        import time
-
-        if self._last_shot and time.monotonic() - self._last_shot[0] < 15:
-            reveal_in_explorer(self._last_shot[1])
-        self._last_shot = None
+        action, self._msg_action = self._msg_action, None
+        if action and time.monotonic() - action[0] < MESSAGE_CLICK_WINDOW:
+            action[1]()
 
     def _on_pause_hotkey(self) -> None:
         if self.ctrl.state in (RECORDING, PAUSED):
@@ -368,6 +380,8 @@ class TrayApp(QObject):
             dlg.deleteLater()
 
     def apply_settings(self, new: Settings, autostart_on: bool | None = None) -> None:
+        # Pencere açıkken yapılan denetimin kaydı, pencerenin eski kopyasıyla ezilmesin
+        new.update_last, new.update_seen = self.settings.update_last, self.settings.update_seen
         self.settings = new
         if autostart_on is not None and autostart.available() and autostart_on != autostart.is_enabled():
             try:
@@ -409,9 +423,72 @@ class TrayApp(QObject):
 
     def open_about(self) -> None:
         if self._about_dlg is None:
-            dlg = self._about_dlg = AboutDialog()
+            dlg = self._about_dlg = AboutDialog(on_check_update=lambda: self.check_update(manual=True))
             dlg.finished.connect(self._on_about_closed)
+            if self.latest:
+                dlg.set_update_status(f"Yeni sürüm var: {self.latest.version} · indir", self.latest.url)
         _bring_to_front(self._about_dlg)
+
+    # --- güncelleme ------------------------------------------------------
+
+    def _maybe_check_update(self) -> None:
+        if self.settings.update_check and update.due(self.settings.update_last):
+            self.check_update(manual=False)
+
+    def check_update(self, manual: bool = False) -> BackgroundJob | None:
+        """GitHub'a son sürümü sor. `manual`: kullanıcı istedi (sonuç her durumda söylenir)."""
+        if self._update_job and self._update_job.running:
+            return self._update_job
+        if self._about_dlg and manual:
+            self._about_dlg.set_update_status("Denetleniyor…", busy=True)
+        job = self._update_job = BackgroundJob(
+            lambda _progress: update.fetch_latest(), expected=(update.UpdateError,))
+        job.done.connect(lambda rel: self._on_update_info(rel, manual))
+        job.failed.connect(lambda msg: self._on_update_failed(msg, manual))
+        job.start()
+        return job
+
+    def _on_update_info(self, rel: update.Release, manual: bool) -> None:
+        self.settings.update_last = f"{time.time():.0f}"
+        newer = update.is_newer(rel.version)
+        announce = newer and (manual or rel.version != self.settings.update_seen)
+        if announce:
+            self.settings.update_seen = rel.version
+        try:
+            self.settings.save()
+        except OSError:
+            log.warning("Ayarlar kaydedilemedi", exc_info=True)
+        self.latest = rel if newer else None
+        self.act_update.setVisible(newer)
+        if newer:
+            self.act_update.setText(f"Yeni sürüm: {rel.version} · indir")
+        dlg = self._about_dlg
+        if dlg:
+            if newer:
+                dlg.set_update_status(f"Yeni sürüm var: {rel.version} · indir", rel.url)
+            else:
+                dlg.set_update_status(f"Güncel: {__version__} son sürüm")
+        if announce:
+            self._msg_action = (time.monotonic(), self.open_release_page)
+            self.tray.showMessage(
+                f"ekran {rel.version} çıktı",
+                f"Kurulu sürüm {__version__}. Tıkla: indirme sayfasını aç",
+                theme.tray_icon(False), 10000,
+            )
+        elif manual and not newer and not dlg:
+            self.tray.showMessage("ekran güncel", f"Kurulu sürüm {__version__} son sürüm.",
+                                  theme.tray_icon(False), 4000)
+
+    def _on_update_failed(self, message: str, manual: bool) -> None:
+        if not manual:
+            return  # kendiliğinden denetimde sessiz kal (internet yok vb.); sonra yeniden denenir
+        if self._about_dlg:
+            self._about_dlg.set_update_status("Denetlenemedi: internet bağlantısını kontrol et")
+        else:
+            self.tray.showMessage("Güncelleme denetlenemedi", message[:300], QSystemTrayIcon.Warning, 6000)
+
+    def open_release_page(self) -> None:
+        QDesktopServices.openUrl(QUrl(self.latest.url if self.latest else update.RELEASES_URL))
 
     def _on_about_closed(self, _code: int) -> None:
         dlg, self._about_dlg = self._about_dlg, None
@@ -475,6 +552,8 @@ class TrayApp(QObject):
         self._register_hotkeys(announce=True)
         # Yoklamaları (monitörler, ddagrab, kodlayıcı) önceden yap: ilk kayıt hızlı başlasın
         QTimer.singleShot(0, self._prewarm)
+        QTimer.singleShot(UPDATE_FIRST_DELAY_MS, self._maybe_check_update)
+        self._update_timer.start()
 
     def _prewarm(self) -> None:
         import threading

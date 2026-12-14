@@ -27,7 +27,8 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
   Bulut hesabı şart değil; videolar senin altyapında kalır.
 - **Betiklenebilir.** `ekran-cli record --duration 60 --share`: zamanlanmış görevler, test otomasyonu,
   demo kayıtları.
-- **Gizliliğe saygılı.** Telemetri yok; ağa yalnız paylaşımı açarsan ve senin verdiğin adrese bağlanır.
+- **Gizliliğe saygılı.** Telemetri yok. Ağa yalnız iki iş için çıkar: paylaşımı açarsan senin verdiğin adrese,
+  bir de günde en fazla bir kez GitHub'a son sürümün numarasını sormak için (Ayarlar'dan kapatılabilir).
   Gizli anahtarlar diskte DPAPI ile şifreli. Tuş gösterimi düz yazılan harfleri göstermez, parolalar videoya girmez.
 - **İşlemciyi yormaz.** Görüntü ekran kartından alınır (Desktop Duplication); NVIDIA NVENC, Intel Quick Sync
   ve AMD AMF kodlayıcıları kendiliğinden kullanılır, yoksa x264.
@@ -187,7 +188,8 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
 - Auto-upload to **your own** infrastructure: webhook (n8n), MinIO / S3-compatible storage, SFTP.
 - Scriptable CLI: `ekran-cli record --duration 60 --share`, `shot`, `trim`, `gif`, `share`.
 - GPU capture (Desktop Duplication) and hardware encoders (NVENC, Quick Sync, AMF); system audio via WASAPI loopback.
-- No telemetry, no account, no watermark. Secrets are encrypted at rest with DPAPI.
+- No telemetry, no account, no watermark. Secrets are encrypted at rest with DPAPI. The only network calls are
+  uploads you configure and an optional once-a-day check of the latest version number on GitHub.
 
 The interface is in Turkish; issues and pull requests in English are welcome.
 [Download the latest release](https://github.com/suleymanelbir/ekran/releases/latest).
