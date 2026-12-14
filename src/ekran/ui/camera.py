@@ -189,6 +189,7 @@ class CameraOverlay(QObject):
         self.bubble = CameraBubble(diameter)
         self.bubble.place(area)
         self.bubble.show()
+        self.bubble.raise_()  # öbür "üstte" pencerelerin arkasında kalmasın
         feed = self.feed = CameraFeed(command)
         feed.frame.connect(self.bubble.set_image, Qt.QueuedConnection)
         feed.failed.connect(self._on_failed, Qt.QueuedConnection)
