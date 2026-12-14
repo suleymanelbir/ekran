@@ -58,6 +58,7 @@ class TrayApp(QObject):
         self._toast: DoneToast | None = None
         self._settings_dlg: SettingsDialog | None = None
         self._about_dlg: AboutDialog | None = None
+        self._blur_dlg = None  # BlurDialog (ilk kullanımda yüklenir)
         self._jobs: list = []  # süren arka plan işleri (çöp toplayıcı silmesin)
         self.selector = RegionSelector()
         self.selector.selected.connect(self._on_region_selected)
@@ -241,7 +242,8 @@ class TrayApp(QObject):
     def bring_forward(self) -> None:
         """Uygulama ikinci kez açıldı: açık pencereyi öne getir, yoksa hazır olduğunu söyle."""
         log.info("İkinci açılış isteği")
-        windows = [w for w in (self._settings_dlg, self._about_dlg) if w and w.isVisible()]
+        windows = [w for w in (self._settings_dlg, self._about_dlg, self._blur_dlg)
+                   if w and w.isVisible()]
         if windows:
             for w in windows:
                 _bring_to_front(w)
@@ -422,14 +424,41 @@ class TrayApp(QObject):
         duration = result.frames / result.plan.fps if result.frames else None
         if self._toast and not self._toast.sharing:
             self._toast.close()
+        self.show_done(result.path, duration)
+
+    def show_done(self, path, duration: float | None, title: str = "Kayıt kaydedildi") -> DoneToast:
+        """Bitti bildirimi: kayıttan sonra ve bulanıklaştırılmış video üretilince."""
         can_share = share_ready(self.settings)
-        toast = self._toast = DoneToast(result.path, duration, can_share)
+        toast = self._toast = DoneToast(path, duration, can_share, can_blur=True, title=title)
         toast.destroyed.connect(lambda *_: self._toast is toast and setattr(self, "_toast", None))
-        toast.share_requested.connect(lambda: self.share(result.path, duration, toast))
-        toast.gif_requested.connect(lambda: self.make_gif(result.path, toast))
+        toast.share_requested.connect(lambda: self.share(path, duration, toast))
+        toast.gif_requested.connect(lambda: self.make_gif(path, toast))
+        toast.blur_requested.connect(lambda: self.open_blur(path))
         toast.popup()
         if can_share and self.settings.share_auto:
-            self.share(result.path, duration, toast)
+            self.share(path, duration, toast)
+        return toast
+
+    def open_blur(self, path) -> None:
+        from ekran.ui.blur import BlurDialog
+
+        if self._blur_dlg:
+            _bring_to_front(self._blur_dlg)
+            return
+        try:
+            dlg = BlurDialog(path, crf=self.settings.crf)
+        except (convert.ConvertError, FFmpegNotFound, OSError) as e:
+            self.tray.showMessage("Bulanıklaştırma açılamadı", str(e)[:400], QSystemTrayIcon.Warning, 8000)
+            return
+        self._blur_dlg = dlg
+        dlg.produced.connect(lambda out, dur: self.show_done(out, dur, "Gizlenmiş video kaydedildi"))
+        dlg.finished.connect(self._on_blur_closed)
+        _bring_to_front(dlg)
+
+    def _on_blur_closed(self, _code: int) -> None:
+        dlg, self._blur_dlg = self._blur_dlg, None
+        if dlg:
+            dlg.deleteLater()
 
     # --- kayıt sonrası işler (paylaşım, GIF) -----------------------------
 

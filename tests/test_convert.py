@@ -7,6 +7,7 @@ import subprocess
 import pytest
 
 from ekran import convert
+from ekran.convert import Box
 from ekran.ffmpeg import FFmpegNotFound, find_ffmpeg
 
 try:
@@ -100,3 +101,111 @@ def test_toast_gif_flow(qapp, clip, tmp_path, monkeypatch, wait_until):
     toast.close()
     app.bar.close()
     app.frame.close()
+
+
+# --- bulanıklaştırma -------------------------------------------------------
+
+
+
+def test_box_clamp():
+    assert Box(1270, 700, 50, 50).clamp(1280, 720) == Box(1270, 700, 10, 20)
+    assert Box(1274, 700, 50, 50).clamp(1280, 720) is None  # 6 px kaldı
+    assert Box(1261, 701, 50, 50).clamp(1280, 720) == Box(1260, 700, 20, 20)
+    assert Box(-5, 3, 101, 51).clamp(1280, 720) == Box(0, 2, 96, 52)
+    assert Box(10, 10, 5, 100).clamp(1280, 720) is None
+
+
+def test_blur_filter_shapes():
+    f = convert.blur_filter([Box(0, 0, 100, 50), Box(200, 200, 64, 64)], "blur")
+    assert f.startswith("[0:v]split=3[base][c0][c1]")
+    assert f.endswith("[o0][g1]overlay=200:200[v]")
+    assert "drawbox" in convert.blur_filter([Box(0, 0, 10, 10)], "black")
+    assert "flags=neighbor" in convert.blur_filter([Box(0, 0, 64, 64)], "pixel")
+    with pytest.raises(ValueError):
+        convert.blur_filter([], "blur")
+    with pytest.raises(ValueError):
+        convert.blur_filter([Box(0, 0, 10, 10)], "sihir")
+
+
+def _frame(path, t=1.0):
+    from PySide6.QtGui import QImage
+
+    img = QImage()
+    img.loadFromData(convert.extract_frame(path, t), "PNG")
+    return img
+
+
+def _diff(a, b, rect):
+    x0, y0, w, h = rect
+    total = 0
+    for y in range(y0, y0 + h, 7):
+        for x in range(x0, x0 + w, 7):
+            pa, pb = a.pixelColor(x, y), b.pixelColor(x, y)
+            total += abs(pa.red() - pb.red()) + abs(pa.green() - pb.green()) + abs(pa.blue() - pb.blue())
+    return total / ((w // 7 + 1) * (h // 7 + 1))
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("mode", convert.BLUR_MODES)
+def test_blur_video_changes_only_boxes(qapp, clip, tmp_path, mode):
+    out = convert.blur_video(clip, [Box(640, 360, 400, 300)], mode, tmp_path / f"{mode}.mp4")
+    info = convert.probe(out)
+    assert (info.width, info.height) == (1280, 720)
+    a, b = _frame(clip), _frame(out)
+    inside = _diff(a, b, (700, 420, 280, 180))
+    outside = _diff(a, b, (40, 40, 500, 250))
+    assert inside > 25, inside
+    assert outside < 8, outside
+
+
+@needs_ffmpeg
+def test_blur_default_name_and_errors(clip):
+    out = convert.blur_video(clip, [Box(0, 0, 64, 64)], "black")
+    assert out.name == "ekran_test_gizli.mp4"
+    with pytest.raises(convert.ConvertError, match="Gizlenecek alan yok"):
+        convert.blur_video(clip, [Box(5000, 5000, 64, 64)])
+    out.unlink()
+
+
+@needs_ffmpeg
+def test_blur_dialog_draw_move_delete_save(qapp, clip, tmp_path, wait_until):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from ekran.ui.blur import BlurDialog, preview_point
+
+    src = tmp_path / "kayit.mp4"
+    src.write_bytes(clip.read_bytes())
+    dlg = BlurDialog(src)
+    dlg.show()
+    c = dlg.canvas
+    assert wait_until(lambda: c.frame is not None, timeout=15)
+    assert not dlg.save_btn.isEnabled()
+    QTest.mousePress(c, Qt.LeftButton, pos=preview_point(c, 100, 100))
+    QTest.mouseMove(c, preview_point(c, 300, 250))
+    QTest.mouseRelease(c, Qt.LeftButton, pos=preview_point(c, 300, 250))
+    assert len(c.boxes) == 1 and dlg.save_btn.isEnabled()
+    b = c.boxes[0]
+    assert abs(b.x - 100) < 4 and abs(b.width - 200) < 4
+    # taşı
+    QTest.mousePress(c, Qt.LeftButton, pos=preview_point(c, 200, 200))
+    QTest.mouseMove(c, preview_point(c, 400, 300))
+    QTest.mouseRelease(c, Qt.LeftButton, pos=preview_point(c, 400, 300))
+    assert abs(c.boxes[0].x - 300) < 5
+    # ikinci kutu, sonra Delete ile sil
+    QTest.mousePress(c, Qt.LeftButton, pos=preview_point(c, 800, 400))
+    QTest.mouseMove(c, preview_point(c, 900, 500))
+    QTest.mouseRelease(c, Qt.LeftButton, pos=preview_point(c, 900, 500))
+    assert len(c.boxes) == 2
+    QTest.keyClick(c, Qt.Key_Delete)
+    assert len(c.boxes) == 1
+    # çok küçük kutu eklenmez
+    QTest.mousePress(c, Qt.LeftButton, pos=preview_point(c, 1000, 600))
+    QTest.mouseRelease(c, Qt.LeftButton, pos=preview_point(c, 1002, 601))
+    assert len(c.boxes) == 1
+    dlg.set_mode("pixel")
+    got = []
+    dlg.produced.connect(lambda out, dur: got.append(out))
+    dlg.save()
+    assert wait_until(lambda: got, timeout=30)
+    assert got[0] == tmp_path / "kayit_gizli.mp4" and src.exists()

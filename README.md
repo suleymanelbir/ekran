@@ -49,7 +49,11 @@ Tepsi uygulaması:
   (sürüklenebilir, videoya girmez)
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
   dosya adına tıklamak videoyu açar. Altta **GIF yap**: videonun yanına aynı adla `.gif`
-  (10 kare/sn, en fazla 960 px genişlik, videonun kendi renklerinden paletle)
+  (10 kare/sn, en fazla 960 px genişlik, videonun kendi renklerinden paletle).
+  **Bulanıklaştır**: videonun bir karesi üzerinde gizlenecek alanları sürükleyerek seç
+  (Bulanık / Pikselli / Siyah kutu); kutular videonun tamamına uygulanır ve `<ad>_gizli.mp4`
+  yazılır. İstersen orijinal Geri Dönüşüm Kutusu'na taşınır. Bulanık etki çok küçük yazılarda
+  tahmin edilebilir kalabilir; kesin gizlilik için Siyah kutu önerilir.
 - Tepside **Ayarlar…**: kayıt klasörü, kalite (Düşük/Orta/Yüksek), kısayollar, ses.
 - Tepside **Hakkında**: sürüm, lisans, kaynak kod bağlantısı ve diğer projelerimiz.
 - Uygulama tek kopya çalışır: ikinci kez açılınca yeni simge açılmaz, çalışan kopya

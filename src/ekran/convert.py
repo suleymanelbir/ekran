@@ -140,3 +140,141 @@ def make_gif(
     run_ffmpeg(gif_command(src, dst, fps, max_width), info.duration, progress, exe)
     log.info("GIF hazır: %s (%d bayt)", dst, dst.stat().st_size)
     return dst
+
+
+# --- Bulanıklaştırma -----------------------------------------------------------
+
+BLUR_MODES = ("blur", "pixel", "black")
+MIN_BOX = 8  # piksel
+
+
+@dataclass(frozen=True)
+class Box:
+    """Video pikseli cinsinden dikdörtgen."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+
+    def clamp(self, vw: int, vh: int) -> Box | None:
+        """Videonun içine sığdır, kenarları çift yap (yuv420p); çok küçükse None."""
+        left, top = max(0, self.x), max(0, self.y)
+        right, bottom = min(vw, self.x + self.width), min(vh, self.y + self.height)
+        x, y = left - left % 2, top - top % 2
+        w, h = right - x, bottom - y
+        w, h = w - w % 2, h - h % 2
+        if w < MIN_BOX or h < MIN_BOX:
+            return None
+        return Box(x, y, w, h)
+
+
+def _piece(box: Box, mode: str) -> str:
+    if mode == "blur":
+        # Yarıçap kutunun boyutuyla sınırlı olmalı (boxblur şartı); 3 geçiş ≈ Gauss
+        return (f"crop={box.width}:{box.height}:{box.x}:{box.y},"
+                "boxblur=luma_radius='min(24,min(w,h)/2-1)':luma_power=3"
+                ":chroma_radius='min(12,min(cw,ch)/2-1)':chroma_power=3")
+    # pixel: en az 4 blok kalsın, blok ~16 px
+    bw = max(1, min(box.width // 16, box.width // 4))
+    bh = max(1, min(box.height // 16, box.height // 4))
+    return (f"crop={box.width}:{box.height}:{box.x}:{box.y},"
+            f"scale={bw}:{bh}:flags=area,scale={box.width}:{box.height}:flags=neighbor")
+
+
+def blur_filter(boxes: Sequence[Box], mode: str = "blur") -> str:
+    """Kutuları gizleyen filter_complex; çıkış etiketi [v]."""
+    if mode not in BLUR_MODES:
+        raise ValueError(f"Bilinmeyen etki: {mode}")
+    if not boxes:
+        raise ValueError("En az bir kutu gerekli.")
+    if mode == "black":
+        draws = ",".join(
+            f"drawbox=x={b.x}:y={b.y}:w={b.width}:h={b.height}:color=black:t=fill" for b in boxes
+        )
+        return f"[0:v]{draws}[v]"
+    n = len(boxes)
+    parts = [f"[0:v]split={n + 1}[base]" + "".join(f"[c{i}]" for i in range(n))]
+    for i, b in enumerate(boxes):
+        parts.append(f"[c{i}]{_piece(b, mode)}[g{i}]")
+    prev = "base"
+    for i, b in enumerate(boxes):
+        out = "v" if i == n - 1 else f"o{i}"
+        parts.append(f"[{prev}][g{i}]overlay={b.x}:{b.y}[{out}]")
+        prev = out
+    return ";".join(parts)
+
+
+def blur_command(src: Path, dst: Path, boxes: Sequence[Box], mode: str, crf: int = 20) -> list[str]:
+    return [
+        "-i", str(src), "-filter_complex", blur_filter(boxes, mode),
+        "-map", "[v]", "-map", "0:a?",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p",
+        "-c:a", "copy", "-movflags", "+faststart", str(dst),
+    ]
+
+
+def blur_video(
+    src: Path,
+    boxes: Sequence[Box],
+    mode: str = "blur",
+    dst: Path | None = None,
+    crf: int = 20,
+    progress: Callable[[int], None] | None = None,
+    ffmpeg: Path | None = None,
+) -> Path:
+    """Kutuları gizleyip yeni video yaz (varsayılan: <ad>_gizli.mp4). Orijinale dokunmaz."""
+    src = Path(src)
+    if not src.is_file():
+        raise ConvertError(f"Dosya bulunamadı: {src}")
+    exe = ffmpeg or find_ffmpeg()
+    info = probe(src, exe)
+    if not info.width or not info.height:
+        raise ConvertError("Videonun boyutu okunamadı.")
+    clean = [c for b in boxes if (c := b.clamp(info.width, info.height))]
+    if not clean:
+        raise ConvertError("Gizlenecek alan yok (kutular çok küçük ya da videonun dışında).")
+    dst = Path(dst) if dst else unique_path(src.with_name(f"{src.stem}_gizli{src.suffix}"))
+    run_ffmpeg(blur_command(src, dst, clean, mode, crf), info.duration, progress, exe)
+    log.info("Gizlenmiş video: %s (%d kutu, %s)", dst, len(clean), mode)
+    return dst
+
+
+def extract_frame(src: Path, seconds: float, ffmpeg: Path | None = None) -> bytes:
+    """Videonun `seconds` anındaki karesi (PNG baytları)."""
+    exe = ffmpeg or find_ffmpeg()
+    out = subprocess.run(
+        [str(exe), "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, seconds):.3f}",
+         "-i", str(src), "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"],
+        check=False, capture_output=True, creationflags=_NO_WINDOW, timeout=30,
+    )
+    if out.returncode != 0 or not out.stdout:
+        raise ConvertError(out.stderr.decode("utf-8", "replace").strip()[-300:] or "Kare alınamadı.")
+    return out.stdout
+
+
+def move_to_recycle_bin(path: Path) -> None:
+    """Dosyayı Geri Dönüşüm Kutusu'na taşı (geri alınabilir). Windows dışında hata verir."""
+    import sys
+
+    if sys.platform != "win32":
+        raise OSError("Geri Dönüşüm Kutusu yalnız Windows'ta destekleniyor.")
+    import ctypes
+    from ctypes import wintypes
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [
+            ("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT),
+            ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+            ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+            ("hNameMappings", wintypes.LPVOID), ("lpszProgressTitle", wintypes.LPCWSTR),
+        ]
+
+    FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_SILENT, FOF_NOERRORUI = 3, 0x40, 0x10, 0x4, 0x400
+    op = SHFILEOPSTRUCTW(
+        None, FO_DELETE, str(Path(path).resolve()) + "\0", None,
+        FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI, False, None, None,
+    )
+    code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if code != 0 or op.fAnyOperationsAborted:
+        raise OSError(f"Geri Dönüşüm Kutusu'na taşınamadı (kod {code}).")

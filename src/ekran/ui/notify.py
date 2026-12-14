@@ -90,7 +90,7 @@ class DoneToast(theme.FloatingCard):
     blur_requested = Signal()
 
     def __init__(self, path: Path, duration: float | None, can_share: bool = False,
-                 can_blur: bool = False):
+                 can_blur: bool = False, title: str = "Kayıt kaydedildi"):
         super().__init__()
         self.path = path
         self.link: str | None = None
@@ -109,9 +109,9 @@ class DoneToast(theme.FloatingCard):
         col = QVBoxLayout()
         col.setSpacing(3)
         head = QHBoxLayout()
-        title = QLabel("Kayıt kaydedildi")
-        title.setObjectName("title")
-        head.addWidget(title)
+        heading = QLabel(title)
+        heading.setObjectName("title")
+        head.addWidget(heading)
         head.addStretch()
         close = QPushButton("✕")
         close.setObjectName("close")

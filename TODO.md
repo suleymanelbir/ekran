@@ -51,6 +51,11 @@
   WM_HOTKEY göndererek doğrulandı.
 - [x] Bildirimde **GIF yap** (tek geçiş palettegen/paletteuse, 10 fps, ≤960 px; ilerleme bildirimde).
   CLI: `ekran gif`. Bitince "GIF'i kopyala" / "klasörde göster".
+- [x] **Bulanıklaştırma kutuları** (kayıt sonrası): bildirimde "Bulanıklaştır" → kare üzerinde kutu çiz/taşı/sil,
+  zaman çubuğuyla kare seç, Bulanık / Pikselli / Siyah kutu; `<ad>_gizli.mp4`, ses kopyalanır,
+  orijinal isteğe bağlı Geri Dönüşüm Kutusu'na. Sonuçta yeni bitti bildirimi (GIF/Gönder oradan).
+- [ ] Bulanıklaştırmada kutuya zaman aralığı (yalnız şu saniyeler arası) ve kutu boyutlandırma tutamakları
+- [ ] Kayıt sırasında canlı gizleme (orijinal hiç diske yazılmadan); şu an yalnız kayıt sonrası
 - [ ] GIF ayarları (fps, genişlik) arayüzde; uzun videoda boyut uyarısı ya da kırpma
 - [x] **Alan seçici**: ekran kararır, sürükleyerek dikdörtgen (tıkla: tüm ekran, Esc/sağ tık: iptal).
   Tepside "Alan kaydet" + Ctrl+Shift+A; kayıtta alanın dışında kırmızı çerçeve.
@@ -66,6 +71,13 @@
 - [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-14 — Bulanıklaştırma
+
+- Test deseninde (1280×720, sesli) üç etki: kutu içi ortalama renk farkı > 25, kutu dışı < 8 (piksel örneklemesi);
+  ses akışı kopyalandı; videonun kenarına taşan kutu kırpıldı, kenarlar çift sayıya hizalandı.
+- Düzenleyici gerçek fare olaylarıyla: çiz, taşı, Delete ile sil, çok küçük kutuyu reddet, kaydet → `_gizli.mp4`.
+- Bulunan hata: kutu çift sayıya hizalanırken genişlik hizalamadan önce hesaplanıyordu (2 px eksik); düzeltildi.
 
 ### 2026-12-14 — GIF
 
