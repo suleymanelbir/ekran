@@ -36,6 +36,7 @@ AUDIO_LABELS = {
     "both": "Sistem sesi + mikrofon",
     "none": "Ses yok",
 }
+COUNTDOWN_LABELS = {"0": "Yok, hemen başla", "3": "3 saniye", "5": "5 saniye", "10": "10 saniye"}
 FPS_LABELS = {
     "auto": "Otomatik (önerilen)",
     "15": "15 kare/sn (eski bilgisayarlar)",
@@ -222,6 +223,15 @@ class SettingsDialog(QDialog):
         self.fps.setCurrentIndex(max(0, self.fps.findData(self.draft.fps)))
         frow.addWidget(self.fps, 1)
         gen.addLayout(frow)
+        crow = QHBoxLayout()
+        crow.addWidget(QLabel("Geri sayım"))
+        self.countdown = QComboBox()
+        for key, label in COUNTDOWN_LABELS.items():
+            self.countdown.addItem(label, key)
+        self.countdown.setCurrentIndex(max(0, self.countdown.findData(self.draft.countdown)))
+        self.countdown.setToolTip("Kayıt başlamadan önce ekranda 3-2-1; tıklamak ya da kısayol iptal eder.")
+        crow.addWidget(self.countdown, 1)
+        gen.addLayout(crow)
         gen.addSpacing(12)
 
         # kısayollar
@@ -590,6 +600,7 @@ class SettingsDialog(QDialog):
             show_clicks=self.show_clicks.isChecked(),
             show_cursor=self.show_cursor.isChecked(),
             fps=self.fps.currentData() or "auto",
+            countdown=self.countdown.currentData() or "0",
         )
         self.autostart_wanted = self.autostart.isChecked() if self.autostart.isEnabled() else None
         self.accept()

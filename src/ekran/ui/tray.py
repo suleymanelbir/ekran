@@ -24,6 +24,7 @@ from ekran.ui.controller import (
     STOPPING,
     RecordingController,
 )
+from ekran.ui.countdown import CountdownOverlay
 from ekran.ui.hotkey import GlobalHotkey
 from ekran.ui.inputs import InputOverlay
 from ekran.ui.jobs import BackgroundJob
@@ -65,6 +66,10 @@ class TrayApp(QObject):
         self._has_mic: bool | None = None  # None: henüz bilinmiyor
         self._mic_probed.connect(self._on_mic_probe)
         self.ctrl = RecordingController(self._make_recorder)
+        self.countdown = CountdownOverlay()
+        self.countdown.finished.connect(self._on_countdown_done)
+        self.countdown.cancelled.connect(self._on_countdown_cancelled)
+        self._pending_make = None
         self._shown_warnings: set[str] = set()
         self._toast: DoneToast | None = None
         self._settings_dlg: SettingsDialog | None = None
@@ -85,7 +90,7 @@ class TrayApp(QObject):
         self.menu = QMenu()
         theme.style_menu(self.menu)
         self.act_toggle = QAction(self.menu)
-        self.act_toggle.triggered.connect(self.ctrl.toggle)
+        self.act_toggle.triggered.connect(self.toggle_recording)
         self.menu.addAction(self.act_toggle)
         self.act_pause = QAction(self.menu)
         self.act_pause.triggered.connect(self.ctrl.toggle_pause)
@@ -140,7 +145,7 @@ class TrayApp(QObject):
 
         # kısayollar
         self.hotkey = _make_hotkey(self.settings.hotkey, DEFAULT_HOTKEY, 1)
-        self.hotkey.activated.connect(self.ctrl.toggle)
+        self.hotkey.activated.connect(self.toggle_recording)
         self.region_hotkey = _make_hotkey(self.settings.region_hotkey, DEFAULT_REGION_HOTKEY, 2)
         self.region_hotkey.activated.connect(self._on_region_hotkey)
         self.settings.hotkey = self.hotkey.text
@@ -180,13 +185,44 @@ class TrayApp(QObject):
 
     # --- alan ------------------------------------------------------------
 
+    def toggle_recording(self) -> None:
+        """Başlat/durdur kısayolu, tepsi tıklaması ve menü: geri sayımı da yönetir."""
+        if self.countdown.active:
+            self.countdown.cancel()
+        elif self.ctrl.state == IDLE:
+            self._begin(None, None)
+        else:
+            self.ctrl.toggle()
+
+    def _begin(self, make, area: QRect | None) -> None:
+        """Kaydı başlat; ayarlarda geri sayım varsa önce say."""
+        secs = self.settings.countdown_seconds
+        if secs <= 0:
+            self.ctrl.start(make)
+            return
+        self._pending_make = make
+        self.countdown.start(secs, area or QGuiApplication.primaryScreen().geometry())
+
+    def _on_countdown_done(self) -> None:
+        make, self._pending_make = self._pending_make, None
+        # sayaç penceresi ekrandan silinsin, sonra başla (videoya girmesin)
+        QTimer.singleShot(REGION_START_DELAY_MS, lambda: self.ctrl.start(make))
+
+    def _on_countdown_cancelled(self) -> None:
+        log.info("Geri sayım iptal edildi")
+        self._pending_make = None
+        self._region_rect = None
+
     def select_region(self) -> None:
-        if self.ctrl.state != IDLE or self.selector.active or self.win_selector.active:
+        if (self.ctrl.state != IDLE or self.selector.active or self.win_selector.active
+                or self.countdown.active):
             return
         self.selector.open()
 
     def _on_region_hotkey(self) -> None:
-        if self.ctrl.state in (RECORDING, PAUSED):
+        if self.countdown.active:
+            self.countdown.cancel()
+        elif self.ctrl.state in (RECORDING, PAUSED):
             self.ctrl.stop()
         elif self.selector.active:
             self.selector.cancel()
@@ -194,12 +230,15 @@ class TrayApp(QObject):
             self.select_region()
 
     def select_window(self) -> None:
-        if self.ctrl.state != IDLE or self.win_selector.active or self.selector.active:
+        if (self.ctrl.state != IDLE or self.win_selector.active or self.selector.active
+                or self.countdown.active):
             return
         self.win_selector.open()
 
     def _on_window_hotkey(self) -> None:
-        if self.ctrl.state in (RECORDING, PAUSED):
+        if self.countdown.active:
+            self.countdown.cancel()
+        elif self.ctrl.state in (RECORDING, PAUSED):
             self.ctrl.stop()
         elif self.win_selector.active:
             self.win_selector.cancel()
@@ -219,7 +258,7 @@ class TrayApp(QObject):
         opts = self.options(region)
         # karartma pencereleri ekrandan silinsin, sonra başla
         QTimer.singleShot(
-            REGION_START_DELAY_MS, lambda: self.ctrl.start(lambda: Recorder(opts))
+            REGION_START_DELAY_MS, lambda: self._begin(lambda: Recorder(opts), logical)
         )
 
     # --- ayarlar ---------------------------------------------------------
@@ -376,6 +415,8 @@ class TrayApp(QObject):
                 log.info("Kapanışta kayıt kaydedildi: %s", result.path)
         self.selector.cancel()
         self.win_selector.cancel()
+        self.countdown.cancel()
+        self.countdown.close()
         self.inputs.close()
         if self._about_dlg:
             self._about_dlg.close()
@@ -409,7 +450,7 @@ class TrayApp(QObject):
     def _on_tray_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.Trigger:  # sol tık
             log.info("Tepsi simgesine tıklandı")
-            self.ctrl.toggle()
+            self.toggle_recording()
 
     # --- durum -----------------------------------------------------------
 

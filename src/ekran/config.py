@@ -59,7 +59,7 @@ SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
     "audio", "quality", "hotkey", "region_hotkey", "window_hotkey", "output_dir",
-    "webhook_url", "webhook_token", "show_keys", "share_target", "fps", "name_template",
+    "webhook_url", "webhook_token", "show_keys", "share_target", "fps", "name_template", "countdown",
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
@@ -68,6 +68,7 @@ SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
 _BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor", "ask_name")
 FPS_CHOICES = ("auto", "15", "30", "60")
+COUNTDOWN_CHOICES = ("0", "3", "5", "10")
 KEY_MODES = ("off", "shortcuts", "all")
 
 AUDIO_MODES = ("none", "mic", "system", "both")
@@ -89,6 +90,7 @@ class Settings:
     show_cursor: bool = True  # fare imleci videoda görünsün
     name_template: str = "ekran_{tarih}_{saat}"  # dosya adı kalıbı (naming.py)
     ask_name: bool = False    # kayıt bitince kartta ad kutusu açık gelsin
+    countdown: str = "0"      # kayıt öncesi geri sayım, saniye ("0" kapalı)
     audio: str = "system"  # none | mic | system | both
     quality: str = "medium"  # low | medium | high
     # Paylaşım (webhook, ör. n8n). Varsayılan kapalı; hiçbir şey kendiliğinden gönderilmez.
@@ -115,6 +117,10 @@ class Settings:
     # Kayıtta tuş/tıklama gösterimi (videoya girer). Varsayılan kapalı.
     show_keys: str = "off"    # off | shortcuts (yalnız kısayollar) | all (her tuş)
     show_clicks: bool = False
+
+    @property
+    def countdown_seconds(self) -> int:
+        return int(self.countdown) if self.countdown in COUNTDOWN_CHOICES else 0
 
     @property
     def fps_value(self) -> int | None:
@@ -147,6 +153,8 @@ class Settings:
             s.quality = "medium"
         if s.fps not in FPS_CHOICES:
             s.fps = "auto"
+        if s.countdown not in COUNTDOWN_CHOICES:
+            s.countdown = "0"
         from ekran import naming
 
         if naming.check_template(s.name_template):

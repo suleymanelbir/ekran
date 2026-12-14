@@ -95,6 +95,12 @@
 
 ## Test notları
 
+### 2026-12-14 — Geri sayım
+
+- [x] Ayarlarda **Geri sayım** (Yok / 3 / 5 / 10 sn). Tam ekran, alan ve pencere kaydında alanın ortasında
+  sayaç; tıklamak ya da aynı kısayol iptal eder. Gerçek ekranda: 3 sn sayım, kayıt 3,8 sn sonra başladı,
+  ilk karelerde sayaç yok.
+
 ### 2026-12-14 — Duraklat / sürdür
 
 - [x] Çubukta ve tepside **Duraklat / Sürdür**. Her duraklatmada parça kapanır, sürdürünce aynı ayarlarla

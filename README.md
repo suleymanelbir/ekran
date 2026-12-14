@@ -69,7 +69,9 @@ Tepsi uygulaması:
   kalıbıyla değiştirilebilir: `{tarih}` 2026-12-14, `{saat}` 10-30-05, `{yil}`, `{ay}`, `{gun}`
   (ör. `toplanti_{tarih}`). Aynı ad varsa sonuna `_2`, `_3` eklenir. **Kayıt bitince ad sor** açıksa
   kart ad kutusu hazır açılır. Komut satırında: `ekran record -o "C:\Videolar\demo.mp4"`.
-- Tepside **Ayarlar…**: kayıt klasörü ve dosya adı, kalite (Düşük/Orta/Yüksek), kare hızı (Otomatik/15/30/60),
+- **Geri sayım** (Ayarlar → Geri sayım: 3 / 5 / 10 sn; varsayılan kapalı): kayıt başlamadan önce kaydedilecek
+  alanın ortasında 3-2-1 çıkar; videoya girmez. Sayaca tıklamak ya da kısayola yeniden basmak iptal eder.
+- Tepside **Ayarlar…**: kayıt klasörü ve dosya adı, kalite (Düşük/Orta/Yüksek), kare hızı (Otomatik/15/30/60), geri sayım,
   kısayollar, ses, kayıtta tuş/tıklama ve fare imleci gösterimi, **Windows açılınca başlat**;
   **Paylaşım** sekmesinde webhook, MinIO / S3 ya da SFTP.
 - **Tuş ve tıklama gösterimi** (Ayarlar → Kayıtta göster; varsayılan kapalı): basılan kısayol kayıt
