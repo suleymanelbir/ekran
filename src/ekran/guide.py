@@ -40,6 +40,22 @@ class Step:
     image: str = ""
     name: str = ""               # tıklanan öğe ("Kaydet")
     role: str = ""               # button, menuitem, tab…
+    text: str = ""               # düzenleme ekranında yazılan başlık (boşsa step_title)
+    note: str = ""               # adımın altındaki açıklama (elle ya da konuşmanın dökümü)
+
+    @property
+    def title(self) -> str:
+        return self.text.strip() or step_title(self)
+
+
+@dataclass
+class GuideDraft:
+    """Görüntüleri çıkarılmış, sayfası henüz yazılmamış rehber (düzenleme ekranı bunu değiştirir)."""
+
+    video: Path
+    out: Path
+    title: str
+    steps: list[Step]
 
 
 def plan_steps(events: Sequence[StepEvent]) -> list[Step]:
@@ -138,7 +154,17 @@ def build_guide(
     ffmpeg: Path | None = None,
     progress: Callable[[int], None] | None = None,
 ) -> Path:
-    """Rehberi üret; `index.html` yolunu döndürür."""
+    """Rehberi düzenlemeden üret; `index.html` yolunu döndürür."""
+    return write_guide(prepare_guide(video, out_dir, ffmpeg, progress))
+
+
+def prepare_guide(
+    video: Path,
+    out_dir: Path | None = None,
+    ffmpeg: Path | None = None,
+    progress: Callable[[int], None] | None = None,
+) -> GuideDraft:
+    """Adımları çıkar ve her adımın işaretli ekran görüntüsünü yaz."""
     side = steps_mod.sidecar(video)
     if not side.exists():
         raise ConvertError(t("Bu kayıtta adım bilgisi yok. Ayarlar'da \"Rehber için adımları kaydet\" "
@@ -171,22 +197,37 @@ def build_guide(
         if progress:
             progress(round(i * 100 / len(plan)))
 
-    title = video.stem
-    (out / "rehber.md").write_text(render_markdown(title, plan), encoding="utf-8")
+    return GuideDraft(video, out, video.stem, plan)
+
+
+def write_guide(draft: GuideDraft) -> Path:
+    """Sayfayı yaz; silinen adımların görüntülerini kaldır. `index.html` yolunu döndürür."""
+    if not draft.steps:
+        raise ConvertError(t("Rehberde hiç adım kalmadı.", "The guide has no steps left."))
+    out = draft.out
+    used = {s.image for s in draft.steps}
+    for old in out.glob("adim-*.jpg"):
+        if old.name not in used:
+            old.unlink(missing_ok=True)
+    title = draft.title.strip() or draft.video.stem
+    (out / "rehber.md").write_text(render_markdown(title, draft.steps), encoding="utf-8")
     index = out / "index.html"
-    index.write_text(render_html(title, plan, f"../{video.name}"), encoding="utf-8")
-    log.info("Rehber: %s (%d adım)", index, len(plan))
+    index.write_text(render_html(title, draft.steps, f"../{draft.video.name}"), encoding="utf-8")
+    log.info("Rehber: %s (%d adım)", index, len(draft.steps))
     return index
 
 
 def render_markdown(title: str, plan: Sequence[Step]) -> str:
     lines = [f"# {title}", "", t(f"{len(plan)} adım", f"{len(plan)} steps"), ""]
     for i, s in enumerate(plan, 1):
-        lines.append(f"## {i}. {step_title(s)}")
+        lines.append(f"## {i}. {s.title}")
         meta = [format_time(s.t)]
         if s.window:
             meta.append(s.window)
-        lines += ["", "_" + " · ".join(meta) + "_", "", f"![{i}]({s.image})", ""]
+        lines += ["", "_" + " · ".join(meta) + "_", ""]
+        if s.note.strip():
+            lines += [s.note.strip(), ""]
+        lines += [f"![{i}]({s.image})", ""]
     return "\n".join(lines)
 
 
@@ -195,9 +236,13 @@ def render_html(title: str, plan: Sequence[Step], video_src: str) -> str:
     items = []
     for i, s in enumerate(plan, 1):
         window = f'<span class="win">{e(s.window)}</span>' if s.window else ""
+        note = ""
+        if s.note.strip():
+            paras = "".join(f"<p>{e(p.strip())}</p>" for p in s.note.strip().split("\n\n") if p.strip())
+            note = f'<div class="note">{paras}</div>'
         items.append(
-            f'<li><div class="head"><span class="n">{i}</span><h2>{e(step_title(s))}</h2>'
-            f'<button onclick="seek({s.t:.2f})">▶ {format_time(s.t)}</button></div>{window}'
+            f'<li><div class="head"><span class="n">{i}</span><h2>{e(s.title)}</h2>'
+            f'<button onclick="seek({s.t:.2f})">▶ {format_time(s.t)}</button></div>{window}{note}'
             f'<img src="{e(s.image)}" alt="{i}" loading="lazy"></li>'
         )
     lang = t("tr", "en")
@@ -225,6 +270,8 @@ li {{ background:var(--card); border:1px solid var(--line); border-radius:12px; 
   display:grid; place-items:center; font-weight:600; font-size:14px; }}
 h2 {{ font-size:18px; margin:0; flex:1; }}
 .win {{ display:block; color:var(--muted); font-size:14px; margin:4px 0 0 42px; }}
+.note {{ margin:8px 0 0 42px; white-space:pre-line; }}
+.note p {{ margin:0 0 6px; }}
 button {{ font:inherit; font-size:14px; border:1px solid var(--line); background:transparent;
   color:var(--text); border-radius:8px; padding:4px 10px; cursor:pointer; }}
 button:hover {{ border-color: var(--accent); }}

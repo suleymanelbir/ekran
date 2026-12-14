@@ -234,7 +234,10 @@ def test_toast_guide_flow(qapp, blue_clip, tmp_path, monkeypatch, wait_until):
     toast = app._toast
     assert not toast.guide_btn.isHidden()
     toast.guide_btn.click()
-    assert wait_until(lambda: toast.guide_path is not None, timeout=30)
+    # görüntüler çıkınca düzenleme penceresi açılır; "Rehberi oluştur" ile sayfa yazılır
+    assert wait_until(lambda: app._guide_editors, timeout=30)
+    app._guide_editors[0].ok_btn.click()
+    assert wait_until(lambda: toast.guide_path is not None, timeout=10)
     assert toast.guide_path == tmp_path / "kayit_rehber" / "index.html"
     assert opened == [toast.guide_path] and toast.guide_status.state == "ok"
     toast.guide_btn.click()  # ikinci basış: yeniden üretmez, açar
@@ -312,3 +315,54 @@ def test_names_are_filled_in_background():
 def test_plan_keeps_element_names():
     plan = guide.plan_steps([StepEvent(1.0, "click", "left", 0.5, 0.5, name="Kaydet", role="button")])
     assert (plan[0].name, plan[0].role) == ("Kaydet", "button")
+
+
+# --- düzenleme penceresi ----------------------------------------------------------
+
+
+@needs_ffmpeg
+def test_guide_editor_edits_draft(qapp, blue_clip):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from ekran.ui.guide_editor import GuideEditor
+
+    _write_steps(blue_clip, [
+        StepEvent(0.3, "click", "left", 0.2, 0.2, name="Dosya", role="menuitem"),
+        StepEvent(0.8, "click", "left", 0.5, 0.5, name="Kaydet", role="button"),
+        StepEvent(1.2, "key", key="Ctrl + S"),
+    ])
+    draft = guide.prepare_guide(blue_clip)
+    assert [s.image for s in draft.steps] == ["adim-01.jpg", "adim-02.jpg", "adim-03.jpg"]
+    ed = GuideEditor(draft)
+    assert ed.list.count() == 3 and ed.list.item(0).text().startswith("1. “Dosya” menü öğesine tıkla")
+
+    # 2. adımı düzenle ve başa al, 3. adımı sil
+    ed.list.setCurrentRow(1)
+    ed.step_title.setText("")
+    QTest.keyClicks(ed.step_title, "Kaydet'e bas")
+    ed.step_note.setPlainText("Değişiklikler buluta gider.")
+    ed.up_btn.click()
+    assert ed.list.currentRow() == 0 and ed.list.item(0).text().startswith("1. Kaydet'e bas")
+    ed.list.setCurrentRow(2)
+    ed.list.setFocus()
+    QTest.keyClick(ed.list, Qt.Key_Delete)
+    assert ed.list.count() == 2
+    ed.title_edit.setText("Belge kaydetme")
+    ed.ok_btn.click()
+
+    index = guide.write_guide(draft)
+    out = index.parent
+    assert sorted(p.name for p in out.glob("adim-*.jpg")) == ["adim-01.jpg", "adim-02.jpg"]  # silinenin görüntüsü gider
+    page = index.read_text(encoding="utf-8")
+    assert "<title>Belge kaydetme" in page or "Belge kaydetme</h1>" in page
+    assert page.index("Kaydet&#x27;e bas") < page.index("“Dosya” menü öğesine tıkla")
+    assert "Değişiklikler buluta gider." in page and "Ctrl + S" not in page
+    md = (out / "rehber.md").read_text(encoding="utf-8")
+    assert md.startswith("# Belge kaydetme") and "## 1. Kaydet'e bas" in md and "Değişiklikler buluta gider." in md
+
+
+def test_write_guide_needs_steps(tmp_path):
+    draft = guide.GuideDraft(tmp_path / "v.mp4", tmp_path, "x", [])
+    with pytest.raises(guide.ConvertError):
+        guide.write_guide(draft)

@@ -494,6 +494,11 @@ class DoneToast(theme.FloatingCard):
         self._show(self.guide_status)
         open_file(index)
 
+    def set_guide_cancelled(self) -> None:
+        self.guide_btn.setEnabled(True)
+        self.guide_status.set(t("Rehber oluşturulmadı.", "Guide not made."), "busy")
+        self._show(self.guide_status)
+
     def set_guide_failed(self, message: str) -> None:
         self.guide_btn.setEnabled(True)
         self.guide_status.set(t("Rehber yapılamadı: ", "Couldn't make the guide: ") + _escape(message), "error")

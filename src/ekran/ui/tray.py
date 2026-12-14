@@ -5,9 +5,9 @@ from __future__ import annotations
 import logging
 import time
 
-from PySide6.QtCore import QObject, QRect, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QRect, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QImage
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
 
 from ekran import __version__, a11y, autostart, camera, convert, guide, screenshot, steps, update
 from ekran.config import (
@@ -92,6 +92,7 @@ class TrayApp(QObject):
         self._blur_dlg = None  # BlurDialog (ilk kullanımda yüklenir)
         self._trim_dlg = None  # TrimDialog
         self._jobs: list = []  # süren arka plan işleri (çöp toplayıcı silmesin)
+        self._guide_editors: list = []  # açık rehber düzenleme pencereleri
         self.selector = RegionSelector()
         self.selector.selected.connect(self._on_region_selected)
         self.win_selector = WindowSelector()
@@ -939,8 +940,8 @@ class TrayApp(QObject):
             self._jobs.remove(job)
             if t := live():
                 done(t, res)
-            else:
-                title, text = done_msg(res)
+            elif msg := done_msg(res):  # None: sonucu kendisi gösteriyor
+                title, text = msg
                 self.tray.showMessage(title, text, theme.tray_icon(False), 5000)
 
         def on_failed(msg: str) -> None:
@@ -990,19 +991,56 @@ class TrayApp(QObject):
         return job
 
     def make_guide(self, path, toast: DoneToast | None = None) -> BackgroundJob:
+        """Görüntüleri arka planda çıkar, sonra düzenleme penceresini aç."""
         job = BackgroundJob(
-            lambda progress: guide.build_guide(path, progress=progress),
+            lambda progress: guide.prepare_guide(path, progress=progress),
             expected=(convert.ConvertError, FFmpegNotFound, OSError),
         )
         self._attach(
             job, toast,
             progress=lambda t, pct: t.set_guide_progress(pct),
-            done=lambda t, index: t.set_guide_done(index),
+            done=lambda t, draft: self._edit_guide(draft, t),
             failed=lambda t, msg: t.set_guide_failed(msg),
-            done_msg=lambda index: (t("Rehber hazır", "Guide ready"), str(index)),
+            done_msg=lambda draft: self._edit_guide(draft, None),
             fail_title=t("Rehber yapılamadı", "Couldn't make the guide"),
         )
         return job
+
+    def _edit_guide(self, draft: guide.GuideDraft, toast: DoneToast | None) -> None:
+        from ekran.ui.guide_editor import GuideEditor
+
+        editor = GuideEditor(draft)
+        editor.setAttribute(Qt.WA_DeleteOnClose)
+        self._guide_editors.append(editor)
+
+        def finished(code: int) -> None:
+            self._guide_editors.remove(editor)
+            try:
+                alive = toast is not None and toast.isVisible()
+            except RuntimeError:  # bildirim kapanmış
+                alive = False
+            if code != QDialog.Accepted:
+                if alive:
+                    toast.set_guide_cancelled()
+                return
+            try:
+                index = guide.write_guide(draft)
+            except (convert.ConvertError, OSError) as e:
+                if alive:
+                    toast.set_guide_failed(str(e))
+                else:
+                    self.tray.showMessage(t("Rehber yapılamadı", "Couldn't make the guide"), str(e)[:400],
+                                          QSystemTrayIcon.Warning, 10000)
+                return
+            if alive:
+                toast.set_guide_done(index)
+            else:
+                open_file(index)
+
+        editor.finished.connect(finished)
+        editor.show()
+        editor.raise_()
+        editor.activateWindow()
 
     def _on_failed(self, message: str) -> None:
         self.tray.showMessage(t("Kayıt başarısız", "Recording failed"), message[-400:], QSystemTrayIcon.Critical, 10000)
