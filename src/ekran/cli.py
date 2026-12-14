@@ -123,14 +123,20 @@ def cmd_record(args: argparse.Namespace) -> int:
 
 
 def _share(path, duration: float | None, url: str | None, token: str | None) -> int:
-    from ekran.share.webhook import ShareError, send_video
+    import dataclasses
+
+    from ekran import share
 
     settings = Settings.load()
-    url = url or settings.webhook_url
-    token = settings.webhook_token if token is None else token
-    if not url:
-        print("Webhook adresi yok: --url ver ya da tepsi uygulamasında Ayarlar → Paylaşım'dan gir.",
-              file=sys.stderr)
+    if url:  # komut satırından adres: webhook'a gönder
+        settings = dataclasses.replace(settings, share_target="webhook", webhook_url=url,
+                                       webhook_token=settings.webhook_token if token is None else token)
+    elif token is not None:
+        settings.webhook_token = token
+    settings.share_enabled = True
+    if not share.ready(settings):
+        print("Paylaşım hedefi ayarlı değil: --url ver ya da tepsi uygulamasında "
+              "Ayarlar → Paylaşım'dan gir.", file=sys.stderr)
         return 2
     last = [-1]
 
@@ -140,13 +146,13 @@ def _share(path, duration: float | None, url: str | None, token: str | None) -> 
             last[0] = pct // 10
             print(f"  %{pct}", flush=True)
 
-    print(f"Gönderiliyor: {path}")
+    print(f"Gönderiliyor ({share.SHARE_TARGETS[settings.share_target]}): {path}")
     try:
-        result = send_video(url, path, token, duration, progress)
-    except ShareError as e:
+        result = share.upload(settings, path, duration, progress)
+    except share.ShareError as e:
         print(f"Gönderilemedi: {e}", file=sys.stderr)
         return 1
-    print(f"Gönderildi (HTTP {result.status})" + (f": {result.link}" if result.link else ""))
+    print("Gönderildi" + (f": {result.link}" if result.link else "."))
     return 0
 
 
@@ -226,11 +232,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Mikrofon adı (varsayılan: Windows'un varsayılanı; liste: ekran doctor)",
     )
     r.add_argument("--share", action="store_true",
-                   help="Kayıt bitince videoyu webhook'a gönder (adres: ayarlar ya da --url)")
+                   help="Kayıt bitince videoyu paylaş (hedef: ayarlar; --url verilirse o webhook)")
     _share_args(r)
     r.set_defaults(func=cmd_record)
 
-    s = sub.add_parser("share", help="Bir videoyu webhook'a gönder (ör. n8n)")
+    s = sub.add_parser("share", help="Bir videoyu paylaş (ayarlardaki hedef ya da --url ile webhook)")
     s.add_argument("file", metavar="DOSYA")
     _share_args(s)
     s.set_defaults(func=cmd_share)

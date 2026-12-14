@@ -68,9 +68,23 @@ Tepsi uygulaması:
   Ses seçimi `%APPDATA%\ekran\ayarlar.json` dosyasında saklanır. Mikrofon açıkken kayıt
   çubuğunda kırmızı **Mikrofon** etiketi görünür. Günlük: `%APPDATA%\ekran\ekran.log`
 
-### Paylaşım (webhook / n8n)
+### Paylaşım (webhook / n8n, MinIO / S3, SFTP)
 
-Varsayılan kapalı. Tepside **Ayarlar… → Paylaşım**: webhook adresi, isteğe bağlı belirteç
+Varsayılan kapalı. Tepside **Ayarlar… → Paylaşım**: hedef seç (Webhook, MinIO / S3, SFTP),
+"Kayıt bitince sormadan gönder" ve **Bağlantıyı dene** (hiçbir dosya yazmadan sınar).
+Otomatik gönderim kapalıyken bitti bildiriminde **Gönder** düğmesi çıkar; sunucu bir bağlantı
+verirse bildirimde kopyalanabilir.
+
+**MinIO / S3**: uç nokta (ör. `https://minio.ornek.com`), kova, erişim + gizli anahtar, bölge
+(MinIO için `us-east-1`), isteğe bağlı klasör öneki. Path-style adresleme, AWS Signature V4.
+"Genel adres" girilirse bağlantı `<genel adres>/<dosya>`, girilmezse 7 gün geçerli imzalı bağlantı.
+AWS S3, Cloudflare R2, Backblaze B2 gibi S3 uyumlu servislerle de çalışır.
+
+**SFTP**: Windows'un OpenSSH istemcisi (`scp.exe`) ile; yalnız anahtarla giriş (parola sorulmaz ve
+saklanmaz). Anahtar dosyası boşsa ssh-agent ve `~/.ssh` anahtarları denenir. Sunucu anahtarı ilk
+bağlantıda `known_hosts`'a kaydedilir. "Genel adres" girilirse bağlantı `<genel adres>/<dosya>`.
+
+**Webhook**: adres, isteğe bağlı belirteç
 (`Authorization` başlığı; tek kelimeyse `Bearer` eklenir) ve "Kayıt bitince sormadan gönder".
 **Bağlantıyı dene** küçük bir JSON (`{"event": "test"}`) gönderir. Otomatik gönderim kapalıyken
 bitti bildiriminde **Gönder** düğmesi çıkar.
@@ -103,8 +117,8 @@ Mikrofonu adıyla seçmek için `--mic "AD"`; aygıt listesi `ekran doctor` çı
 
 GIF: `ekran gif DOSYA [--fps 10] [--width 960] [-o çıktı.gif]`.
 
-Webhook'a gönderme: `record ... --share` ya da var olan bir dosya için
-`ekran share DOSYA` (adres ayarlardan, ya da `--url`, `--token`).
+Paylaşma: `record ... --share` ya da var olan bir dosya için `ekran share DOSYA`
+(hedef ayarlardan; `--url` verilirse o webhook'a, `--token` ile).
 
 ```powershell
 .\.venv\Scripts\ekran.exe doctor
@@ -145,8 +159,8 @@ py -3.12 -m venv .venv
 
 1. Kayıt motoru + basit arayüz
 2. `setup.exe` ve portable zip
-3. Webhook (n8n)
-4. Ekstralar: MinIO/SFTP, GIF, bulanıklaştırma kutuları, tuş gösterimi
+3. Webhook (n8n) ✓
+4. Ekstralar: MinIO/SFTP ✓, GIF ✓, bulanıklaştırma kutuları ✓, tuş gösterimi ✓
 
 Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md)
 

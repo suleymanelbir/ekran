@@ -178,7 +178,7 @@ def test_settings_dialog_test_button(qapp, tmp_path, server, wait_until):
     from ekran.ui.settings import SettingsDialog
 
     dlg = SettingsDialog(Settings(output_dir=tmp_path, share_enabled=True, webhook_url=server.url))
-    dlg._test_webhook()
+    dlg._test_share()
     assert wait_until(lambda: "Çalışıyor" in dlg.test_result.text())
     assert dlg.test_btn.isEnabled()
 

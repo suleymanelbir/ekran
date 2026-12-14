@@ -1,4 +1,4 @@
-"""Ayarlar penceresi: Genel (klasör, kalite, kısayollar, ses) ve Paylaşım (webhook)."""
+"""Ayarlar penceresi: Genel (klasör, kalite, kısayollar, ses) ve Paylaşım (webhook, MinIO/S3, SFTP)."""
 
 from __future__ import annotations
 
@@ -17,13 +17,15 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QStackedWidget,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from ekran import share
 from ekran.config import AUDIO_MODES, Settings
-from ekran.share.webhook import ShareError, check_url
+from ekran.share import SHARE_TARGETS, ShareError
 from ekran.ui import theme
 from ekran.ui.hotkey import parse_hotkey
 from ekran.ui.share import TestJob
@@ -268,77 +270,176 @@ class SettingsDialog(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 14, 0, 0)
         lay.setSpacing(6)
-        intro = QLabel(
-            "Kayıt bittiğinde videoyu bir webhook adresine gönder (ör. n8n Webhook düğümü). "
-            "Video <b>data</b> alanında, multipart/form-data ile gider. Varsayılan kapalı."
-        )
+        intro = QLabel("Kayıt bittiğinde videoyu bir yere gönder. Varsayılan kapalı; "
+                       "açmadıkça hiçbir şey gönderilmez.")
         intro.setObjectName("dim")
         intro.setWordWrap(True)
         lay.addWidget(intro)
-        lay.addSpacing(8)
+        lay.addSpacing(6)
 
-        self.share_enabled = QCheckBox("Webhook paylaşımını aç")
+        self.share_enabled = QCheckBox("Paylaşımı aç")
         self.share_enabled.setChecked(self.draft.share_enabled)
         self.share_enabled.toggled.connect(self._update_share_state)
         lay.addWidget(self.share_enabled)
-        lay.addSpacing(8)
+        lay.addSpacing(6)
 
-        lay.addWidget(self._section("WEBHOOK ADRESİ"))
-        self.webhook_url = QLineEdit(self.draft.webhook_url)
-        self.webhook_url.setPlaceholderText("https://n8n.ornek.com/webhook/ekran")
-        self.webhook_url.textChanged.connect(lambda *_: self._update_share_state())
-        lay.addWidget(self.webhook_url)
-        lay.addSpacing(8)
+        trow = QHBoxLayout()
+        trow.addWidget(QLabel("Hedef"))
+        self.share_target = QComboBox()
+        for key, label in SHARE_TARGETS.items():
+            self.share_target.addItem(label, key)
+        self.share_target.setCurrentIndex(max(0, self.share_target.findData(self.draft.share_target)))
+        trow.addWidget(self.share_target, 1)
+        lay.addLayout(trow)
+        lay.addSpacing(4)
 
-        lay.addWidget(self._section("BELİRTEÇ (İSTEĞE BAĞLI)"))
-        self.webhook_token = QLineEdit(self.draft.webhook_token)
-        self.webhook_token.setEchoMode(QLineEdit.Password)
-        self.webhook_token.setPlaceholderText("Authorization başlığı; tek kelimeyse Bearer eklenir")
-        lay.addWidget(self.webhook_token)
-        token_hint = QLabel("Belirteç bu bilgisayarda ayarlar.json dosyasında düz metin olarak saklanır.")
-        token_hint.setObjectName("dim")
-        token_hint.setWordWrap(True)
-        lay.addWidget(token_hint)
-        lay.addSpacing(8)
+        self.share_stack = QStackedWidget()
+        self.share_stack.addWidget(self._webhook_form())
+        self.share_stack.addWidget(self._s3_form())
+        self.share_stack.addWidget(self._sftp_form())
+        self.share_target.currentIndexChanged.connect(self._on_target_changed)
+        lay.addWidget(self.share_stack)
 
         self.share_auto = QCheckBox("Kayıt bitince sormadan gönder")
         self.share_auto.setChecked(self.draft.share_auto)
+        self.share_auto.setToolTip("Kapalıyken bitti bildiriminde Gönder düğmesi çıkar.")
         lay.addWidget(self.share_auto)
-        auto_hint = QLabel("Kapalıyken bitti bildiriminde Gönder düğmesi çıkar.")
-        auto_hint.setObjectName("dim")
-        lay.addWidget(auto_hint)
-        lay.addSpacing(10)
+        lay.addSpacing(6)
 
         row = QHBoxLayout()
         self.test_btn = QPushButton("Bağlantıyı dene")
         self.test_btn.setIcon(theme.glyph("send"))
-        self.test_btn.clicked.connect(self._test_webhook)
+        self.test_btn.setToolTip("Hiçbir dosya yazmadan bağlantıyı sınar")
+        self.test_btn.clicked.connect(self._test_share)
         row.addWidget(self.test_btn)
         self.test_result = QLabel("")
         self.test_result.setObjectName("dim")
         self.test_result.setWordWrap(True)
         row.addWidget(self.test_result, 1)
         lay.addLayout(row)
+        secret = QLabel("Belirteç ve anahtarlar bu bilgisayarda ayarlar.json dosyasında düz metin saklanır.")
+        secret.setObjectName("dim")
+        secret.setWordWrap(True)
+        lay.addWidget(secret)
         lay.addStretch(1)
         self._test_job: TestJob | None = None
-        self._update_share_state()
+        self._on_target_changed()
         return page
 
-    def _update_share_state(self, *_) -> None:
-        on = self.share_enabled.isChecked()
-        for w in (self.webhook_url, self.webhook_token, self.share_auto):
-            w.setEnabled(on)
-        self.test_btn.setEnabled(bool(self.webhook_url.text().strip()) and self._test_job is None)
+    @staticmethod
+    def _form() -> tuple[QWidget, QGridLayout]:
+        w = QWidget()
+        g = QGridLayout(w)
+        g.setContentsMargins(0, 4, 0, 4)
+        g.setHorizontalSpacing(10)
+        g.setVerticalSpacing(6)
+        g.setColumnStretch(1, 1)
+        return w, g
 
-    def _test_webhook(self) -> None:
+    def _field(self, g: QGridLayout, row: int, label: str, value: str, placeholder: str = "",
+               secret: bool = False) -> QLineEdit:
+        g.addWidget(QLabel(label), row, 0)
+        e = QLineEdit(value)
+        e.setPlaceholderText(placeholder)
+        if secret:
+            e.setEchoMode(QLineEdit.Password)
+        e.textChanged.connect(lambda *_: self._update_share_state())
+        g.addWidget(e, row, 1)
+        return e
+
+    def _webhook_form(self) -> QWidget:
+        w, g = self._form()
+        d = self.draft
+        self.webhook_url = self._field(g, 0, "Adres", d.webhook_url, "https://n8n.ornek.com/webhook/ekran")
+        self.webhook_token = self._field(g, 1, "Belirteç", d.webhook_token,
+                                         "isteğe bağlı; tek kelimeyse Bearer eklenir", secret=True)
+        hint = QLabel("Video multipart/form-data ile <b>data</b> alanında gider. Yanıtta "
+                      '{"url": …} dönerse bağlantı bildirimde kopyalanabilir.')
+        hint.setObjectName("dim")
+        hint.setWordWrap(True)
+        g.addWidget(hint, 2, 0, 1, 2)
+        return w
+
+    def _s3_form(self) -> QWidget:
+        w, g = self._form()
+        d = self.draft
+        self.s3_endpoint = self._field(g, 0, "Uç nokta", d.s3_endpoint, "https://minio.ornek.com")
+        self.s3_bucket = self._field(g, 1, "Kova", d.s3_bucket, "videolar")
+        self.s3_access_key = self._field(g, 2, "Erişim anahtarı", d.s3_access_key)
+        self.s3_secret_key = self._field(g, 3, "Gizli anahtar", d.s3_secret_key, secret=True)
+        self.s3_region = self._field(g, 4, "Bölge", d.s3_region, "us-east-1")
+        self.s3_prefix = self._field(g, 5, "Klasör öneki", d.s3_prefix, "isteğe bağlı, ör. ekran/")
+        self.s3_public_url = self._field(g, 6, "Genel adres", d.s3_public_url,
+                                         "isteğe bağlı; boşsa 7 gün geçerli imzalı bağlantı")
+        return w
+
+    def _sftp_form(self) -> QWidget:
+        w, g = self._form()
+        d = self.draft
+        self.sftp_host = self._field(g, 0, "Sunucu", d.sftp_host, "sunucu.ornek.com")
+        self.sftp_port = self._field(g, 1, "Port", d.sftp_port, "22")
+        self.sftp_user = self._field(g, 2, "Kullanıcı", d.sftp_user)
+        self.sftp_dir = self._field(g, 3, "Uzak klasör", d.sftp_dir, "isteğe bağlı, ör. /srv/videolar")
+        self.sftp_key = self._field(g, 4, "Özel anahtar", d.sftp_key,
+                                    "isteğe bağlı; boşsa ssh-agent / ~/.ssh anahtarları")
+        self.sftp_public_url = self._field(g, 5, "Genel adres", d.sftp_public_url,
+                                           "isteğe bağlı, ör. https://ornek.com/videolar")
+        hint = QLabel("Windows'un OpenSSH istemcisi (scp) kullanılır. Yalnız anahtarla giriş: "
+                      "parola sorulmaz ve saklanmaz.")
+        hint.setObjectName("dim")
+        hint.setWordWrap(True)
+        g.addWidget(hint, 6, 0, 1, 2)
+        return w
+
+    def _on_target_changed(self, *_) -> None:
+        self.share_stack.setCurrentIndex(max(0, self.share_target.currentIndex()))
+        self.test_result.setText("")
+        self._update_share_state()
+
+    def share_draft(self) -> Settings:
+        """Paylaşım alanlarıyla güncellenmiş ayar kopyası."""
+        port = self.sftp_port.text().strip() or "22"
+        return dataclasses.replace(
+            self.draft,
+            share_enabled=self.share_enabled.isChecked(),
+            share_target=self.share_target.currentData() or "webhook",
+            share_auto=self.share_auto.isChecked(),
+            webhook_url=self.webhook_url.text().strip(),
+            webhook_token=self.webhook_token.text().strip(),
+            s3_endpoint=self.s3_endpoint.text().strip(),
+            s3_bucket=self.s3_bucket.text().strip(),
+            s3_access_key=self.s3_access_key.text().strip(),
+            s3_secret_key=self.s3_secret_key.text().strip(),
+            s3_region=self.s3_region.text().strip() or "us-east-1",
+            s3_prefix=self.s3_prefix.text().strip(),
+            s3_public_url=self.s3_public_url.text().strip(),
+            sftp_host=self.sftp_host.text().strip(),
+            sftp_port=port,
+            sftp_user=self.sftp_user.text().strip(),
+            sftp_dir=self.sftp_dir.text().strip(),
+            sftp_key=self.sftp_key.text().strip(),
+            sftp_public_url=self.sftp_public_url.text().strip(),
+        )
+
+    def _update_share_state(self, *_) -> None:
+        if not hasattr(self, "test_btn"):
+            return  # sayfa kuruluyor
+        on = self.share_enabled.isChecked()
+        for w in (self.share_target, self.share_stack, self.share_auto):
+            w.setEnabled(on)
+        draft = dataclasses.replace(self.share_draft(), share_enabled=True)
+        self.test_btn.setEnabled(on and share.ready(draft) and self._test_job is None)
+
+    def _test_share(self) -> None:
+        draft = self.share_draft()
         try:
-            url = check_url(self.webhook_url.text())
+            share.validate(draft)
         except ShareError as e:
             self._set_test_result(str(e), ok=False)
             return
-        self._set_test_result("Gönderiliyor…", ok=None)
-        job = self._test_job = TestJob(url, self.webhook_token.text())
-        job.done.connect(lambda r: self._on_test_done(f"Çalışıyor: sunucu {r.status} döndü.", True))
+        self._set_test_result("Deneniyor…", ok=None)
+        job = self._test_job = TestJob(draft)
+        job.done.connect(lambda text: self._on_test_done(text, True))
         job.failed.connect(lambda m: self._on_test_done(m, False))
         self.test_btn.setEnabled(False)
         job.start()
@@ -396,7 +497,7 @@ class SettingsDialog(QDialog):
             return False
         if self.share_enabled.isChecked():
             try:
-                check_url(self.webhook_url.text())
+                share.validate(self.share_draft())
             except ShareError as e:
                 self.tabs.setCurrentIndex(1)
                 self.error.setText(str(e))
@@ -411,7 +512,7 @@ class SettingsDialog(QDialog):
         if not self._validate():
             return
         self.result_settings = dataclasses.replace(
-            self.draft,
+            self.share_draft(),
             output_dir=Path(self.folder.text()),
             quality=self.selected_quality(),
             hotkey=self.hk_full.value,
@@ -419,9 +520,5 @@ class SettingsDialog(QDialog):
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),
-            share_enabled=self.share_enabled.isChecked(),
-            webhook_url=self.webhook_url.text().strip(),
-            webhook_token=self.webhook_token.text().strip(),
-            share_auto=self.share_auto.isChecked(),
         )
         self.accept()

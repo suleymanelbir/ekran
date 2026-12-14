@@ -2,21 +2,23 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from ekran import share
 from ekran.config import Settings
-from ekran.share.webhook import ShareError, ShareResult, send_test, send_video
+from ekran.share.webhook import ShareError
 
 log = logging.getLogger(__name__)
 
 
 def share_ready(settings: Settings) -> bool:
-    """Paylaşım açık ve adres girilmiş mi."""
-    return settings.share_enabled and bool(settings.webhook_url.strip())
+    """Paylaşım açık ve seçili hedefin ayarları girilmiş mi."""
+    return share.ready(settings)
 
 
 class ShareJob(QObject):
@@ -26,8 +28,7 @@ class ShareJob(QObject):
 
     def __init__(self, settings: Settings, path: Path, duration: float | None = None):
         super().__init__()
-        self.url = settings.webhook_url
-        self.token = settings.webhook_token
+        self.settings = dataclasses.replace(settings)  # iş sürerken ayar değişse de etkilenmesin
         self.path = Path(path)
         self.duration = duration
         self.running = False
@@ -48,7 +49,7 @@ class ShareJob(QObject):
 
     def _work(self) -> None:
         try:
-            result = send_video(self.url, self.path, self.token, self.duration, self._on_progress)
+            result = share.upload(self.settings, self.path, self.duration, self._on_progress)
         except ShareError as e:
             log.warning("Paylaşım başarısız: %s", e)
             self.running = False
@@ -64,26 +65,26 @@ class ShareJob(QObject):
 
 
 class TestJob(QObject):
-    """Ayarlar penceresindeki 'Dene' düğmesi."""
+    """Ayarlar penceresindeki 'Bağlantıyı dene' düğmesi (hiçbir dosya yazmaz)."""
 
-    done = Signal(object)   # ShareResult
+    done = Signal(str)    # kullanıcıya gösterilecek metin
     failed = Signal(str)
 
-    def __init__(self, url: str, token: str):
+    def __init__(self, settings: Settings):
         super().__init__()
-        self.url, self.token = url, token
+        self.settings = dataclasses.replace(settings)
 
     def start(self) -> None:
         threading.Thread(target=self._work, daemon=True).start()
 
     def _work(self) -> None:
         try:
-            result: ShareResult = send_test(self.url, self.token)
+            text = share.check(self.settings)
         except ShareError as e:
             self.failed.emit(str(e))
             return
         except Exception as e:
-            log.exception("Webhook denemesinde beklenmeyen hata")
+            log.exception("Bağlantı denemesinde beklenmeyen hata")
             self.failed.emit(f"Beklenmeyen hata: {e}")
             return
-        self.done.emit(result)
+        self.done.emit(text)

@@ -59,8 +59,12 @@ SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
     "audio", "quality", "hotkey", "region_hotkey", "output_dir",
-    "webhook_url", "webhook_token", "show_keys",
+    "webhook_url", "webhook_token", "show_keys", "share_target",
+    "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
+    "s3_public_url",
+    "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
 )
+SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
 _BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks")
 KEY_MODES = ("off", "shortcuts", "all")
@@ -85,6 +89,22 @@ class Settings:
     webhook_url: str = ""
     webhook_token: str = ""   # isteğe bağlı; Authorization başlığı olarak gönderilir
     share_auto: bool = False  # kayıt bitince sormadan gönder
+    share_target: str = "webhook"  # webhook | s3 | sftp
+    # MinIO / S3 uyumlu depolama
+    s3_endpoint: str = ""
+    s3_region: str = "us-east-1"
+    s3_bucket: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_prefix: str = ""
+    s3_public_url: str = ""
+    # SFTP (OpenSSH scp, yalnız anahtarla)
+    sftp_host: str = ""
+    sftp_port: str = "22"
+    sftp_user: str = ""
+    sftp_dir: str = ""
+    sftp_key: str = ""
+    sftp_public_url: str = ""
     # Kayıtta tuş/tıklama gösterimi (videoya girer). Varsayılan kapalı.
     show_keys: str = "off"    # off | shortcuts (yalnız kısayollar) | all (her tuş)
     show_clicks: bool = False
@@ -114,6 +134,8 @@ class Settings:
             s.audio = "system"
         if s.quality not in QUALITY_CRF:
             s.quality = "medium"
+        if s.share_target not in SHARE_TARGET_KEYS:
+            s.share_target = "webhook"
         if s.show_keys not in KEY_MODES:
             s.show_keys = "off"
         return s

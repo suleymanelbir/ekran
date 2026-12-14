@@ -12,6 +12,12 @@
   bağlantı denemesi). Video multipart/form-data `data` alanında, akışla (belleğe almadan) gönderiliyor;
   yanıttaki `url`/`link` bildirimde kopyalanabiliyor. Bildirimde Gönder / ilerleme / Tekrar dene.
   CLI: `ekran share DOSYA`, `ekran record --share`.
+- [x] **MinIO / S3 ve SFTP**: Paylaşım sekmesinde hedef seçimi. S3: bağımlılıksız SigV4, akışla tek PUT,
+  imzalı 7 günlük bağlantı ya da genel adres; "dene" kovaya HEAD atar. SFTP: Windows OpenSSH `scp.exe`,
+  yalnız anahtar; "dene" sftp ile giriş + `cd`.
+- [ ] **Gerçek bir MinIO'ya yükle** (imza AWS test vektörleri ve bağımsız doğrulayıcılı sahte sunucuyla sınandı).
+- [ ] S3'te 5 GB üstü dosyalar için çok parçalı (multipart) yükleme
+- [ ] SFTP'de yükleme ilerlemesi (scp -q ilerleme vermiyor; şu an %0 → %100)
 - [ ] **Webhook'u gerçek bir n8n kurulumuyla dene** (şu an yerel test sunucusuyla doğrulandı).
 - [ ] Belirteci düz metin yerine Windows Kimlik Bilgisi Yöneticisi'nde (DPAPI) saklamak.
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
@@ -76,6 +82,15 @@
 - [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-14 — MinIO / S3 ve SFTP
+
+- S3 imzası: AWS belgelerindeki presign örneği (imza `aeeed9bb…`) ve imza anahtarı örneği (`f4780e2d…`) birebir.
+  Sahte S3 sunucusu imzayı ekran'dan bağımsız yazılmış doğrulayıcıyla denetledi; boşluklu ve Türkçe
+  karakterli dosya adı, yanlış gizli anahtar (→ ipucu), olmayan kova (→ ipucu), HEAD denemesi.
+- SFTP: bu makinedeki OpenSSH `sshd.exe` ile 127.0.0.1:2299'da geçici sunucu (yalnız anahtar) açıldı;
+  "Bağlantıyı dene" (giriş + cd) ve adında boşluk olan 500 KB dosyanın yüklenmesi başarılı, dosya bayt bayt aynı.
+  Sunucu sonra kapatıldı, known_hosts'taki deneme kaydı silindi.
 
 ### 2026-12-14 — Tuş ve tıklama gösterimi
 

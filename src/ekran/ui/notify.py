@@ -153,7 +153,7 @@ class DoneToast(theme.FloatingCard):
         self.share_btn = QPushButton(" Gönder")
         self.share_btn.setIcon(theme.glyph("send"))
         self.share_btn.setIconSize(QSize(15, 15))
-        self.share_btn.setToolTip("Videoyu ayarlardaki webhook adresine gönder")
+        self.share_btn.setToolTip("Videoyu ayarlardaki paylaşım hedefine gönder")
         self.share_btn.clicked.connect(self._on_share_clicked)
         self.share_btn.setVisible(can_share)
         for b in (folder, self.copy_btn, self.share_btn):
