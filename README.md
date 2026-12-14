@@ -50,7 +50,9 @@ Tepsi uygulaması:
   pencere öne gelir ve alanı kaydedilir (boş yere tıklamak o ekranın tamamı). Pencere kayıt
   sırasında taşınırsa alan yerinde kalır.
 - Kayıt sürerken ekranın üstünde süre ve **Durdur** düğmesi olan bir çubuk durur
-  (sürüklenebilir, videoya girmez)
+  (sürüklenebilir, videoya girmez). **Duraklat** düğmesi (ya da tepside *Kaydı duraklat*) kaydı
+  durdurmadan ara verdirir; sayaç durur, **Sürdür** ile devam edilir. Durdurunca parçalar kalite kaybı
+  olmadan tek dosyada birleşir. Mikrofonu sessize aldıysan sürdürünce de sessiz kalır.
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
   dosya adına tıklamak videoyu açar. **Yeniden adlandır** (ya da kart seçiliyken `F2`): ad bir kutuya
   dönüşür, yaz ve Enter'a bas (Esc vazgeçer). Uzantı korunur, Windows'un kabul etmediği karakterler `_`

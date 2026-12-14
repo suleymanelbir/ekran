@@ -137,6 +137,7 @@ class MicChip(QFrame):
 class RecordingBar(theme.FloatingCard):
     stop_clicked = Signal()
     mic_toggled = Signal()
+    pause_clicked = Signal()
 
     def __init__(self, hotkey_text: str = ""):
         # Saydamlıksız: ancak böyle kayıttan hariç tutulabiliyor (theme.FloatingCard)
@@ -171,6 +172,15 @@ class RecordingBar(theme.FloatingCard):
         row.addWidget(self.mic_chip)
         row.addSpacing(2)
 
+        self.pause_btn = QPushButton()
+        self.pause_btn.setObjectName("pause")
+        self.pause_btn.setCheckable(True)
+        self.pause_btn.setIconSize(QSize(14, 14))
+        self.pause_btn.setCursor(Qt.PointingHandCursor)
+        self.pause_btn.clicked.connect(lambda: self.pause_clicked.emit())
+        row.addWidget(self.pause_btn)
+        self._set_pause_look(False)
+
         self.stop_btn = QPushButton(" Durdur")
         self.stop_btn.setObjectName("stop")
         self.stop_btn.setIcon(theme.glyph("stop", "white", 14))
@@ -182,6 +192,7 @@ class RecordingBar(theme.FloatingCard):
 
         self.setCursor(Qt.SizeAllCursor)
         self.stop_btn.setCursor(Qt.PointingHandCursor)
+        self.pause_btn.setCursor(Qt.PointingHandCursor)
         theme.exclude_from_capture(self)
 
     def set_audio(self, system: bool, mic: bool) -> None:
@@ -198,20 +209,48 @@ class RecordingBar(theme.FloatingCard):
         self.mic_chip.set_muted(muted)
         self.adjustSize()
 
+    def _set_pause_look(self, paused: bool) -> None:
+        self.pause_btn.setChecked(paused)
+        self.pause_btn.setIcon(theme.glyph("play" if paused else "pause", "white", 14))
+        self.pause_btn.setToolTip("Kaydı sürdür" if paused else "Kaydı duraklat")
+
+    def set_paused(self, elapsed: float) -> None:
+        self.dot.active = False
+        self.status.setText("Duraklatıldı")
+        self.timer.setText(format_elapsed(elapsed))
+        self._set_pause_look(True)
+        self.pause_btn.setEnabled(True)
+        self.stop_btn.setEnabled(True)
+        self.mic_chip.meter.set_db(None)
+
+    def set_transition(self, text: str, paused_look: bool) -> None:
+        """Duraklatılıyor / sürdürülüyor: düğmeler kısa süre kapalı."""
+        self.dot.active = False
+        self.status.setText(text)
+        self._set_pause_look(paused_look)
+        self.pause_btn.setEnabled(False)
+        self.stop_btn.setEnabled(False)
+
     def set_starting(self):
         self.dot.active = False
         self.status.setText("Hazırlanıyor…")
         self.timer.setText("00:00")
         self.stop_btn.setEnabled(False)
+        self.pause_btn.setEnabled(False)
+        self._set_pause_look(False)
 
     def set_recording(self, elapsed: float = 0.0):
         self.dot.active = True
         self.status.setText("Kaydediliyor")
         self.timer.setText(format_elapsed(elapsed))
         self.stop_btn.setEnabled(True)
+        if self.pause_btn.isChecked() or not self.pause_btn.isEnabled():
+            self._set_pause_look(False)
+            self.pause_btn.setEnabled(True)
 
     def set_saving(self):
         self.dot.active = False
         self.status.setText("Kaydediliyor…")
         self.timer.setText("Dosya yazılıyor")
         self.stop_btn.setEnabled(False)
+        self.pause_btn.setEnabled(False)

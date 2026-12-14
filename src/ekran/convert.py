@@ -7,8 +7,10 @@ hata olursa FFmpeg'in son satırları ConvertError'a konur.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import subprocess
+import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -238,6 +240,40 @@ def blur_video(
     run_ffmpeg(blur_command(src, dst, clean, mode, crf), info.duration, progress, exe)
     log.info("Gizlenmiş video: %s (%d kutu, %s)", dst, len(clean), mode)
     return dst
+
+
+# --- birleştirme (duraklat / sürdür parçaları) ------------------------------
+
+
+def concat_list(parts: Sequence[Path]) -> str:
+    """FFmpeg concat dosya listesi; tek tırnaklar kaçırılır."""
+    lines = []
+    for p in parts:
+        escaped = str(Path(p).resolve()).replace("'", "'\\''")
+        lines.append(f"file '{escaped}'")
+    return "\n".join(lines) + "\n"
+
+
+def concat_videos(parts: Sequence[Path], dst: Path, ffmpeg: Path | None = None) -> Path:
+    """Aynı ayarlarla kaydedilmiş parçaları yeniden kodlamadan tek dosyada birleştir."""
+    parts = [Path(p) for p in parts]
+    if not parts:
+        raise ConvertError("Birleştirilecek parça yok.")
+    missing = [p for p in parts if not p.is_file()]
+    if missing:
+        raise ConvertError(f"Parça bulunamadı: {missing[0]}")
+    exe = ffmpeg or find_ffmpeg()
+    fd, name = tempfile.mkstemp(prefix="ekran-parcalar-", suffix=".txt")
+    os.close(fd)  # Windows'ta açık tanıtıcı FFmpeg'in okumasını engellemesin
+    lst = Path(name)
+    try:
+        lst.write_text(concat_list(parts), encoding="utf-8")
+        run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0", "-c", "copy",
+                    "-movflags", "+faststart", str(dst)], None, None, exe)
+    finally:
+        lst.unlink(missing_ok=True)
+    log.info("%d parça birleştirildi: %s", len(parts), dst)
+    return Path(dst)
 
 
 # --- kırpma ------------------------------------------------------------------

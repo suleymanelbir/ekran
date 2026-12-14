@@ -57,6 +57,12 @@ QPushButton#stop {{
 }}
 QPushButton#stop:hover {{ background: #ff6b6d; }}
 QPushButton#stop:disabled {{ background: #4a3335; border-color: #4a3335; color: {TEXT_DIM}; }}
+QPushButton#pause {{
+    background: {SURFACE_HOVER}; border: 1px solid #4a4b50; border-radius: 15px;
+    min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; padding: 0;
+}}
+QPushButton#pause:hover {{ background: #3a3b40; }}
+QPushButton#pause:checked {{ background: #2d4a7a; border-color: {ACCENT}; }}
 QFrame#micChip {{
     background: #3d2426;
     border: 1px solid {RECORD};
@@ -348,6 +354,11 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         p.setPen(Qt.NoPen)
         p.setBrush(c)
         p.drawEllipse(QPointF(s * 0.5, s * 0.32), s * 0.06, s * 0.06)
+    elif kind == "pause":
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        for x in (0.28, 0.56):
+            p.drawRoundedRect(QRectF(s * x, s * 0.22, s * 0.16, s * 0.56), s * 0.04, s * 0.04)
     elif kind == "play":
         p.setPen(Qt.NoPen)
         p.setBrush(c)

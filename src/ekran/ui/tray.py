@@ -14,7 +14,16 @@ from ekran.ffmpeg import FFmpegNotFound
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
 from ekran.ui import theme
 from ekran.ui.about import AboutDialog
-from ekran.ui.controller import IDLE, RECORDING, STARTING, STOPPING, RecordingController
+from ekran.ui.controller import (
+    IDLE,
+    PAUSED,
+    PAUSING,
+    RECORDING,
+    RESUMING,
+    STARTING,
+    STOPPING,
+    RecordingController,
+)
 from ekran.ui.hotkey import GlobalHotkey
 from ekran.ui.inputs import InputOverlay
 from ekran.ui.jobs import BackgroundJob
@@ -78,6 +87,10 @@ class TrayApp(QObject):
         self.act_toggle = QAction(self.menu)
         self.act_toggle.triggered.connect(self.ctrl.toggle)
         self.menu.addAction(self.act_toggle)
+        self.act_pause = QAction(self.menu)
+        self.act_pause.triggered.connect(self.ctrl.toggle_pause)
+        self.act_pause.setVisible(False)
+        self.menu.addAction(self.act_pause)
         self.act_region = QAction(self.menu)
         self.act_region.setIcon(theme.glyph("region"))
         self.act_region.triggered.connect(self.select_region)
@@ -140,6 +153,7 @@ class TrayApp(QObject):
         self.bar = RecordingBar(self.settings.hotkey)
         self.bar.stop_clicked.connect(self._on_bar_stop)
         self.bar.mic_toggled.connect(self.toggle_mic)
+        self.bar.pause_clicked.connect(self.ctrl.toggle_pause)
         self._meter = QTimer(self)  # mikrofon seviye göstergesi
         self._meter.setInterval(80)
         self._meter.timeout.connect(self._update_meter)
@@ -149,6 +163,7 @@ class TrayApp(QObject):
 
         self.ctrl.state_changed.connect(self._on_state)
         self.ctrl.started.connect(self._on_started)
+        self.ctrl.resumed.connect(self._on_resumed)
         self.ctrl.finished.connect(self._on_finished)
         self.ctrl.failed.connect(self._on_failed)
         self._on_state(IDLE)
@@ -171,7 +186,7 @@ class TrayApp(QObject):
         self.selector.open()
 
     def _on_region_hotkey(self) -> None:
-        if self.ctrl.state == RECORDING:
+        if self.ctrl.state in (RECORDING, PAUSED):
             self.ctrl.stop()
         elif self.selector.active:
             self.selector.cancel()
@@ -184,7 +199,7 @@ class TrayApp(QObject):
         self.win_selector.open()
 
     def _on_window_hotkey(self) -> None:
-        if self.ctrl.state == RECORDING:
+        if self.ctrl.state in (RECORDING, PAUSED):
             self.ctrl.stop()
         elif self.win_selector.active:
             self.win_selector.cancel()
@@ -291,7 +306,7 @@ class TrayApp(QObject):
             for w in windows:
                 _bring_to_front(w)
             return
-        if self.ctrl.state in (RECORDING, STOPPING):
+        if self.ctrl.state in (RECORDING, STOPPING, PAUSING, PAUSED, RESUMING):
             self.tray.showMessage(
                 "ekran zaten açık", "Kayıt sürüyor; durdurmak için çubuktaki Durdur'a bas.",
                 theme.tray_icon(True), 4000,
@@ -353,7 +368,7 @@ class TrayApp(QObject):
         threading.Thread(target=work, daemon=True).start()
 
     def quit(self) -> None:
-        if self.ctrl.state == RECORDING:
+        if self.ctrl.state in (RECORDING, PAUSED):
             self.bar.set_saving()
             QApplication.processEvents()
             result = self.ctrl.stop_blocking()
@@ -380,11 +395,11 @@ class TrayApp(QObject):
         rec = self.ctrl.recorder
         if self.ctrl.state != RECORDING or not rec or not rec.plan.mic:
             return
-        if rec.set_mic_muted(not rec.mic_muted):
-            self.bar.set_mic_muted(rec.mic_muted)
+        if self.ctrl.set_mic_muted(not self.ctrl.mic_muted):
+            self.bar.set_mic_muted(self.ctrl.mic_muted)
 
     def _update_meter(self) -> None:
-        rec = self.ctrl.recorder
+        rec = self.ctrl.recorder if self.ctrl.state == RECORDING else None
         self.bar.set_mic_level(rec.mic_level if rec else None)
 
     def _on_bar_stop(self) -> None:
@@ -400,7 +415,12 @@ class TrayApp(QObject):
 
     def _on_state(self, state: str) -> None:
         hk = self.settings.hotkey
-        recording = state in (RECORDING, STOPPING)
+        recording = state in (RECORDING, STOPPING, PAUSING, PAUSED, RESUMING)
+        self.act_pause.setVisible(state in (RECORDING, PAUSING, PAUSED, RESUMING))
+        self.act_pause.setEnabled(state in (RECORDING, PAUSED))
+        paused = state in (PAUSED, RESUMING)
+        self.act_pause.setText("Kaydı sürdür" if paused else "Kaydı duraklat")
+        self.act_pause.setIcon(theme.glyph("play" if paused else "pause"))
         self.tray.setIcon(theme.tray_icon(recording))
         self.act_region.setText(f"Alan kaydet\t{self.settings.region_hotkey}")
         self.act_region.setEnabled(state == IDLE)
@@ -432,6 +452,18 @@ class TrayApp(QObject):
             self.act_toggle.setIcon(theme.glyph("stop", theme.RECORD))
             self.act_toggle.setEnabled(True)
             self._tick.start()
+        elif state in (PAUSING, PAUSED, RESUMING):
+            self._tick.stop()
+            e = self.ctrl.elapsed
+            if state == PAUSED:
+                self.act_toggle.setText(f"Kaydı durdur\t{hk}")
+                self.act_toggle.setEnabled(True)
+                self.bar.set_paused(e)
+                self.tray.setToolTip(f"ekran - duraklatıldı {format_elapsed(e)}")
+            else:
+                self.act_toggle.setEnabled(False)
+                self.bar.set_transition(
+                    "Duraklatılıyor…" if state == PAUSING else "Sürdürülüyor…", state == PAUSING)
         elif state == STOPPING:
             self.inputs.stop()
             self.act_toggle.setText("Kaydediliyor…")
@@ -476,6 +508,10 @@ class TrayApp(QObject):
             # Aynı uyarıyı her kayıtta tekrar gösterme
             self._shown_warnings.update(new)
             self.tray.showMessage("ekran", "\n".join(new), QSystemTrayIcon.Information, 8000)
+
+    def _on_resumed(self, rec: Recorder) -> None:
+        self.bar.set_recording(self.ctrl.elapsed)
+        self.bar.set_mic_muted(self.ctrl.mic_muted)
 
     def _place_bar_near(self, area: QRect, screen_geom: QRect, gap: int = 10) -> None:
         """Çubuğu alanın üstüne, sığmazsa altına, o da olmazsa ekranın üstüne koy."""

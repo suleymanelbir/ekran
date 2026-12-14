@@ -95,6 +95,17 @@
 
 ## Test notları
 
+### 2026-12-14 — Duraklat / sürdür
+
+- [x] Çubukta ve tepside **Duraklat / Sürdür**. Her duraklatmada parça kapanır, sürdürünce aynı ayarlarla
+  yeni parça başlar, durdurunca `concat -c copy` ile birleşir; parça dosyaları silinir.
+- MP4 yazıcısı video zaman tabanını kayıttan kayda farklı seçiyordu (1/15000, 1/15360): kayıpsız birleştirmede
+  görüntü 9,5 sn / ses 7,3 sn çıktı. Kayıt komutuna `-video_track_timescale 90000` eklendi; sonra 3 parçalı
+  sesli kayıt: görüntü 7,20 sn, ses 7,23 sn, uyarı yok.
+- Her parçanın başında/sonunda FFmpeg açılış-kapanışından ~0,3 sn fazladan görüntü olabiliyor (sayaç 5,5 sn,
+  video 6,6 sn). İleride: parçayı durdururken son kareleri kırpmak.
+- [ ] Duraklat için genel kısayol (şu an çubuk ve tepsi menüsü)
+
 ### 2026-12-14 — Kırpma
 
 - [x] Kartta **Kırp**: iki tutamaçlı zaman çubuğu, sürüklenen tutamacın karesi önizlenir; `ekran trim`.

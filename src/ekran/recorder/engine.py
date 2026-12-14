@@ -48,6 +48,10 @@ GDIGRAB_FPS = 15
 
 _log = logging.getLogger(__name__)
 
+# Sabit video zaman ölçeği: duraklat/sürdür parçaları yeniden kodlamadan birleştirilebilsin
+# (MP4 yazıcısı aksi halde her kayıtta farklı seçebiliyor: 1/15000, 1/15360…)
+MP4_ARGS = ["-video_track_timescale", "90000", "-movflags", "+faststart"]
+
 # Mikrofon seviyesi: her ses karesinin RMS'i (dBFS) FFmpeg günlüğüne yazılır, motor okur
 MIC_METER = (
     "astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level,"
@@ -90,6 +94,7 @@ class RecordOptions:
     x264_preset: str = "ultrafast"      # işlemciyi az yormak için
     audio: str = "system"               # none | mic | system | both
     mic_device: str | None = None       # None: Windows'un varsayılan mikrofonu
+    mic_muted: bool = False             # mikrofon sessiz başlasın (duraklat/sürdür sonrası)
 
 
 @dataclass(frozen=True)
@@ -183,7 +188,7 @@ def build_command(
     if opts.duration:
         cmd += ["-t", f"{opts.duration:g}"]
     cmd += encoder_args(plan.encoder, opts.quality, opts.x264_preset)
-    cmd += ["-fps_mode", "cfr", "-movflags", "+faststart", str(output)]
+    cmd += ["-fps_mode", "cfr", *MP4_ARGS, str(output)]
     return cmd
 
 
@@ -237,7 +242,7 @@ def _build_with_audio(
     if plan.mic:
         cmd += audio_mod.mic_input_args(plan.mic)
         # Seviye ölçümü (çubuktaki gösterge) ve kayıt sırasında sessize alma (volume@mic)
-        labels.append(f"[{idx}:a]{MIC_METER},volume@mic=1,")
+        labels.append(f"[{idx}:a]{MIC_METER},volume@mic={0 if opts.mic_muted else 1},")
         idx += 1
 
     # Ortak sıfıra kaydır; boşlukları sessizlikle doldur (başı dahil), taşmayı kırp;
@@ -255,7 +260,7 @@ def _build_with_audio(
     cmd += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]", "-copyts"]
     cmd += encoder_args(plan.encoder, opts.quality, opts.x264_preset)
     cmd += AUDIO_CODEC
-    cmd += ["-fps_mode", "cfr", "-movflags", "+faststart", str(output)]
+    cmd += ["-fps_mode", "cfr", *MP4_ARGS, str(output)]
     return cmd
 
 
@@ -299,7 +304,7 @@ class Recorder:
         self._q_sent = False
         self._stdin_lock = threading.Lock()
         self.mic_level: float | None = None   # son ölçülen mikrofon seviyesi (dBFS)
-        self.mic_muted = False
+        self.mic_muted = self.opts.mic_muted
         self._t0 = 0.0
         self._base: float | None = None
 
