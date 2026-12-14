@@ -16,6 +16,7 @@ from ekran.ui import theme
 from ekran.ui.about import AboutDialog
 from ekran.ui.controller import IDLE, RECORDING, STARTING, STOPPING, RecordingController
 from ekran.ui.hotkey import GlobalHotkey
+from ekran.ui.inputs import InputOverlay
 from ekran.ui.jobs import BackgroundJob
 from ekran.ui.notify import DoneToast, open_file
 from ekran.ui.overlay import RecordingBar, format_elapsed
@@ -63,6 +64,7 @@ class TrayApp(QObject):
         self.selector = RegionSelector()
         self.selector.selected.connect(self._on_region_selected)
         self.frame = RegionFrame()
+        self.inputs = InputOverlay()  # tuş ve tıklama gösterimi (kayıt sırasında)
         self._region_rect: QRect | None = None  # kaydedilen alan (çerçeve için)
 
         # simge ve menü
@@ -318,6 +320,7 @@ class TrayApp(QObject):
             if result:
                 log.info("Kapanışta kayıt kaydedildi: %s", result.path)
         self.selector.cancel()
+        self.inputs.close()
         if self._about_dlg:
             self._about_dlg.close()
         self.hotkey.unregister()
@@ -359,6 +362,7 @@ class TrayApp(QObject):
             self._tick.stop()
             self.bar.hide()
             self.frame.hide()
+            self.inputs.stop()
             self._region_rect = None
         elif state == STARTING:
             self.act_toggle.setText("Başlatılıyor…")
@@ -373,6 +377,7 @@ class TrayApp(QObject):
             self.act_toggle.setEnabled(True)
             self._tick.start()
         elif state == STOPPING:
+            self.inputs.stop()
             self.act_toggle.setText("Kaydediliyor…")
             self.act_toggle.setEnabled(False)
             self.tray.setToolTip("ekran - dosya yazılıyor")
@@ -401,6 +406,10 @@ class TrayApp(QObject):
             self._place_bar_near(area, screen.geometry())
         else:
             self.bar.place_top_center(screen.geometry())
+        s = self.settings
+        wanted = s.show_keys != "off" or s.show_clicks
+        if wanted and not self.inputs.start(area or screen.geometry(), s.show_keys, s.show_clicks):
+            log.warning("Tuş/tıklama gösterimi başlatılamadı")
         new = [w for w in rec.warnings if w not in self._shown_warnings]
         if new:
             # Aynı uyarıyı her kayıtta tekrar gösterme

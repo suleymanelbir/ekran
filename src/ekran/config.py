@@ -59,10 +59,11 @@ SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
     "audio", "quality", "hotkey", "region_hotkey", "output_dir",
-    "webhook_url", "webhook_token",
+    "webhook_url", "webhook_token", "show_keys",
 )
 # Açık/kapalı seçenekler (JSON'da true/false)
-_BOOL_FIELDS = ("share_enabled", "share_auto")
+_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks")
+KEY_MODES = ("off", "shortcuts", "all")
 
 AUDIO_MODES = ("none", "mic", "system", "both")
 # Kalite → CRF/CQ (düşük sayı = daha net, daha büyük dosya)
@@ -84,6 +85,9 @@ class Settings:
     webhook_url: str = ""
     webhook_token: str = ""   # isteğe bağlı; Authorization başlığı olarak gönderilir
     share_auto: bool = False  # kayıt bitince sormadan gönder
+    # Kayıtta tuş/tıklama gösterimi (videoya girer). Varsayılan kapalı.
+    show_keys: str = "off"    # off | shortcuts (yalnız kısayollar) | all (her tuş)
+    show_clicks: bool = False
 
     @property
     def crf(self) -> int:
@@ -110,6 +114,8 @@ class Settings:
             s.audio = "system"
         if s.quality not in QUALITY_CRF:
             s.quality = "medium"
+        if s.show_keys not in KEY_MODES:
+            s.show_keys = "off"
         return s
 
     def save(self, folder: Path | None = None) -> None:

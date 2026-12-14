@@ -59,6 +59,11 @@
 - [ ] GIF ayarları (fps, genişlik) arayüzde; uzun videoda boyut uyarısı ya da kırpma
 - [x] **Alan seçici**: ekran kararır, sürükleyerek dikdörtgen (tıkla: tüm ekran, Esc/sağ tık: iptal).
   Tepside "Alan kaydet" + Ctrl+Shift+A; kayıtta alanın dışında kırmızı çerçeve.
+- [x] **Tuş ve tıklama gösterimi**: WH_KEYBOARD_LL / WH_MOUSE_LL kancaları (yalnız kayıt sürerken),
+  alt ortada kısayol etiketi, tıklama halkası; ikisi de videoya giriyor. Varsayılan kapalı;
+  "yalnız kısayollar" kipi düz yazıyı ve AltGr karakterlerini göstermez.
+- [ ] Tuş gösterimini yönetici olarak çalışan bir pencere öndeyken dene (UIPI: düşük düzey kancalar
+  yüksek bütünlüklü pencerelerin girişini görür mü?)
 - [ ] Pencere seçici (tıklanan pencereyi kaydet)
 - [x] **Ayarlar penceresi**: kayıt klasörü, kalite (Düşük/Orta/Yüksek = CRF 30/23/18), iki kısayol, ses.
   `%APPDATA%\ekran\ayarlar.json` dosyasına yazılıyor.
@@ -71,6 +76,14 @@
 - [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-14 — Tuş ve tıklama gösterimi
+
+- Gerçek kancalar bu makinede kuruldu (2 kanca); keybd_event ile Ctrl+F24 → "Ctrl + F24" etiketi, düz "A" gösterilmedi.
+- 800×380 alan kaydı (gdigrab) sırasında etiket ve iki tıklama halkası: üçü de videoda görünüyor
+  (gdigrab yarı saydam pencereleri yakalıyor). İlk denemede halka küçük ve hızlı solduğu için zor seçiliyordu;
+  84 px, 650 ms, koyu konturla büyütüldü, 15 fps kayıtta ~6 karede net görünüyor.
+- Birim testleri: 18 tuş/kip durumu (AltGr ve Shift+harf gizli), Türkçe düzende Ğ/Ş, tekrar sayacı, ayarlar.
 
 ### 2026-12-14 — Bulanıklaştırma
 

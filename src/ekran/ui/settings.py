@@ -34,6 +34,16 @@ AUDIO_LABELS = {
     "both": "Sistem sesi + mikrofon",
     "none": "Ses yok",
 }
+KEY_LABELS = {
+    "off": "Gösterme",
+    "shortcuts": "Yalnız kısayollar (Ctrl+C, Enter, Esc…)",
+    "all": "Tüm tuşlar",
+}
+KEY_HINTS = {
+    "off": "",
+    "shortcuts": "Düz yazılan harfler gösterilmez; parola gibi yazılar videoya girmez.",
+    "all": "Dikkat: yazdığın her şey (parolalar dahil) videoda görünür.",
+}
 QUALITY_LABELS = {"low": "Düşük", "medium": "Orta", "high": "Yüksek"}
 QUALITY_HINTS = {
     "low": "Küçük dosya; ince yazılar biraz bulanıklaşabilir.",
@@ -209,6 +219,27 @@ class SettingsDialog(QDialog):
             self.audio.addItem(label, mode)
         self.audio.setCurrentIndex(self.audio.findData(self.draft.audio))
         gen.addWidget(self.audio)
+        gen.addSpacing(12)
+
+        # tuş ve tıklama gösterimi
+        gen.addWidget(self._section("KAYITTA GÖSTER"))
+        krow = QHBoxLayout()
+        krow.addWidget(QLabel("Tuşlar"))
+        self.show_keys = QComboBox()
+        for mode, label in KEY_LABELS.items():
+            self.show_keys.addItem(label, mode)
+        self.show_keys.setCurrentIndex(max(0, self.show_keys.findData(self.draft.show_keys)))
+        self.show_keys.currentIndexChanged.connect(self._update_key_hint)
+        krow.addWidget(self.show_keys, 1)
+        gen.addLayout(krow)
+        self.key_hint = QLabel()
+        self.key_hint.setObjectName("dim")
+        self.key_hint.setWordWrap(True)
+        gen.addWidget(self.key_hint)
+        self.show_clicks = QCheckBox("Fare tıklamalarını göster")
+        self.show_clicks.setChecked(self.draft.show_clicks)
+        gen.addWidget(self.show_clicks)
+        self._update_key_hint()
         gen.addStretch(1)
         self.tabs.addTab(general, "Genel")
         self.tabs.addTab(self._share_page(), "Paylaşım")
@@ -334,6 +365,12 @@ class SettingsDialog(QDialog):
 
     # --- olaylar ---------------------------------------------------------
 
+    def _update_key_hint(self, *_) -> None:
+        mode = self.show_keys.currentData()
+        self.key_hint.setText(KEY_HINTS.get(mode, ""))
+        self.key_hint.setStyleSheet("color: #ff8a8b;" if mode == "all" else "")
+        self.key_hint.setVisible(bool(KEY_HINTS.get(mode)))
+
     def _choose_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Kayıt klasörünü seç", self.folder.text())
         if folder:
@@ -380,6 +417,8 @@ class SettingsDialog(QDialog):
             hotkey=self.hk_full.value,
             region_hotkey=self.hk_region.value,
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
+            show_keys=self.show_keys.currentData(),
+            show_clicks=self.show_clicks.isChecked(),
             share_enabled=self.share_enabled.isChecked(),
             webhook_url=self.webhook_url.text().strip(),
             webhook_token=self.webhook_token.text().strip(),
