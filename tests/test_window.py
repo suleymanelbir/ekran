@@ -119,7 +119,7 @@ def test_tray_window_menu_and_hotkey(qapp, tmp_path, monkeypatch):
     t = tray_mod.TrayApp(Settings(output_dir=tmp_path / "out"))
     t.win_selector._lister = list
     assert t.act_window.text().startswith("Pencere kaydet") and "Ctrl+Shift+E" in t.act_window.text()
-    assert len(t.hotkeys) == 3
+    assert len(t.hotkeys) == 5
     t._on_window_hotkey()
     assert t.win_selector.active
     t.select_region()  # pencere seçimi açıkken alan seçici açılmaz

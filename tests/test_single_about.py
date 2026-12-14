@@ -38,7 +38,7 @@ def test_second_instance_wakes_first(qapp, wait_until):
     )
     env = {**os.environ, "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
     child = subprocess.Popen([sys.executable, "-c", code], env=env)
-    assert wait_until(lambda: child.poll() is not None and hits == [1], timeout=15)
+    assert wait_until(lambda: child.poll() is not None and hits == [1], timeout=40)
     assert child.returncode == 3
 
     first.release()

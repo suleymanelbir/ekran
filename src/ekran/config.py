@@ -60,7 +60,7 @@ def config_dir() -> Path:
 SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
-    "audio", "quality", "hotkey", "region_hotkey", "window_hotkey", "output_dir",
+    "audio", "quality", "hotkey", "region_hotkey", "window_hotkey", "shot_hotkey", "pause_hotkey", "output_dir",
     "webhook_url", "webhook_token", "show_keys", "share_target", "fps", "name_template", "countdown", "gif_fps", "gif_width",
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
@@ -83,6 +83,10 @@ DEFAULT_HOTKEY = "Ctrl+Shift+R"
 DEFAULT_REGION_HOTKEY = "Ctrl+Shift+A"  # A: Alan
 # Ctrl+Shift+W tarayıcılarda pencere kapatır; onun yerine E
 DEFAULT_WINDOW_HOTKEY = "Ctrl+Shift+E"
+# macOS'taki Cmd+Shift+4 gibi; Ctrl+Shift+S birçok uygulamada "Farklı kaydet"
+DEFAULT_SHOT_HOTKEY = "Ctrl+Shift+4"
+# Ctrl+Shift+P VS Code ve tarayıcılarda kullanılıyor
+DEFAULT_PAUSE_HOTKEY = "Ctrl+Shift+F9"
 
 
 @dataclass
@@ -91,6 +95,8 @@ class Settings:
     hotkey: str = DEFAULT_HOTKEY             # tam ekran kaydı başlat/durdur
     region_hotkey: str = DEFAULT_REGION_HOTKEY  # alan seçip kaydet (kayıttayken durdurur)
     window_hotkey: str = DEFAULT_WINDOW_HOTKEY  # pencere seçip kaydet (kayıttayken durdurur)
+    shot_hotkey: str = DEFAULT_SHOT_HOTKEY      # alan seçip ekran görüntüsü (PNG + pano)
+    pause_hotkey: str = DEFAULT_PAUSE_HOTKEY    # kaydı duraklat / sürdür
     fps: str = "auto"         # auto (yönteme göre: ddagrab 30, gdigrab 15) | 15 | 30 | 60
     show_cursor: bool = True  # fare imleci videoda görünsün
     name_template: str = "ekran_{tarih}_{saat}"  # dosya adı kalıbı (naming.py)

@@ -5,11 +5,18 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QObject, QRect, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ekran import autostart, convert
-from ekran.config import DEFAULT_HOTKEY, DEFAULT_REGION_HOTKEY, DEFAULT_WINDOW_HOTKEY, Settings
+from ekran import autostart, convert, screenshot
+from ekran.config import (
+    DEFAULT_HOTKEY,
+    DEFAULT_PAUSE_HOTKEY,
+    DEFAULT_REGION_HOTKEY,
+    DEFAULT_SHOT_HOTKEY,
+    DEFAULT_WINDOW_HOTKEY,
+    Settings,
+)
 from ekran.ffmpeg import FFmpegNotFound
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
 from ekran.ui import theme
@@ -28,7 +35,7 @@ from ekran.ui.countdown import CountdownOverlay
 from ekran.ui.hotkey import GlobalHotkey
 from ekran.ui.inputs import InputOverlay
 from ekran.ui.jobs import BackgroundJob
-from ekran.ui.notify import DoneToast, open_file
+from ekran.ui.notify import DoneToast, open_file, reveal_in_explorer
 from ekran.ui.overlay import RecordingBar, format_elapsed
 from ekran.ui.region import RegionFrame, RegionSelector
 from ekran.ui.settings import AUDIO_LABELS, SettingsDialog
@@ -84,6 +91,9 @@ class TrayApp(QObject):
         self.frame = RegionFrame()
         self.inputs = InputOverlay()  # tuş ve tıklama gösterimi (kayıt sırasında)
         self._region_rect: QRect | None = None  # kaydedilen alan (çerçeve için)
+        self._shot = False  # alan seçici ekran görüntüsü için açık
+        self._last_shot: tuple[float, object] | None = None  # (zaman, yol): bildirime tıklayınca göster
+        self.selector.cancelled.connect(self._on_selector_cancelled)
 
         # simge ve menü
         self.tray = QSystemTrayIcon(theme.tray_icon(False))
@@ -104,6 +114,10 @@ class TrayApp(QObject):
         self.act_window.setIcon(theme.glyph("window"))
         self.act_window.triggered.connect(self.select_window)
         self.menu.addAction(self.act_window)
+        self.act_shot = QAction(self.menu)
+        self.act_shot.setIcon(theme.glyph("shot"))
+        self.act_shot.triggered.connect(self.take_shot)
+        self.menu.addAction(self.act_shot)
         self.menu.addSeparator()
 
         # Ses alt menüsü (seçim ayarlar.json'a yazılır, sonraki kayıtta geçerli)
@@ -142,6 +156,7 @@ class TrayApp(QObject):
         self.menu.addAction(act_quit)
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(self._on_tray_activated)
+        self.tray.messageClicked.connect(self._on_message_clicked)
 
         # kısayollar
         self.hotkey = _make_hotkey(self.settings.hotkey, DEFAULT_HOTKEY, 1)
@@ -151,8 +166,14 @@ class TrayApp(QObject):
         self.settings.hotkey = self.hotkey.text
         self.window_hotkey = _make_hotkey(self.settings.window_hotkey, DEFAULT_WINDOW_HOTKEY, 3)
         self.window_hotkey.activated.connect(self._on_window_hotkey)
+        self.shot_hotkey = _make_hotkey(self.settings.shot_hotkey, DEFAULT_SHOT_HOTKEY, 4)
+        self.shot_hotkey.activated.connect(self._on_shot_hotkey)
+        self.pause_hotkey = _make_hotkey(self.settings.pause_hotkey, DEFAULT_PAUSE_HOTKEY, 5)
+        self.pause_hotkey.activated.connect(self._on_pause_hotkey)
         self.settings.region_hotkey = self.region_hotkey.text
         self.settings.window_hotkey = self.window_hotkey.text
+        self.settings.shot_hotkey = self.shot_hotkey.text
+        self.settings.pause_hotkey = self.pause_hotkey.text
 
         # kayıt çubuğu
         self.bar = RecordingBar(self.settings.hotkey)
@@ -246,14 +267,74 @@ class TrayApp(QObject):
             self.select_window()
 
     @property
-    def hotkeys(self) -> tuple[GlobalHotkey, GlobalHotkey, GlobalHotkey]:
-        return (self.hotkey, self.region_hotkey, self.window_hotkey)
+    def hotkeys(self) -> tuple[GlobalHotkey, ...]:
+        return (self.hotkey, self.region_hotkey, self.window_hotkey, self.shot_hotkey, self.pause_hotkey)
 
     def _hint(self) -> str:
         s = self.settings
-        return f"Tam ekran: {s.hotkey} · Alan: {s.region_hotkey} · Pencere: {s.window_hotkey}"
+        return (f"Tam ekran: {s.hotkey} · Alan: {s.region_hotkey} · Pencere: {s.window_hotkey}"
+                f" · Görüntü: {s.shot_hotkey}")
+
+    # --- ekran görüntüsü --------------------------------------------------
+
+    def take_shot(self) -> None:
+        if (self.ctrl.state != IDLE or self.selector.active or self.win_selector.active
+                or self.countdown.active):
+            return
+        self._shot = True
+        self.selector.open()
+
+    def _on_shot_hotkey(self) -> None:
+        if self.selector.active and self._shot:
+            self.selector.cancel()
+        else:
+            self.take_shot()
+
+    def _on_selector_cancelled(self) -> None:
+        self._shot = False
+
+    def _capture_shot(self, region: Region) -> BackgroundJob:
+        out = screenshot.default_shot_path(self.settings)
+        job = BackgroundJob(
+            lambda _progress: screenshot.take_screenshot(region, out),
+            expected=(convert.ConvertError, FFmpegNotFound, OSError),
+        )
+        job.done.connect(self._on_shot_done)
+        job.failed.connect(lambda msg: self.tray.showMessage(
+            "Ekran görüntüsü alınamadı", msg[-300:], QSystemTrayIcon.Warning, 8000))
+        job.start()
+        return job
+
+    def _on_shot_done(self, path) -> None:
+        import time
+
+        image = QImage(str(path))
+        if not image.isNull():
+            QApplication.clipboard().setImage(image)
+        self._last_shot = (time.monotonic(), path)
+        self.tray.showMessage(
+            "Ekran görüntüsü panoda",
+            f"{path.name} · istediğin yere yapıştırabilirsin. Tıkla: klasörde göster",
+            QSystemTrayIcon.Information, 5000,
+        )
+
+    def _on_message_clicked(self) -> None:
+        import time
+
+        if self._last_shot and time.monotonic() - self._last_shot[0] < 15:
+            reveal_in_explorer(self._last_shot[1])
+        self._last_shot = None
+
+    def _on_pause_hotkey(self) -> None:
+        if self.ctrl.state in (RECORDING, PAUSED):
+            self.ctrl.toggle_pause()
 
     def _on_region_selected(self, region: Region, logical: QRect) -> None:
+        if self._shot:
+            self._shot = False
+            # karartma ekrandan silinsin, sonra çek
+            QTimer.singleShot(REGION_START_DELAY_MS, lambda: self._capture_shot(region))
+            return
         self._region_rect = logical
         opts = self.options(region)
         # karartma pencereleri ekrandan silinsin, sonra başla
@@ -297,7 +378,8 @@ class TrayApp(QObject):
             new.save()
         except OSError:
             log.warning("Ayarlar kaydedilemedi", exc_info=True)
-        for hk, text in zip(self.hotkeys, (new.hotkey, new.region_hotkey, new.window_hotkey), strict=True):
+        texts = (new.hotkey, new.region_hotkey, new.window_hotkey, new.shot_hotkey, new.pause_hotkey)
+        for hk, text in zip(self.hotkeys, texts, strict=True):
             if hk.text != text:
                 hk.set_text(text)  # kayıtlı değil; _register_hotkeys kaydeder
         self.audio_actions[new.audio].setChecked(True)
@@ -467,13 +549,16 @@ class TrayApp(QObject):
         self.act_region.setEnabled(state == IDLE)
         self.act_window.setText(f"Pencere kaydet\t{self.settings.window_hotkey}")
         self.act_window.setEnabled(state == IDLE)
+        self.act_shot.setText(f"Ekran görüntüsü al\t{self.settings.shot_hotkey}")
+        self.act_shot.setEnabled(state == IDLE)
+        self.act_pause.setText(f"{self.act_pause.text()}\t{self.settings.pause_hotkey}")
         if state == IDLE:
             self.act_toggle.setText(f"Tam ekranı kaydet\t{hk}")
             self.act_toggle.setIcon(theme.glyph("record", theme.RECORD))
             self.act_toggle.setEnabled(True)
             self.tray.setToolTip(
                 f"ekran - tıkla ya da {hk}: tam ekran · {self.settings.region_hotkey}: alan · "
-                f"{self.settings.window_hotkey}: pencere"
+                f"{self.settings.window_hotkey}: pencere · {self.settings.shot_hotkey}: görüntü"
             )
             self._tick.stop()
             self._meter.stop()

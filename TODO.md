@@ -96,6 +96,14 @@
 
 ## Test notları
 
+### 2026-12-14 — Ekran görüntüsü ve duraklatma kısayolu
+
+- [x] `Ctrl+Shift+4` (macOS'taki Cmd+Shift+4 gibi): alan seç → PNG kayıt klasörüne (ad kalıbıyla) ve panoya;
+  bildirime tıklamak dosyayı klasörde gösterir. FFmpeg gdigrab tek kare, imleç yok. `-framerate 1` gdigrab'ı
+  ~7 sn bekletiyordu; 30 ile 0,2–0,8 sn. Komut satırı: `ekran shot [--monitor N | --region | --all] [-o]`.
+- [x] `Ctrl+Shift+F9`: kaydı duraklat / sürdür (Ctrl+Shift+P VS Code'da komut paleti olduğu için seçilmedi).
+- [x] Testler yük altında: işlemci %100'deyken zamana duyarlı testlerin bekleme süreleri uzatıldı.
+
 ### 2026-12-14 — GIF ayarları
 
 - [x] Ayarlarda GIF kare hızı ve genişliği; kartta uzun videoda uyarı. Ayarlar penceresi 947 px'e çıkınca

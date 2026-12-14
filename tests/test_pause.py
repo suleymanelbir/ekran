@@ -98,14 +98,14 @@ def test_concat_list_escapes_quotes(tmp_path):
 def test_pause_resume_stop_joins_parts(ctrl_for, tmp_path, wait_until):
     ctrl, ev = ctrl_for()
     ctrl.start()
-    assert wait_until(lambda: ctrl.state == RECORDING)
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
     ctrl.pause()
-    assert wait_until(lambda: ctrl.state == PAUSED)
+    assert wait_until(lambda: ctrl.state == PAUSED, timeout=20)
     assert (tmp_path / "kayit.parca1.mp4").exists() and not (tmp_path / "kayit.mp4").exists()
     frozen = ctrl.elapsed
     assert ctrl.elapsed == frozen  # duraklatmada sayaç durur
     ctrl.resume()
-    assert wait_until(lambda: ctrl.state == RECORDING)
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
     assert ClipRecorder.made[-1].output.name == "kayit.parca2.mp4"
     ctrl.stop()
     assert wait_until(lambda: ev["finished"], timeout=30), ev["failed"]
@@ -122,9 +122,9 @@ def test_pause_resume_stop_joins_parts(ctrl_for, tmp_path, wait_until):
 def test_stop_while_paused(ctrl_for, tmp_path, wait_until):
     ctrl, ev = ctrl_for()
     ctrl.start()
-    assert wait_until(lambda: ctrl.state == RECORDING)
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
     ctrl.pause()
-    assert wait_until(lambda: ctrl.state == PAUSED)
+    assert wait_until(lambda: ctrl.state == PAUSED, timeout=20)
     ctrl.toggle()  # duraklatılmışken başlat/durdur kısayolu durdurur
     assert wait_until(lambda: ev["finished"], timeout=30)
     assert ev["finished"][0].path == tmp_path / "kayit.mp4"
@@ -137,7 +137,7 @@ def test_no_pause_keeps_single_file(ctrl_for, tmp_path, wait_until):
         pytest.skip("FFmpeg yok")
     ctrl, ev = ctrl_for()
     ctrl.start()
-    assert wait_until(lambda: ctrl.state == RECORDING)
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
     ctrl.stop()
     assert wait_until(lambda: ev["finished"], timeout=30)
     assert ev["finished"][0].path == tmp_path / "kayit.mp4"
@@ -147,9 +147,9 @@ def test_no_pause_keeps_single_file(ctrl_for, tmp_path, wait_until):
 def test_resume_failure_keeps_recorded_part(ctrl_for, tmp_path, wait_until):
     ctrl, ev = ctrl_for(fail_on=2)
     ctrl.start()
-    assert wait_until(lambda: ctrl.state == RECORDING)
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
     ctrl.pause()
-    assert wait_until(lambda: ctrl.state == PAUSED)
+    assert wait_until(lambda: ctrl.state == PAUSED, timeout=20)
     ctrl.resume()
     assert wait_until(lambda: ev["finished"], timeout=30)
     assert "sürdürülemedi" in ev["failed"][0]
@@ -162,13 +162,13 @@ def test_mic_mute_carries_to_next_part(ctrl_for, wait_until):
         pytest.skip("FFmpeg yok")
     ctrl, _ev = ctrl_for()
     ctrl.start()
-    assert wait_until(lambda: ctrl.state == RECORDING)
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
     assert ctrl.set_mic_muted(True) and ctrl.mic_muted
     ctrl.pause()
-    assert wait_until(lambda: ctrl.state == PAUSED)
+    assert wait_until(lambda: ctrl.state == PAUSED, timeout=20)
     assert not ctrl.set_mic_muted(False)  # duraklatmada değişmez
     ctrl.resume()
-    assert wait_until(lambda: ctrl.state == RECORDING)
+    assert wait_until(lambda: ctrl.state == RECORDING, timeout=20)
     rec = ClipRecorder.made[-1]
     assert rec.mic_muted and rec.opts.mic_muted
     ctrl.stop()

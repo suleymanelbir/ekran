@@ -260,10 +260,14 @@ class SettingsDialog(QDialog):
         self.hk_full = HotkeyButton(self.draft.hotkey)
         self.hk_region = HotkeyButton(self.draft.region_hotkey)
         self.hk_window = HotkeyButton(self.draft.window_hotkey)
+        self.hk_shot = HotkeyButton(self.draft.shot_hotkey)
+        self.hk_pause = HotkeyButton(self.draft.pause_hotkey)
         for i, (label, btn) in enumerate(
             (("Tam ekran kaydı başlat / durdur", self.hk_full),
              ("Alan seçip kaydet", self.hk_region),
-             ("Pencere seçip kaydet", self.hk_window))
+             ("Pencere seçip kaydet", self.hk_window),
+             ("Ekran görüntüsü al (alan seç)", self.hk_shot),
+             ("Kaydı duraklat / sürdür", self.hk_pause))
         ):
             grid.addWidget(QLabel(label), i, 0)
             grid.addWidget(btn, i, 1)
@@ -598,7 +602,7 @@ class SettingsDialog(QDialog):
             self.tabs.setCurrentIndex(0)
             self.error.setText(problem)
             return False
-        keys = [b.value.lower() for b in (self.hk_full, self.hk_region, self.hk_window)]
+        keys = [b.value.lower() for b in self.hotkey_buttons]
         if len(set(keys)) != len(keys):
             self.error.setText("Kısayollar birbirinden farklı olmalı.")
             return False
@@ -611,6 +615,10 @@ class SettingsDialog(QDialog):
                 return False
         self.error.setText("")
         return True
+
+    @property
+    def hotkey_buttons(self):
+        return (self.hk_full, self.hk_region, self.hk_window, self.hk_shot, self.hk_pause)
 
     def selected_quality(self) -> str:
         return next(k for k, b in self.quality_buttons.items() if b.isChecked())
@@ -627,6 +635,8 @@ class SettingsDialog(QDialog):
             hotkey=self.hk_full.value,
             region_hotkey=self.hk_region.value,
             window_hotkey=self.hk_window.value,
+            shot_hotkey=self.hk_shot.value,
+            pause_hotkey=self.hk_pause.value,
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),

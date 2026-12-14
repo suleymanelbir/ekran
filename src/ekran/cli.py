@@ -233,6 +233,38 @@ def cmd_trim(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_shot(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from ekran.convert import ConvertError
+    from ekran.recorder import Region, probe
+    from ekran.screenshot import default_shot_path, take_screenshot
+
+    try:
+        if args.region:
+            region = Region.parse(args.region)
+        elif args.all:
+            region = None
+        else:
+            mons = probe.list_monitors()
+            if args.monitor is not None and not 0 <= args.monitor < len(mons):
+                print(f"Monitör {args.monitor} yok (numaralar: ekran doctor)", file=sys.stderr)
+                return 2
+            m = mons[args.monitor or 0] if mons else None
+            region = Region(m.x, m.y, m.width, m.height) if m else None
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    out = Path(args.output) if args.output else default_shot_path(Settings.load())
+    try:
+        take_screenshot(region, out)
+    except (ConvertError, FFmpegNotFound, OSError) as e:
+        print(f"Ekran görüntüsü alınamadı: {e}", file=sys.stderr)
+        return 1
+    print(f"Kaydedildi: {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ekran", description="Açık kaynak ekran kaydedici")
     p.add_argument("--version", action="version", version=f"ekran {__version__}")
@@ -295,6 +327,14 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--width", type=int, default=GIF_MAX_WIDTH,
                    help=f"En fazla genişlik, piksel (varsayılan {GIF_MAX_WIDTH}; büyütmez)")
     g.set_defaults(func=cmd_gif)
+
+    sh = sub.add_parser("shot", help="Ekran görüntüsü al (PNG)")
+    sh.add_argument("-o", "--output", help="PNG dosyası (varsayılan: ayarlardaki klasör ve ad kalıbı)")
+    where = sh.add_mutually_exclusive_group()
+    where.add_argument("--monitor", type=int, metavar="N", help="N numaralı monitör (varsayılan: birincil)")
+    where.add_argument("--region", metavar="X,Y,G,Y", help="Alan: x,y,genişlik,yükseklik")
+    where.add_argument("--all", action="store_true", help="Bütün monitörler tek görüntüde")
+    sh.set_defaults(func=cmd_shot)
 
     t = sub.add_parser("trim", help="Videonun başını / sonunu kes (yeni dosya yazar)")
     t.add_argument("file", metavar="DOSYA")

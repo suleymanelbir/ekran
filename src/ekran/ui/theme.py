@@ -359,6 +359,15 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         p.setPen(Qt.NoPen)
         p.setBrush(c)
         p.drawEllipse(QPointF(s * 0.5, s * 0.32), s * 0.06, s * 0.06)
+    elif kind == "shot":
+        # fotoğraf makinesi
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(QRectF(s * 0.12, s * 0.30, s * 0.76, s * 0.50), s * 0.08, s * 0.08)
+        p.drawLine(QPointF(s * 0.36, s * 0.30), QPointF(s * 0.42, s * 0.20))
+        p.drawLine(QPointF(s * 0.42, s * 0.20), QPointF(s * 0.58, s * 0.20))
+        p.drawLine(QPointF(s * 0.58, s * 0.20), QPointF(s * 0.64, s * 0.30))
+        p.drawEllipse(QPointF(s * 0.50, s * 0.55), s * 0.14, s * 0.14)
     elif kind == "pause":
         p.setPen(Qt.NoPen)
         p.setBrush(c)
