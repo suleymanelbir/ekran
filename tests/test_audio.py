@@ -215,3 +215,80 @@ def test_watcher_ignores_errors_and_none():
     threading.Event().wait(0.15)
     w.stop()
     assert not w.changed.is_set() and len(calls) > 3
+
+
+# --- mikrofon seviyesi ve sessize alma -----------------------------------------
+
+
+def test_mic_chain_has_meter_and_volume():
+    plan = _plan(system_audio=True, pipe_path=r"\\.\pipe\x", mic="Mik")
+    graph = build_command(RecordOptions(), plan, FF, Path("o.mp4"), base=1000.0)
+    graph = graph[graph.index("-filter_complex") + 1]
+    assert "[2:a]astats=metadata=1" in graph and "volume@mic=1," in graph
+    assert graph.count("volume@mic") == 1  # sistem sesinde yok
+
+
+def test_mic_mute_and_level_with_real_ffmpeg(tmp_path):
+    """Recorder'ın stdin/stderr tesisatı gerçek bir FFmpeg süreciyle (mikrofon yerine sinüs)."""
+    import subprocess
+    import time
+
+    from ekran.ffmpeg import FFmpegNotFound, find_ffmpeg
+    from ekran.recorder.engine import MIC_METER, CapturePlan, Recorder
+
+    try:
+        ff = find_ffmpeg()
+    except FFmpegNotFound:
+        pytest.skip("FFmpeg yok")
+    out = tmp_path / "m.wav"
+    rec = Recorder.__new__(Recorder)
+    rec.plan = CapturePlan(backend="gdigrab", encoder="libx264", fps=15, mic="sahte")
+    rec._q_sent = False
+    rec._stdin_lock = threading.Lock()
+    rec.mic_level, rec.mic_muted = None, False
+    rec._proc = subprocess.Popen(
+        [str(ff), "-hide_banner", "-y", "-loglevel", "info", "-re", "-f", "lavfi",
+         "-i", "sine=f=440:r=48000", "-filter_complex", f"[0:a]{MIC_METER},volume@mic=1[a]",
+         "-map", "[a]", "-t", "3", str(out)],
+        stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    rec._stderr_chunks = []
+    t = threading.Thread(target=rec._drain_stderr, daemon=True)
+    t.start()
+    end = time.monotonic() + 5
+    while rec.mic_level is None and time.monotonic() < end:
+        time.sleep(0.05)
+    assert rec.mic_level is not None and -30 < rec.mic_level < -10  # sinüs ≈ -21 dBFS
+    time.sleep(0.8)
+    assert rec.set_mic_muted(True) and rec.mic_muted
+    rec._proc.wait(15)
+    t.join(5)
+    log = b"".join(rec._stderr_chunks)
+    assert b"Parsed_ametadata" not in log  # seviye satırları günlüğe yığılmıyor
+    r = subprocess.run([str(ff), "-hide_banner", "-i", str(out), "-af",
+                        "silencedetect=n=-60dB:d=0.3", "-f", "null", "-"],
+                       capture_output=True, text=True, check=False)
+    starts = [float(x.split("silence_start: ")[1]) for x in r.stderr.splitlines() if "silence_start" in x]
+    assert starts and 0.5 < starts[0] < 2.5
+    assert not rec.set_mic_muted(False)  # süreç bitti
+
+
+def test_bar_mic_chip(qapp):
+    from ekran.ui.overlay import RecordingBar
+
+    bar = RecordingBar("Ctrl+Shift+R")
+    toggles = []
+    bar.mic_toggled.connect(lambda: toggles.append(1))
+    bar.set_audio(True, True)
+    bar.set_mic_level(-6.0)
+    assert bar.mic_chip.meter.level > 0.85
+    bar.set_mic_level(None)
+    assert bar.mic_chip.meter.level < 0.85  # yavaş düşer
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    bar.show()
+    QTest.mouseClick(bar.mic_chip, Qt.LeftButton)
+    assert toggles == [1]
+    bar.set_mic_muted(True)
+    assert bar.mic_chip.text.text() == "Sessiz"
+    bar.close()

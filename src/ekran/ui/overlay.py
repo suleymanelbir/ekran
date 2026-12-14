@@ -55,8 +55,88 @@ class PulseDot(QWidget):
         p.end()
 
 
+class LevelMeter(QWidget):
+    """Mikrofon seviyesi: -60…0 dBFS arası dolan küçük çubuk (yeşil → sarı → kırmızı)."""
+
+    FLOOR = -60.0
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(34, 6)
+        self.level = 0.0   # 0..1
+        self.muted = False
+
+    def set_db(self, db: float | None) -> None:
+        if db is None:
+            target = 0.0
+        else:
+            target = max(0.0, min(1.0, (db - self.FLOOR) / -self.FLOOR))
+        # hızlı yüksel, yavaş düş (gösterge titremesin)
+        self.level = target if target > self.level else self.level * 0.7 + target * 0.3
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 255, 255, 40))
+        r = QRectF(self.rect())
+        p.drawRoundedRect(r, 3, 3)
+        if self.level > 0.01:
+            color = QColor(theme.TEXT_DIM) if self.muted else QColor(
+                theme.SUCCESS if self.level < 0.7 else ("#f5c542" if self.level < 0.9 else theme.RECORD))
+            p.setBrush(color)
+            p.drawRoundedRect(QRectF(0, 0, r.width() * self.level, r.height()), 3, 3)
+        p.end()
+
+
+class MicChip(QFrame):
+    """Mikrofon açık etiketi: canlı seviye; tıklayınca sessize al / aç."""
+
+    toggled = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("micChip")
+        self.setCursor(Qt.PointingHandCursor)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(6, 2, 9, 2)
+        row.setSpacing(5)
+        self.icon = QLabel()
+        self.text = QLabel("Mikrofon")
+        self.text.setObjectName("micText")
+        self.meter = LevelMeter()
+        row.addWidget(self.icon)
+        row.addWidget(self.text)
+        row.addWidget(self.meter)
+        self.muted = False
+        self.set_muted(False)
+
+    def set_muted(self, muted: bool) -> None:
+        self.muted = muted
+        self.meter.muted = muted
+        self.icon.setPixmap(theme.glyph("mute" if muted else "mic", "#a4a6ad" if muted else "#ffc2c3",
+                                        14).pixmap(14, 14))
+        self.text.setText("Sessiz" if muted else "Mikrofon")
+        self.setProperty("muted", muted)
+        self.setStyleSheet(
+            "QFrame#micChip { background: #2a2b2f; border: 1px solid #4a4b50; border-radius: 11px; }"
+            "QLabel#micText { color: #a4a6ad; }" if muted else ""
+        )
+        self.setToolTip("Mikrofon sessizde: tıkla, aç" if muted
+                        else "Mikrofon açık: sesin de kaydediliyor. Tıkla, sessize al")
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.toggled.emit()
+            e.accept()
+        else:
+            super().mousePressEvent(e)
+
+
 class RecordingBar(theme.FloatingCard):
     stop_clicked = Signal()
+    mic_toggled = Signal()
 
     def __init__(self, hotkey_text: str = ""):
         # Saydamlıksız: ancak böyle kayıttan hariç tutulabiliyor (theme.FloatingCard)
@@ -85,18 +165,8 @@ class RecordingBar(theme.FloatingCard):
         self.speaker.setToolTip("Sistem sesi kaydediliyor")
         self.speaker.hide()
         row.addWidget(self.speaker)
-        self.mic_chip = QFrame()
-        self.mic_chip.setObjectName("micChip")
-        self.mic_chip.setToolTip("Mikrofon açık: sesin de kaydediliyor")
-        chip = QHBoxLayout(self.mic_chip)
-        chip.setContentsMargins(6, 2, 9, 2)
-        chip.setSpacing(4)
-        mic_icon = QLabel()
-        mic_icon.setPixmap(theme.glyph("mic", "#ffc2c3", 14).pixmap(14, 14))
-        mic_text = QLabel("Mikrofon")
-        mic_text.setObjectName("micText")
-        chip.addWidget(mic_icon)
-        chip.addWidget(mic_text)
+        self.mic_chip = MicChip()
+        self.mic_chip.toggled.connect(self.mic_toggled)
         self.mic_chip.hide()
         row.addWidget(self.mic_chip)
         row.addSpacing(2)
@@ -117,6 +187,15 @@ class RecordingBar(theme.FloatingCard):
     def set_audio(self, system: bool, mic: bool) -> None:
         self.speaker.setVisible(system)
         self.mic_chip.setVisible(mic)
+        self.mic_chip.set_muted(False)
+        self.mic_chip.meter.set_db(None)
+        self.adjustSize()
+
+    def set_mic_level(self, db: float | None) -> None:
+        self.mic_chip.meter.set_db(db)
+
+    def set_mic_muted(self, muted: bool) -> None:
+        self.mic_chip.set_muted(muted)
         self.adjustSize()
 
     def set_starting(self):

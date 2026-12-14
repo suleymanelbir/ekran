@@ -69,7 +69,8 @@ Tepsi uygulaması:
   açık penceresini öne getirir ya da hazır olduğunu bildirir.
 - Sağ tık menüsü: **Ses** (sistem sesi / mikrofon / ikisi / ses yok), kayıt klasörü, çıkış.
   Ses seçimi `%APPDATA%\ekran\ayarlar.json` dosyasında saklanır. Mikrofon açıkken kayıt
-  çubuğunda kırmızı **Mikrofon** etiketi görünür. Günlük: `%APPDATA%\ekran\ekran.log`
+  çubuğunda kırmızı **Mikrofon** etiketi ve canlı ses seviyesi görünür; etikete tıklamak mikrofonu
+  kayıt sürerken sessize alır / açar. Kayıt sırasında kulaklık takılırsa sistem sesi yeni aygıta geçer. Günlük: `%APPDATA%\ekran\ekran.log`
 
 ### Paylaşım (webhook / n8n, MinIO / S3, SFTP)
 

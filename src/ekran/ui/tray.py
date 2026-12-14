@@ -138,6 +138,10 @@ class TrayApp(QObject):
         # kayıt çubuğu
         self.bar = RecordingBar(self.settings.hotkey)
         self.bar.stop_clicked.connect(self._on_bar_stop)
+        self.bar.mic_toggled.connect(self.toggle_mic)
+        self._meter = QTimer(self)  # mikrofon seviye göstergesi
+        self._meter.setInterval(80)
+        self._meter.timeout.connect(self._update_meter)
         self._tick = QTimer(self)
         self._tick.setInterval(250)
         self._tick.timeout.connect(self._update_elapsed)
@@ -365,6 +369,17 @@ class TrayApp(QObject):
         folder.mkdir(parents=True, exist_ok=True)
         open_file(folder)
 
+    def toggle_mic(self) -> None:
+        rec = self.ctrl.recorder
+        if self.ctrl.state != RECORDING or not rec or not rec.plan.mic:
+            return
+        if rec.set_mic_muted(not rec.mic_muted):
+            self.bar.set_mic_muted(rec.mic_muted)
+
+    def _update_meter(self) -> None:
+        rec = self.ctrl.recorder
+        self.bar.set_mic_level(rec.mic_level if rec else None)
+
     def _on_bar_stop(self) -> None:
         log.info("Kayıt çubuğundan durdur")
         self.ctrl.stop()
@@ -393,6 +408,7 @@ class TrayApp(QObject):
                 f"{self.settings.window_hotkey}: pencere"
             )
             self._tick.stop()
+            self._meter.stop()
             self.bar.hide()
             self.frame.hide()
             self.inputs.stop()
@@ -420,7 +436,10 @@ class TrayApp(QObject):
     def _update_elapsed(self) -> None:
         e = self.ctrl.elapsed
         self.bar.set_recording(e)
-        mic = " · mikrofon açık" if self.ctrl.recorder and self.ctrl.recorder.plan.mic else ""
+        rec = self.ctrl.recorder
+        mic = ""
+        if rec and rec.plan.mic:
+            mic = " · mikrofon sessizde" if rec.mic_muted else " · mikrofon açık"
         self.tray.setToolTip(f"ekran - kaydediliyor {format_elapsed(e)}{mic}")
 
     def _on_started(self, rec: Recorder) -> None:
@@ -433,6 +452,8 @@ class TrayApp(QObject):
                     break
         self.bar.set_recording(0)
         self.bar.set_audio(rec.plan.system_audio, rec.plan.mic is not None)
+        if rec.plan.mic:
+            self._meter.start()
         area = self._region_rect if rec.opts.region else None
         if area is not None:
             self.frame.show_around(area)

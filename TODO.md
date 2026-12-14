@@ -42,7 +42,9 @@
   saatiyle zamanlanıp ortak sıfıra kaydırılıyor. Tepsi menüsünde Ses alt menüsü, çubukta mikrofon etiketi.
 - [ ] **Mikrofon yolunu gerçek bir mikrofonla dene** (bu makinede kayıt aygıtı yok; yalnız birim testleri var).
   `both` (amix) da mikrofonsuz denenemedi.
-- [ ] Mikrofon için ses seviyesi göstergesi (çubuktaki etikette canlı seviye) ve sessize alma düğmesi.
+- [x] **Mikrofon seviye göstergesi ve sessize alma**: FFmpeg mikrofon zincirinde `astats` (RMS dBFS) →
+  motor günlükten okur, çubuktaki etikette canlı gösterge; etikete tıklamak kayıt sürerken
+  `volume@mic`'i 0/1 yapar (FFmpeg 'c' komutu). Seviye satırları günlüğe yığılmaz.
 - [x] **Kayıt sırasında varsayılan hoparlör değişirse** (kulaklık takıldı/çıkarıldı) sistem sesi yeni aygıta
   geçiyor: Core Audio'dan (IMMDeviceEnumerator) saniyede bir varsayılan aygıt kimliği okunuyor; değişince
   loopback yeniden açılıyor, biçim farklıysa (Hz / kanal) FFmpeg'e söylenen biçime çevriliyor.
@@ -89,6 +91,12 @@
 - [ ] Ayarlar penceresine "Windows açılınca başlat" seçeneği (şu an yalnız kurucuda)
 
 ## Test notları
+
+### 2026-12-14 — Mikrofon seviyesi ve sessize alma
+
+- Makinede mikrofon olmadığı için aynı filtre zinciri sinüs girişiyle sınandı: seviye ≈ -21 dBFS okundu
+  (saniyede ~47 ölçüm), kayıt sürerken sessize alma komutundan sonra ses 2,03. sn'den itibaren sessiz.
+  Recorder'ın stdin/stderr tesisatı da gerçek FFmpeg süreciyle test edildi.
 
 ### 2026-12-14 — Hoparlör değişimi
 

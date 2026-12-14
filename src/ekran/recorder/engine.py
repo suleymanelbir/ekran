@@ -20,6 +20,7 @@ Kullanım:
 from __future__ import annotations
 
 import dataclasses
+import logging
 import re
 import subprocess
 import threading
@@ -44,6 +45,16 @@ DDAGRAB_FPS = 30
 # gdigrab eski makinelerde ~15 kare/sn'de tıkanıyor. Bu hızda yakalamak, 30 isteyip
 # düzensiz kopya kareler almaktan daha akıcı görünür.
 GDIGRAB_FPS = 15
+
+
+_log = logging.getLogger(__name__)
+
+# Mikrofon seviyesi: her ses karesinin RMS'i (dBFS) FFmpeg günlüğüne yazılır, motor okur
+MIC_METER = (
+    "astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level,"
+    "ametadata=mode=print:key=lavfi.astats.Overall.RMS_level"
+)
+_LEVEL_RE = re.compile(rb"RMS_level=(-?inf|-?[\d.]+)")
 
 
 class RecorderError(RuntimeError):
@@ -225,7 +236,8 @@ def _build_with_audio(
         idx += 1
     if plan.mic:
         cmd += audio_mod.mic_input_args(plan.mic)
-        labels.append(f"[{idx}:a]")
+        # Seviye ölçümü (çubuktaki gösterge) ve kayıt sırasında sessize alma (volume@mic)
+        labels.append(f"[{idx}:a]{MIC_METER},volume@mic=1,")
         idx += 1
 
     # Ortak sıfıra kaydır; boşlukları sessizlikle doldur (başı dahil), taşmayı kırp;
@@ -285,6 +297,9 @@ class Recorder:
         self._loopback: audio_mod.LoopbackStream | None = None
         self._timer: threading.Timer | None = None
         self._q_sent = False
+        self._stdin_lock = threading.Lock()
+        self.mic_level: float | None = None   # son ölçülen mikrofon seviyesi (dBFS)
+        self.mic_muted = False
         self._t0 = 0.0
         self._base: float | None = None
 
@@ -440,23 +455,45 @@ class Recorder:
             self._timer.daemon = True
             self._timer.start()
 
+    def _write_stdin(self, data: bytes) -> bool:
+        with self._stdin_lock:
+            if self._proc and self._proc.poll() is None and self._proc.stdin:
+                try:
+                    self._proc.stdin.write(data)
+                    self._proc.stdin.flush()
+                    return True
+                except (OSError, ValueError):
+                    pass  # süreç zaten kapanıyor ya da giriş kapandı
+        return False
+
     def _send_quit(self) -> None:
         if self._q_sent:
             return
         self._q_sent = True
-        if self._proc and self._proc.poll() is None and self._proc.stdin:
-            try:
-                self._proc.stdin.write(b"q")
-                self._proc.stdin.flush()
-            except (OSError, ValueError):
-                pass  # süreç zaten kapanıyor ya da giriş kapandı
+        self._write_stdin(b"q")
+
+    def set_mic_muted(self, muted: bool) -> bool:
+        """Kayıt sürerken mikrofonu sessize al / aç (FFmpeg'in 'c' komutuyla volume@mic)."""
+        if not self.plan.mic or self._q_sent:
+            return False
+        if self._write_stdin(f"cvolume@mic -1 volume {0 if muted else 1}\n".encode()):
+            self.mic_muted = muted
+            _log.info("Mikrofon %s", "sessize alındı" if muted else "açıldı")
+            return True
+        return False
 
     def _drain_stderr(self) -> None:
         stream = self._proc.stderr if self._proc else None
         if stream is None:
             return
-        for chunk in iter(lambda: stream.read(4096), b""):
-            self._stderr_chunks.append(chunk)
+        # Satır satır: seviye satırları saklanmaz (uzun kayıtta günlük şişmesin), değeri tutulur
+        for line in iter(stream.readline, b""):
+            if b"Parsed_ametadata" in line:
+                if m := _LEVEL_RE.search(line):
+                    v = m.group(1)
+                    self.mic_level = -120.0 if v.endswith(b"inf") else max(-120.0, float(v))
+                continue
+            self._stderr_chunks.append(line)
 
     def _close_audio(self) -> None:
         if self._timer:
