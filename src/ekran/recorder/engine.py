@@ -26,7 +26,6 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 from ekran.config import Settings
@@ -131,9 +130,10 @@ class RecordResult:
 
 
 def default_output(settings: Settings | None = None) -> Path:
-    folder = (settings or Settings()).output_dir
-    stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    return folder / f"ekran_{stamp}.mp4"
+    from ekran import naming
+
+    s = settings or Settings()
+    return naming.unique(s.output_dir / f"{naming.stem_for(s.name_template)}.mp4")
 
 
 def encoder_args(encoder: str, quality: int, x264_preset: str = "ultrafast") -> list[str]:

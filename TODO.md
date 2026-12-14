@@ -95,6 +95,14 @@
 
 ## Test notları
 
+### 2026-12-14 — Dosya adı ve yeniden adlandırma
+
+- [x] Kartta **Yeniden adlandır** (F2), ayarlarda **dosya adı kalıbı** ({tarih} {saat} {yil} {ay} {gun}) ve
+  **Kayıt bitince ad sor**. `ekran record` artık `-o` yoksa ayarlardaki klasörü ve kalıbı kullanıyor.
+- Windows'ta `Path` karşılaştırması harf büyüklüğüne duyarsız: yalnız büyük/küçük harf değişikliği
+  (`demo` → `Demo`) ilk yazımda sessizce atlanıyordu; testte yakalandı, ad metniyle karşılaştırılıyor.
+- Gerçek kayıt: ayarlarda `deneme_{saat}` → `kayitlar\deneme_11-18-22.mp4`.
+
 ### 2026-12-14 — Kilitlenme avı ve 0.2.0 derlemesi
 
 - Düzeltmeden önce tam test turlarının çoğu S3/webhook testlerinde asılıyordu (5 turun 4'ü); düzeltmeden

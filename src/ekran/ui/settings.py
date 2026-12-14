@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ekran import autostart, share
+from ekran import autostart, naming, share
 from ekran.config import AUDIO_MODES, Settings
 from ekran.share import SHARE_TARGETS, ShareError
 from ekran.ui import theme
@@ -160,7 +160,7 @@ class SettingsDialog(QDialog):
         gen.setSpacing(6)
 
         # kayıt klasörü
-        gen.addWidget(self._section("KAYIT KLASÖRÜ"))
+        gen.addWidget(self._section("KAYIT YERİ VE ADI"))
         row = QHBoxLayout()
         self.folder = QLineEdit(str(self.draft.output_dir))
         self.folder.setReadOnly(True)
@@ -172,6 +172,24 @@ class SettingsDialog(QDialog):
         row.addWidget(self.folder, 1)
         row.addWidget(btn_folder)
         gen.addLayout(row)
+        nrow = QHBoxLayout()
+        nrow.addWidget(QLabel("Dosya adı"))
+        self.name_template = QLineEdit(self.draft.name_template)
+        self.name_template.setMaxLength(120)
+        self.name_template.setToolTip(
+            "Kullanılabilen alanlar: {tarih} 2026-12-14, {saat} 10-30-05, {yil}, {ay}, {gun}.\n"
+            "Aynı adda dosya varsa sonuna _2, _3 eklenir.")
+        self.name_template.textChanged.connect(self._update_name_preview)
+        nrow.addWidget(self.name_template, 1)
+        gen.addLayout(nrow)
+        self.name_preview = QLabel()
+        self.name_preview.setObjectName("dim")
+        gen.addWidget(self.name_preview)
+        self.ask_name = QCheckBox("Kayıt bitince ad sor")
+        self.ask_name.setToolTip("Kayıt bitince açılan kartta ad kutusu hazır gelir; Enter kaydeder, Esc geçer.")
+        self.ask_name.setChecked(self.draft.ask_name)
+        gen.addWidget(self.ask_name)
+        self._update_name_preview()
         gen.addSpacing(12)
 
         # kalite
@@ -521,7 +539,23 @@ class SettingsDialog(QDialog):
     def _show_error(self, text: str) -> None:
         self.error.setText(text)
 
+    def _update_name_preview(self) -> None:
+        problem = naming.check_template(self.name_template.text())
+        if problem:
+            self.name_preview.setText(problem)
+            self.name_preview.setStyleSheet(f"color: {theme.RECORD};")
+        else:
+            self.name_preview.setText(
+                "Örnek: " + naming.stem_for(self.name_template.text()) + ".mp4"
+                "   ·   alanlar: {tarih} {saat} {yil} {ay} {gun}")
+            self.name_preview.setStyleSheet("")
+
     def _validate(self) -> bool:
+        problem = naming.check_template(self.name_template.text())
+        if problem:
+            self.tabs.setCurrentIndex(0)
+            self.error.setText(problem)
+            return False
         keys = [b.value.lower() for b in (self.hk_full, self.hk_region, self.hk_window)]
         if len(set(keys)) != len(keys):
             self.error.setText("Kısayollar birbirinden farklı olmalı.")
@@ -545,6 +579,8 @@ class SettingsDialog(QDialog):
         self.result_settings = dataclasses.replace(
             self.share_draft(),
             output_dir=Path(self.folder.text()),
+            name_template=self.name_template.text().strip(),
+            ask_name=self.ask_name.isChecked(),
             quality=self.selected_quality(),
             hotkey=self.hk_full.value,
             region_hotkey=self.hk_region.value,

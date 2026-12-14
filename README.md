@@ -52,13 +52,19 @@ Tepsi uygulaması:
 - Kayıt sürerken ekranın üstünde süre ve **Durdur** düğmesi olan bir çubuk durur
   (sürüklenebilir, videoya girmez)
 - Kayıt bitince sağ altta: **Klasörü aç**, **Kopyala** (videoyu panoya dosya olarak koyar);
-  dosya adına tıklamak videoyu açar. Altta **GIF yap**: videonun yanına aynı adla `.gif`
+  dosya adına tıklamak videoyu açar. **Yeniden adlandır** (ya da kart seçiliyken `F2`): ad bir kutuya
+  dönüşür, yaz ve Enter'a bas (Esc vazgeçer). Uzantı korunur, Windows'un kabul etmediği karakterler `_`
+  olur, aynı adda dosya varsa üzerine yazılmaz. GIF, bulanıklaştırma ve gönderme yeni adla çalışır. Altta **GIF yap**: videonun yanına aynı adla `.gif`
   (10 kare/sn, en fazla 960 px genişlik, videonun kendi renklerinden paletle).
   **Bulanıklaştır**: videonun bir karesi üzerinde gizlenecek alanları sürükleyerek seç
   (Bulanık / Pikselli / Siyah kutu); kutular videonun tamamına uygulanır ve `<ad>_gizli.mp4`
   yazılır. İstersen orijinal Geri Dönüşüm Kutusu'na taşınır. Bulanık etki çok küçük yazılarda
   tahmin edilebilir kalabilir; kesin gizlilik için Siyah kutu önerilir.
-- Tepside **Ayarlar…**: kayıt klasörü, kalite (Düşük/Orta/Yüksek), kare hızı (Otomatik/15/30/60),
+- **Dosya adı**: varsayılan `ekran_2026-12-14_10-30-05.mp4`. Ayarlar → Kayıt yeri ve adı → **Dosya adı**
+  kalıbıyla değiştirilebilir: `{tarih}` 2026-12-14, `{saat}` 10-30-05, `{yil}`, `{ay}`, `{gun}`
+  (ör. `toplanti_{tarih}`). Aynı ad varsa sonuna `_2`, `_3` eklenir. **Kayıt bitince ad sor** açıksa
+  kart ad kutusu hazır açılır. Komut satırında: `ekran record -o "C:\Videolar\demo.mp4"`.
+- Tepside **Ayarlar…**: kayıt klasörü ve dosya adı, kalite (Düşük/Orta/Yüksek), kare hızı (Otomatik/15/30/60),
   kısayollar, ses, kayıtta tuş/tıklama ve fare imleci gösterimi, **Windows açılınca başlat**;
   **Paylaşım** sekmesinde webhook, MinIO / S3 ya da SFTP.
 - **Tuş ve tıklama gösterimi** (Ayarlar → Kayıtta göster; varsayılan kapalı): basılan kısayol kayıt

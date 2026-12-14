@@ -59,14 +59,14 @@ SETTINGS_FILE = "ayarlar.json"
 # Kullanıcının arayüzden değiştirdiği, diske yazılan alanlar
 _SAVED_FIELDS = (
     "audio", "quality", "hotkey", "region_hotkey", "window_hotkey", "output_dir",
-    "webhook_url", "webhook_token", "show_keys", "share_target", "fps",
+    "webhook_url", "webhook_token", "show_keys", "share_target", "fps", "name_template",
     "s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_prefix",
     "s3_public_url",
     "sftp_host", "sftp_port", "sftp_user", "sftp_dir", "sftp_key", "sftp_public_url",
 )
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
-_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor")
+_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor", "ask_name")
 FPS_CHOICES = ("auto", "15", "30", "60")
 KEY_MODES = ("off", "shortcuts", "all")
 
@@ -87,6 +87,8 @@ class Settings:
     window_hotkey: str = DEFAULT_WINDOW_HOTKEY  # pencere seçip kaydet (kayıttayken durdurur)
     fps: str = "auto"         # auto (yönteme göre: ddagrab 30, gdigrab 15) | 15 | 30 | 60
     show_cursor: bool = True  # fare imleci videoda görünsün
+    name_template: str = "ekran_{tarih}_{saat}"  # dosya adı kalıbı (naming.py)
+    ask_name: bool = False    # kayıt bitince kartta ad kutusu açık gelsin
     audio: str = "system"  # none | mic | system | both
     quality: str = "medium"  # low | medium | high
     # Paylaşım (webhook, ör. n8n). Varsayılan kapalı; hiçbir şey kendiliğinden gönderilmez.
@@ -145,6 +147,10 @@ class Settings:
             s.quality = "medium"
         if s.fps not in FPS_CHOICES:
             s.fps = "auto"
+        from ekran import naming
+
+        if naming.check_template(s.name_template):
+            s.name_template = naming.DEFAULT_TEMPLATE
         if s.share_target not in SHARE_TARGET_KEYS:
             s.share_target = "webhook"
         if s.show_keys not in KEY_MODES:

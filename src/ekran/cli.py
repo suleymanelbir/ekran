@@ -74,8 +74,16 @@ def cmd_record(args: argparse.Namespace) -> int:
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
+    if args.output:
+        output = Path(args.output)
+    else:
+        # -o yoksa ayarlardaki kayıt klasörü ve dosya adı kalıbı
+        from ekran.config import Settings
+        from ekran.recorder.engine import default_output
+
+        output = default_output(Settings.load())
     opts = RecordOptions(
-        output=Path(args.output) if args.output else None,
+        output=output,
         fps=args.fps,
         duration=args.duration,
         monitor=args.monitor,

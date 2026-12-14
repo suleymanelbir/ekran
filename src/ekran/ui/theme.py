@@ -291,6 +291,19 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
         path.lineTo(s * 0.42, s * 0.64)
         path.closeSubpath()
         p.drawPath(path)
+    elif kind == "rename":
+        # kalem + altında çizgi
+        p.setPen(pen)
+        path = QPainterPath()
+        path.moveTo(s * 0.24, s * 0.70)
+        path.lineTo(s * 0.28, s * 0.54)
+        path.lineTo(s * 0.62, s * 0.20)
+        path.lineTo(s * 0.76, s * 0.34)
+        path.lineTo(s * 0.42, s * 0.68)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawLine(QPointF(s * 0.54, s * 0.28), QPointF(s * 0.68, s * 0.42))
+        p.drawLine(QPointF(s * 0.20, s * 0.84), QPointF(s * 0.80, s * 0.84))
     elif kind == "blur":
         # büyükten küçüğe nokta ızgarası (bulanık/pikselli görünüm)
         p.setPen(Qt.NoPen)

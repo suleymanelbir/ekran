@@ -500,10 +500,13 @@ class TrayApp(QObject):
         can_share = share_ready(self.settings)
         toast = self._toast = DoneToast(path, duration, can_share, can_blur=True, title=title)
         toast.destroyed.connect(lambda *_: self._toast is toast and setattr(self, "_toast", None))
-        toast.share_requested.connect(lambda: self.share(path, duration, toast))
-        toast.gif_requested.connect(lambda: self.make_gif(path, toast))
-        toast.blur_requested.connect(lambda: self.open_blur(path))
+        # toast.path: kullanıcı karttan yeniden adlandırmış olabilir
+        toast.share_requested.connect(lambda: self.share(toast.path, duration, toast))
+        toast.gif_requested.connect(lambda: self.make_gif(toast.path, toast))
+        toast.blur_requested.connect(lambda: self.open_blur(toast.path))
         toast.popup()
+        if self.settings.ask_name and not (can_share and self.settings.share_auto):
+            toast.start_rename()
         if can_share and self.settings.share_auto:
             self.share(path, duration, toast)
         return toast

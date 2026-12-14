@@ -21,8 +21,9 @@ from typing import ClassVar
 
 from PySide6.QtCore import QMimeData, QPropertyAnimation, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from ekran import naming
 from ekran.ui import theme
 from ekran.ui.overlay import format_elapsed
 
@@ -80,14 +81,32 @@ class StatusLine(QLabel):
         self.setText(text)
 
 
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _link(text: str) -> str:
     return f'<a href="#" style="color:{theme.ACCENT_HOVER}">{text}</a>'
+
+
+class NameEdit(QLineEdit):
+    """Ad kutusu: Enter kaydeder, Esc vazgeçer."""
+
+    cancelled = Signal()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.cancelled.emit()
+            e.accept()
+            return
+        super().keyPressEvent(e)
 
 
 class DoneToast(theme.FloatingCard):
     share_requested = Signal()
     gif_requested = Signal()
     blur_requested = Signal()
+    renamed = Signal(object)  # yeni Path
 
     def __init__(self, path: Path, duration: float | None, can_share: bool = False,
                  can_blur: bool = False, title: str = "Kayıt kaydedildi"):
@@ -120,11 +139,34 @@ class DoneToast(theme.FloatingCard):
         head.addWidget(close)
         col.addLayout(head)
 
-        name = QLabel(f'<a href="#" style="color:{theme.TEXT}; text-decoration:none">{path.name}</a>')
-        name.setToolTip("Videoyu aç")
-        name.setCursor(Qt.PointingHandCursor)
-        name.linkActivated.connect(lambda _: (open_file(self.path), self.close()))
-        col.addWidget(name)
+        self.name_label = QLabel()
+        self.name_label.setToolTip("Videoyu aç")
+        self.name_label.setCursor(Qt.PointingHandCursor)
+        self.name_label.linkActivated.connect(lambda _: (open_file(self.path), self.close()))
+        self._set_name_label()
+        col.addWidget(self.name_label)
+
+        # yeniden adlandırma kutusu (gizli): [ad][.mp4][Kaydet]
+        self.name_row = QWidget()
+        nrow = QHBoxLayout(self.name_row)
+        nrow.setContentsMargins(0, 2, 0, 2)
+        nrow.setSpacing(6)
+        self.name_edit = NameEdit()
+        self.name_edit.setMaxLength(naming.MAX_STEM)
+        self.name_edit.setPlaceholderText("Dosya adı")
+        self.name_edit.returnPressed.connect(self._apply_rename)
+        self.name_edit.cancelled.connect(self._cancel_rename)
+        self.suffix_label = QLabel(path.suffix)
+        self.suffix_label.setObjectName("dim")
+        self.name_ok = QPushButton("Kaydet")
+        self.name_ok.setObjectName("primary")
+        self.name_ok.setCursor(Qt.PointingHandCursor)
+        self.name_ok.clicked.connect(self._apply_rename)
+        nrow.addWidget(self.name_edit, 1)
+        nrow.addWidget(self.suffix_label)
+        nrow.addWidget(self.name_ok)
+        self.name_row.hide()
+        col.addWidget(self.name_row)
 
         meta = []
         if duration:
@@ -174,7 +216,11 @@ class DoneToast(theme.FloatingCard):
         self.blur_btn.setToolTip("Videoda gizlenecek alanları seç")
         self.blur_btn.clicked.connect(lambda: (self.blur_requested.emit(), self.close()))
         self.blur_btn.setVisible(can_blur)
-        for b in (self.gif_btn, self.blur_btn):
+        self.rename_btn = QPushButton(" Yeniden adlandır")
+        self.rename_btn.setIcon(theme.glyph("rename"))
+        self.rename_btn.setToolTip("Dosyanın adını değiştir (F2)")
+        self.rename_btn.clicked.connect(self.start_rename)
+        for b in (self.rename_btn, self.gif_btn, self.blur_btn):
             b.setObjectName("flat")
             b.setIconSize(QSize(14, 14))
             b.setCursor(Qt.PointingHandCursor)
@@ -183,10 +229,12 @@ class DoneToast(theme.FloatingCard):
         col.addSpacing(2)
         col.addLayout(extra)
 
+        self.name_status = StatusLine()
         self.share_status = StatusLine()
         self.share_status.linkActivated.connect(self._copy_link)
         self.gif_status = StatusLine()
         self.gif_status.linkActivated.connect(self._on_gif_link)
+        col.addWidget(self.name_status)
         col.addWidget(self.share_status)
         col.addWidget(self.gif_status)
         root.addLayout(col)
@@ -203,7 +251,86 @@ class DoneToast(theme.FloatingCard):
     @property
     def busy(self) -> bool:
         """Süren iş ya da okunmamış hata varken kendiliğinden kapanmaz."""
-        return any(s.state in ("busy", "error") for s in (self.share_status, self.gif_status))
+        return self.renaming or any(
+            s.state in ("busy", "error") for s in (self.share_status, self.gif_status))
+
+    # --- yeniden adlandırma ----------------------------------------------
+
+    @property
+    def renaming(self) -> bool:
+        return not self.name_row.isHidden()
+
+    def _set_name_label(self) -> None:
+        self.name_label.setText(
+            f'<a href="#" style="color:{theme.TEXT}; text-decoration:none">{_escape(self.path.name)}</a>')
+
+    def _file_in_use(self) -> bool:
+        return self.share_status.state == "busy" or self.gif_status.state == "busy"
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_F2 and not self.renaming:
+            self.start_rename()
+            return
+        super().keyPressEvent(e)
+
+    def start_rename(self) -> None:
+        if self._file_in_use():
+            self.name_status.set("Gönderme / GIF bitince yeniden adlandırabilirsin.", "error")
+            self._show(self.name_status)
+            return
+        self.name_label.hide()
+        self.name_row.show()
+        self.rename_btn.setEnabled(False)
+        self.name_edit.setText(self.path.stem)
+        self.name_edit.selectAll()
+        self._close_timer.stop()  # yazarken kapanmasın
+        self._relayout()
+        self.raise_()
+        self.activateWindow()
+        self.name_edit.setFocus(Qt.OtherFocusReason)
+
+    def _cancel_rename(self) -> None:
+        self.name_row.hide()
+        self.name_label.show()
+        self.rename_btn.setEnabled(True)
+        if self.name_status.state == "error":
+            self.name_status.hide()
+        self._relayout()
+        self._restart_timer()
+
+    def _apply_rename(self) -> None:
+        text = self.name_edit.text()
+        if self._file_in_use():
+            self.name_status.set("Dosya şu an kullanılıyor; iş bitince dene.", "error")
+            self._show(self.name_status)
+            return
+        try:
+            new = naming.rename_file(self.path, text)
+        except naming.RenameError as e:
+            self.name_status.set(_escape(str(e)), "error")
+            self._show(self.name_status)
+            self.name_edit.setFocus()
+            return
+        changed = new.name != self.path.name
+        self.path = new
+        self._set_name_label()
+        self.name_row.hide()
+        self.name_label.show()
+        self.rename_btn.setEnabled(True)
+        if changed:
+            self.name_status.set(f"Adı değişti: {_escape(new.name)}", "ok")
+            self.renamed.emit(new)
+            self._show(self.name_status)
+        else:
+            self.name_status.hide()
+            self._relayout()
+            self._restart_timer()
+
+    def _relayout(self) -> None:
+        if self.isVisible():
+            self.place_bottom_right(QGuiApplication.primaryScreen().availableGeometry())
+        else:
+            self.adjustSize()
 
     def _copy(self):
         QGuiApplication.clipboard().setMimeData(file_mime(self.path))
