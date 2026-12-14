@@ -14,7 +14,7 @@ Bu klasör, gönderilen manifestlerin kopyasıdır.
 ## Doğrulama
 
 ```powershell
-winget validate --manifest packaging\winget\manifests\s\SuleymanElbir\ekran\0.4.0
+winget validate --manifest packaging\winget\manifests\s\SuleymanElbir\ekran\0.5.0
 ```
 
 ## İlk gönderim
@@ -27,7 +27,7 @@ winget validate --manifest packaging\winget\manifests\s\SuleymanElbir\ekran\0.4.
 Ya da [wingetcreate](https://github.com/microsoft/winget-create) ile tek komut:
 
 ```powershell
-wingetcreate submit packaging\winget\manifests\s\SuleymanElbir\ekran\0.4.0 --token <GitHub belirteci>
+wingetcreate submit packaging\winget\manifests\s\SuleymanElbir\ekran\0.5.0 --token <GitHub belirteci>
 ```
 
 ## Yeni sürüm
