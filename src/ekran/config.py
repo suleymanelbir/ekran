@@ -70,7 +70,7 @@ _SAVED_FIELDS = (
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
 SECRET_FIELDS = ("webhook_token", "s3_secret_key")  # diskte DPAPI ile şifreli (secret.py)
-_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "show_cursor", "ask_name", "update_check")
+_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "record_steps", "show_cursor", "ask_name", "update_check")
 FPS_CHOICES = ("auto", "15", "30", "60")
 COUNTDOWN_CHOICES = ("0", "3", "5", "10")
 GIF_FPS_CHOICES = ("5", "10", "15", "20")
@@ -131,6 +131,7 @@ class Settings:
     # Kayıtta tuş/tıklama gösterimi (videoya girer). Varsayılan kapalı.
     show_keys: str = "off"    # off | shortcuts (yalnız kısayollar) | all (her tuş)
     show_clicks: bool = False
+    record_steps: bool = False  # rehber için tıklamaları ve kısayolları yan dosyaya yaz
     # Yeni sürüm denetimi (update.py): günde en fazla bir kez GitHub'a son sürümü sorar
     update_check: bool = True
     update_last: str = ""     # son denetim (Unix zamanı)

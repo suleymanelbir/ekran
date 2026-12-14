@@ -28,6 +28,12 @@ Geliştirme ortamında: `.\.venv\Scripts\ekran-gui.exe`.
   Uzun videoda (300 kareden fazla) önce uyarır: *yine de yap* ya da *önce kırp*.
   **Kırp**: zaman çubuğundaki iki tutamaçla başlangıç ve bitişi seç (önizlemede o anın karesi; ←/→ onda bir,
   Shift ile bir saniye); seçilen aralık kare doğruluğunda kesilip `<ad>_kirpik.mp4` olarak yazılır, ses korunur.
+  **Rehber** (Ayarlar → Genel → *Rehber için adımları kaydet* açıkken kaydedilen videolarda): her tıklama ve
+  kısayol için tıklanan yeri işaretli bir ekran görüntüsü ve açıklama çıkar; videonun yanında `<ad>_rehber\`
+  klasörüne `index.html` (videoyla birlikte, her adımın ▶ düğmesi videonun o anına atlar, yazdırılabilir)
+  ve `rehber.md` yazılır. Kayıt sırasında yalnız tıklamalar ve kısayollar (Ctrl/Alt/Win ile, Enter, Esc, Tab,
+  Del, F tuşları) videonun yanındaki `<ad>.steps.json` dosyasına yazılır; düz yazılan metin (parolalar dahil)
+  hiçbir zaman kaydedilmez. Duraklatılan aralıktaki ve kaydedilen alanın dışındaki tıklamalar atlanır.
   Komut satırı: `ekran trim DOSYA --start 2 --end 1:30` ya da `--cut-end 3` (sondan 3 sn).
   **Bulanıklaştır**: videonun bir karesi üzerinde gizlenecek alanları sürükleyerek seç
   (Bulanık / Pikselli / Siyah kutu); kutular videonun tamamına uygulanır ve `<ad>_gizli.mp4`
@@ -120,6 +126,9 @@ Ses: `--audio none|mic|system|both` (varsayılan `system`: sistem sesi açık, m
 Mikrofonu adıyla seçmek için `--mic "AD"`; aygıt listesi `ekran doctor` çıktısında.
 
 GIF: `ekran gif DOSYA [--fps 10] [--width 960] [-o çıktı.gif]`.
+
+Rehber: `ekran guide DOSYA [-o klasör]` (videonun yanında `<ad>.steps.json` olmalı; tepsi uygulamasıyla
+*Rehber için adımları kaydet* açıkken kaydedilir).
 
 Ekran görüntüsü: `ekran shot [-o dosya.png]` birincil monitörü alır; `--monitor N`, `--region X,Y,G,Y`
 ya da `--all` (bütün monitörler tek görüntüde).

@@ -332,6 +332,15 @@ def glyph(kind: str, color: str = TEXT, size: int = 16) -> QIcon:
             for j, y in enumerate((0.22, 0.5, 0.78)):
                 r = (0.11, 0.08, 0.05)[max(i, j) if (i + j) % 2 == 0 else min(2, i + j)] * s
                 p.drawEllipse(QPointF(s * x, s * y), r, r)
+    elif kind == "guide":
+        # adım listesi: solda noktalar, sağda satırlar
+        p.setPen(pen)
+        for y in (0.26, 0.50, 0.74):
+            p.drawLine(QPointF(s * 0.42, s * y), QPointF(s * 0.86, s * y))
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        for y in (0.26, 0.50, 0.74):
+            p.drawEllipse(QPointF(s * 0.20, s * y), s * 0.08, s * 0.08)
     elif kind == "send":
         # kağıt uçak
         p.setPen(pen)

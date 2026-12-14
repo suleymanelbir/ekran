@@ -41,9 +41,10 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 | **Kayıt** | Tam ekran, alan, pencere; çoklu monitör · sistem sesi, mikrofon ya da ikisi (canlı seviye göstergesi, kayıtta sessize alma) · duraklat / sürdür · 3-2-1 geri sayım · kulaklık takılınca sistem sesi yeni aygıta geçer |
 | **Ekran görüntüsü** | Alan seç → PNG kayıt klasörüne ve panoya (`Ctrl+Shift+4`) |
 | **Düzenleme** | Kare doğruluğunda kırpma · GIF (kare hızı ve genişlik ayarlı) · bulanık / pikselli / siyah kutu ile gizleme · yeniden adlandırma ve dosya adı kalıbı |
+| **Rehber** | Kayıttaki tıklamalardan adım adım, ekran görüntülü rehber (HTML + Markdown); yazılan metin kaydedilmez |
 | **Kayıtta göster** | Basılan kısayollar ve fare tıklamaları (sunum ve eğitim videoları için) |
 | **Paylaşım** | Webhook (n8n, Make, kendi API'n), MinIO / S3, SFTP · kayıt bitince otomatik ya da tek tıkla · dönen bağlantıyı kopyala |
-| **Otomasyon** | `ekran-cli`: `record`, `shot`, `trim`, `gif`, `share`, `doctor` |
+| **Otomasyon** | `ekran-cli`: `record`, `shot`, `trim`, `gif`, `guide`, `share`, `doctor` |
 | **Kurulum** | Yönetici izni istemeyen `setup.exe` ya da portable zip · FFmpeg gömülü · Windows açılınca başlat |
 
 <table>
@@ -102,6 +103,7 @@ ekran-cli record --window "Visual Studio Code" -o d.mp4 # pencere kaydı (başl�
 ekran-cli shot --all -o masaustu.png                     # bütün monitörler tek görüntüde
 ekran-cli trim demo.mp4 --start 2 --cut-end 3            # baştan 2, sondan 3 sn kes
 ekran-cli gif demo.mp4 --fps 15 --width 640              # GIF
+ekran-cli guide demo.mp4                                 # tıklamalardan adım adım rehber
 ekran-cli share demo.mp4                                 # ayarlardaki hedefe gönder
 ekran-cli doctor                                         # FFmpeg, monitörler, kodlayıcı, mikrofonlar
 ```
@@ -186,6 +188,8 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
 
 - One hotkey to record full screen, a region or a window; `Ctrl+Shift+4` for a screenshot to the clipboard.
 - Built-in post-recording tools: frame-accurate trim, GIF export, blur / pixelate / black-box redaction, rename.
+- Step-by-step guides: clicks and shortcuts during recording become an HTML / Markdown guide with marked
+  screenshots, each step linked to its moment in the video. Typed text is never saved.
 - Auto-upload to **your own** infrastructure: webhook (n8n), MinIO / S3-compatible storage, SFTP.
 - Scriptable CLI: `ekran-cli record --duration 60 --share`, `shot`, `trim`, `gif`, `share`.
 - GPU capture (Desktop Duplication) and hardware encoders (NVENC, Quick Sync, AMF); system audio via WASAPI loopback.

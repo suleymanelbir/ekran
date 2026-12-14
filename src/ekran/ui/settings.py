@@ -339,6 +339,14 @@ class SettingsDialog(QDialog):
         self.show_clicks = QCheckBox(t("Fare tıklamalarını göster", "Show mouse clicks"))
         self.show_clicks.setChecked(self.draft.show_clicks)
         gen.addWidget(self.show_clicks)
+        self.record_steps = QCheckBox(t("Rehber için adımları kaydet", "Record steps for a guide"))
+        self.record_steps.setToolTip(t(
+            "Tıklamaları ve kısayolları videonun yanına yazar; kayıt kartındaki \"Rehber\" ile "
+            "adım adım, ekran görüntülü bir rehber çıkar. Düz yazılan metin kaydedilmez.",
+            "Saves clicks and shortcuts next to the video; \"Guide\" on the recording card then "
+            "makes a step-by-step guide with screenshots. Typed text is never saved."))
+        self.record_steps.setChecked(self.draft.record_steps)
+        gen.addWidget(self.record_steps)
         self.show_cursor = QCheckBox(t("Fare imlecini göster", "Show mouse cursor"))
         self.show_cursor.setChecked(self.draft.show_cursor)
         gen.addWidget(self.show_cursor)
@@ -694,6 +702,7 @@ class SettingsDialog(QDialog):
             audio=self.audio.currentData() if self.audio.currentData() in AUDIO_MODES else "system",
             show_keys=self.show_keys.currentData(),
             show_clicks=self.show_clicks.isChecked(),
+            record_steps=self.record_steps.isChecked(),
             show_cursor=self.show_cursor.isChecked(),
             update_check=self.update_check.isChecked(),
             fps=self.fps.currentData() or "auto",

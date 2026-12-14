@@ -243,6 +243,21 @@ def cmd_gif(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_guide(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from ekran.convert import ConvertError
+    from ekran.guide import build_guide
+
+    try:
+        index = build_guide(Path(args.file), Path(args.output) if args.output else None)
+    except (ConvertError, FFmpegNotFound, OSError) as e:
+        print(t(f"Rehber yapılamadı: {e}", f"Could not make the guide: {e}"), file=sys.stderr)
+        return 1
+    print(t(f"Rehber: {index}", f"Guide: {index}"))
+    return 0
+
+
 def parse_time(text: str) -> float:
     """"90", "1:30", "1:30.5", "0:01:30" → saniye."""
     parts = text.strip().split(":")
@@ -382,6 +397,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help=t(f"En fazla genişlik, piksel (varsayılan {GIF_MAX_WIDTH}; büyütmez)",
                          f"Max width in pixels (default {GIF_MAX_WIDTH}; never upscales)"))
     g.set_defaults(func=cmd_gif)
+
+    gd = sub.add_parser("guide", help=t("Kayıttaki tıklamalardan adım adım rehber üret (HTML + Markdown)",
+                                        "Make a step-by-step guide from the clicks in a recording (HTML + Markdown)"))
+    gd.add_argument("file", metavar=t("DOSYA", "FILE"))
+    gd.add_argument("-o", "--output", help=t("Klasör (varsayılan: videonun yanında <ad>_rehber)",
+                                                "Folder (default: <name>_guide next to the video)"))
+    gd.set_defaults(func=cmd_guide)
 
     sh = sub.add_parser("shot", help=t("Ekran görüntüsü al (PNG)", "Take a screenshot (PNG)"))
     sh.add_argument("-o", "--output", help=t("PNG dosyası (varsayılan: ayarlardaki klasör ve ad kalıbı)",

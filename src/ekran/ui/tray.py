@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QRect, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QImage
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ekran import __version__, autostart, convert, screenshot, update
+from ekran import __version__, autostart, convert, guide, screenshot, steps, update
 from ekran.config import (
     DEFAULT_HOTKEY,
     DEFAULT_PAUSE_HOTKEY,
@@ -95,6 +95,7 @@ class TrayApp(QObject):
         self.win_selector.selected.connect(self._on_region_selected)
         self.frame = RegionFrame()
         self.inputs = InputOverlay()  # tuş ve tıklama gösterimi (kayıt sırasında)
+        self._steps: steps.StepLog | None = None  # rehber için adımlar (kayıt sırasında)
         self._region_rect: QRect | None = None  # kaydedilen alan (çerçeve için)
         self._shot = False  # alan seçici ekran görüntüsü için açık
         self._last_shot: tuple[float, object] | None = None  # (zaman, yol): son ekran görüntüsü
@@ -730,14 +731,32 @@ class TrayApp(QObject):
         else:
             self.bar.place_top_center(screen.geometry())
         s = self.settings
-        wanted = s.show_keys != "off" or s.show_clicks
-        if wanted and not self.inputs.start(area or screen.geometry(), s.show_keys, s.show_clicks):
+        self._steps = self._make_step_log(rec) if s.record_steps else None
+        wanted = s.show_keys != "off" or s.show_clicks or self._steps is not None
+        if wanted and not self.inputs.start(area or screen.geometry(), s.show_keys, s.show_clicks,
+                                            self._steps):
             log.warning("Tuş/tıklama gösterimi başlatılamadı")
         new = [w for w in rec.warnings if w not in self._shown_warnings]
         if new:
             # Aynı uyarıyı her kayıtta tekrar gösterme
             self._shown_warnings.update(new)
             self.tray.showMessage("ekran", "\n".join(new), QSystemTrayIcon.Information, 8000)
+
+    def _make_step_log(self, rec: Recorder) -> steps.StepLog:
+        """Olayların videodaki zamanı: duraklatılan aralıklar hariç geçen süre."""
+        o = rec.opts
+        if o.region:
+            area = (o.region.x, o.region.y, o.region.width, o.region.height)
+        elif o.window:
+            area = steps.window_rect(o.window)
+        elif rec.monitor:
+            m = rec.monitor
+            area = (m.x, m.y, m.width, m.height)
+        else:
+            area = None
+        ctrl = self.ctrl
+        return steps.StepLog(lambda: ctrl.elapsed if ctrl.state == RECORDING else None,
+                             area, steps.foreground_title)
 
     def _on_resumed(self, rec: Recorder) -> None:
         self.bar.set_recording(self.ctrl.elapsed)
@@ -757,6 +776,12 @@ class TrayApp(QObject):
             self.bar.place_top_center(screen_geom)
 
     def _on_finished(self, result: RecordResult) -> None:
+        log_, self._steps = self._steps, None
+        if log_:
+            try:
+                log_.save(result.path)
+            except OSError:
+                log.warning("Adımlar yazılamadı", exc_info=True)
         duration = result.frames / result.plan.fps if result.frames else None
         if self._toast and not self._toast.sharing:
             self._toast.close()
@@ -775,6 +800,7 @@ class TrayApp(QObject):
         toast.gif_requested.connect(lambda: self.make_gif(toast.path, toast))
         toast.blur_requested.connect(lambda: self.open_blur(toast.path))
         toast.trim_requested.connect(lambda: self.open_trim(toast.path))
+        toast.guide_requested.connect(lambda: self.make_guide(toast.path, toast))
         toast.popup()
         if self.settings.ask_name and not (can_share and self.settings.share_auto):
             toast.start_rename()
@@ -896,6 +922,21 @@ class TrayApp(QObject):
             failed=lambda t, msg: t.set_gif_failed(msg),
             done_msg=lambda gif: (t("GIF hazır", "GIF ready"), str(gif)),
             fail_title=t("GIF yapılamadı", "Couldn't make GIF"),
+        )
+        return job
+
+    def make_guide(self, path, toast: DoneToast | None = None) -> BackgroundJob:
+        job = BackgroundJob(
+            lambda progress: guide.build_guide(path, progress=progress),
+            expected=(convert.ConvertError, FFmpegNotFound, OSError),
+        )
+        self._attach(
+            job, toast,
+            progress=lambda t, pct: t.set_guide_progress(pct),
+            done=lambda t, index: t.set_guide_done(index),
+            failed=lambda t, msg: t.set_guide_failed(msg),
+            done_msg=lambda index: (t("Rehber hazır", "Guide ready"), str(index)),
+            fail_title=t("Rehber yapılamadı", "Couldn't make the guide"),
         )
         return job
 

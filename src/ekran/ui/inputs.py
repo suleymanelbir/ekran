@@ -30,6 +30,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from ekran.i18n import t
+from ekran.steps import StepLog
 from ekran.ui import theme
 
 log = logging.getLogger(__name__)
@@ -354,13 +355,20 @@ class InputOverlay(QObject):
         self.ripples = [ClickRipple() for _ in range(4)]
         self._next = 0
         self.area = QRect()
+        self.steps: StepLog | None = None
+        self._show_keys = self._show_clicks = True  # start() kipe göre ayarlar
 
-    def start(self, area: QRect, key_mode: str, clicks: bool) -> bool:
+    def start(self, area: QRect, key_mode: str, clicks: bool, steps: StepLog | None = None) -> bool:
+        """Göstergeleri başlat. `steps` verilirse tıklamalar ve kısayollar ona da yazılır
+        (gösterim kapalı olsa bile)."""
         self.stop()
-        if key_mode == "off" and not clicks:
+        self._show_keys, self._show_clicks, self.steps = key_mode != "off", clicks, steps
+        hook_keys = key_mode if key_mode != "off" else ("shortcuts" if steps else "off")
+        hook_clicks = clicks or steps is not None
+        if hook_keys == "off" and not hook_clicks:
             return False
         self.area = QRect(area)
-        hooks = self.hooks = InputHooks(key_mode, clicks)
+        hooks = self.hooks = InputHooks(hook_keys, hook_clicks)
         # Kuyruklu: kanca işlevi hemen dönsün, çizim sonra yapılsın
         hooks.key.connect(self.on_key, Qt.QueuedConnection)
         hooks.click.connect(self.on_click, Qt.QueuedConnection)
@@ -370,14 +378,22 @@ class InputOverlay(QObject):
         if self.hooks:
             self.hooks.uninstall()
             self.hooks = None
+        self.steps = None
         self.caption.hide()
         for r in self.ripples:
             r.hide()
 
     def on_key(self, text: str) -> None:
-        self.caption.show_key(text, self.area)
+        if self.steps:
+            self.steps.add_key(text)
+        if self._show_keys:
+            self.caption.show_key(text, self.area)
 
     def on_click(self, x: int, y: int, button: str) -> None:
+        if self.steps:
+            self.steps.add_click(x, y, button)
+        if not self._show_clicks:
+            return
         pos = physical_to_logical(x, y)
         r = self.ripples[self._next]
         self._next = (self._next + 1) % len(self.ripples)

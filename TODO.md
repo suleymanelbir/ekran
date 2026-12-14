@@ -101,6 +101,22 @@
 
 ## Test notları
 
+### 2026-12-14 — Rehber prototipi (tıklamalardan adım adım rehber)
+
+- **Kayıt:** Ayarlar → Genel → *Rehber için adımları kaydet*. Mevcut tuş/tıklama kancaları gösterim kapalıyken
+  de kurulur; olaylar `steps.StepLog`'a, zaman `ctrl.elapsed`'ten (duraklatılan aralık hariç; duraklatılmışken
+  olay atılır). Konum yakalanan alana göre 0–1 (alan, pencere ya da monitör). Yalnız kısayollar ve
+  Enter/Esc/Tab/Del/F tuşları; düz yazı (parolalar) dosyaya girmez. Bitişte `<ad>.steps.json`; yeniden
+  adlandırınca yan dosya da taşınır.
+- **Rehber:** `guide.build_guide` → `<ad>_rehber/` (`index.html`, `rehber.md`, `adim-NN.jpg`). Çift tıklamalar
+  ve art arda aynı tuş birleşir; tıklanan yere beyaz+kırmızı kare işaret. Kayıt kartında **Rehber**, CLI'da
+  `ekran guide`. Sentetik videoyla üretilen örnek tarayıcıda açılıp bakıldı.
+- [ ] Gerçek bir kayıtla (canlı kancalar) uçtan uca dene; tıklama anı ile video karesi arasındaki kayma
+  (sesli kayıtta 0,1–0,4 sn) karede fark ediliyor mu bak
+- [ ] Pencere kaydında pencere taşınırsa konumlar kayar (başlangıçtaki dikdörtgen kullanılıyor)
+- [ ] Sonraki adımlar: sesi yazıya çevirip adım açıklamasına ekleme, tıklanan düğmenin adını
+  (UI Automation) yazma, adımları düzenleme/silme ekranı
+
 ### 2026-12-14 — 0.5.0: İngilizce arayüz, güncelleme bildirimi, winget
 
 - **Dil:** `i18n.t(tr, en)`; metin ve karşılığı yan yana. Dil sırası: `EKRAN_LANG` → `ayarlar.json` `language`

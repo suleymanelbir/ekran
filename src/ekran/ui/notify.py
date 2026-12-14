@@ -23,7 +23,7 @@ from PySide6.QtCore import QMimeData, QPropertyAnimation, QSize, Qt, QTimer, QUr
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from ekran import convert, naming
+from ekran import convert, naming, steps
 from ekran.i18n import t
 from ekran.ui import theme
 from ekran.ui.overlay import format_elapsed
@@ -108,6 +108,7 @@ class DoneToast(theme.FloatingCard):
     gif_requested = Signal()
     blur_requested = Signal()
     trim_requested = Signal()
+    guide_requested = Signal()
     renamed = Signal(object)  # yeni Path
 
     def __init__(self, path: Path, duration: float | None, can_share: bool = False,
@@ -121,6 +122,7 @@ class DoneToast(theme.FloatingCard):
         self._gif_confirmed = False
         self.link: str | None = None
         self.gif_path: Path | None = None
+        self.guide_path: Path | None = None
         self.setAttribute(Qt.WA_DeleteOnClose)
 
         root = QHBoxLayout(self.card)
@@ -235,7 +237,13 @@ class DoneToast(theme.FloatingCard):
         self.rename_btn.setIcon(theme.glyph("rename"))
         self.rename_btn.setToolTip(t("Dosyanın adını değiştir (F2)", "Rename the file (F2)"))
         self.rename_btn.clicked.connect(self.start_rename)
-        for b in (self.rename_btn, self.trim_btn, self.gif_btn, self.blur_btn):
+        self.guide_btn = QPushButton(t(" Rehber", " Guide"))
+        self.guide_btn.setIcon(theme.glyph("guide"))
+        self.guide_btn.setToolTip(t("Tıklamalardan adım adım, ekran görüntülü rehber çıkar",
+                                       "Make a step-by-step guide with screenshots from the clicks"))
+        self.guide_btn.clicked.connect(self._on_guide_clicked)
+        self.guide_btn.setVisible(steps.sidecar(path).exists())
+        for b in (self.rename_btn, self.trim_btn, self.gif_btn, self.blur_btn, self.guide_btn):
             b.setObjectName("flat")
             b.setIconSize(QSize(14, 14))
             b.setCursor(Qt.PointingHandCursor)
@@ -252,6 +260,9 @@ class DoneToast(theme.FloatingCard):
         col.addWidget(self.name_status)
         col.addWidget(self.share_status)
         col.addWidget(self.gif_status)
+        self.guide_status = StatusLine()
+        self.guide_status.linkActivated.connect(self._on_guide_link)
+        col.addWidget(self.guide_status)
         root.addLayout(col)
         self.card.setMinimumWidth(380 if can_share else 330)
 
@@ -280,7 +291,7 @@ class DoneToast(theme.FloatingCard):
             f'<a href="#" style="color:{theme.TEXT}; text-decoration:none">{_escape(self.path.name)}</a>')
 
     def _file_in_use(self) -> bool:
-        return self.share_status.state == "busy" or self.gif_status.state == "busy"
+        return any(s.state == "busy" for s in (self.share_status, self.gif_status, self.guide_status))
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_F2 and not self.renaming:
@@ -329,6 +340,7 @@ class DoneToast(theme.FloatingCard):
             self.name_edit.setFocus()
             return
         changed = new.name != self.path.name
+        steps.follow_rename(self.path, new)
         self.path = new
         self._set_name_label()
         self.name_row.hide()
@@ -459,6 +471,42 @@ class DoneToast(theme.FloatingCard):
         self.gif_btn.setEnabled(True)
         self.gif_status.set(t("GIF yapılamadı: ", "Couldn't make GIF: ") + message, "error")
         self._show(self.gif_status)
+
+    def _on_guide_clicked(self) -> None:
+        if self.guide_path and self.guide_path.exists():
+            open_file(self.guide_path)
+            return
+        self.guide_requested.emit()
+
+    def set_guide_progress(self, pct: int) -> None:
+        self.guide_btn.setEnabled(False)
+        self.guide_status.set(t(f"Rehber hazırlanıyor… %{pct}", f"Making guide… {pct}%"), "busy")
+        self._show(self.guide_status)
+
+    def set_guide_done(self, index: Path) -> None:
+        self.guide_path = index
+        self.guide_btn.setText(t(" Rehberi aç", " Open guide"))
+        self.guide_btn.setEnabled(True)
+        self.guide_status.set(
+            t(f"Rehber hazır · {_link('aç')} · ", f"Guide ready · {_link('open')} · ")
+            + f'<a href="show" style="color:{theme.ACCENT_HOVER}">{t("klasörde göster", "show in folder")}</a>',
+            "ok")
+        self._show(self.guide_status)
+        open_file(index)
+
+    def set_guide_failed(self, message: str) -> None:
+        self.guide_btn.setEnabled(True)
+        self.guide_status.set(t("Rehber yapılamadı: ", "Couldn't make the guide: ") + _escape(message), "error")
+        self._show(self.guide_status)
+
+    def _on_guide_link(self, href: str) -> None:
+        if not self.guide_path:
+            return
+        if href == "show":
+            reveal_in_explorer(self.guide_path)
+            self.close()
+        else:
+            open_file(self.guide_path)
 
     def _on_gif_link(self, href: str) -> None:
         if href == "force":
