@@ -209,3 +209,85 @@ def test_blur_dialog_draw_move_delete_save(qapp, clip, tmp_path, wait_until):
     dlg.save()
     assert wait_until(lambda: got, timeout=30)
     assert got[0] == tmp_path / "kayit_gizli.mp4" and src.exists()
+
+
+# --- zamanlı kutular ve boyutlandırma ---------------------------------------------
+
+
+def test_timed_box_filter_and_clamp():
+    b = Box(0, 0, 100, 50, 1.5, 3.25)
+    assert b.timed and b.active_at(2) and not b.active_at(1) and not b.active_at(4)
+    assert b.clamp(1280, 720) == b  # zaman korunur
+    f = convert.blur_filter([b, Box(200, 200, 64, 64)], "blur")
+    assert "overlay=0:0:enable='between(t,1.500,3.250)'[o0]" in f
+    assert f.endswith("overlay=200:200[v]")  # zamansız kutu hep açık
+    only_end = convert.blur_filter([Box(0, 0, 10, 10, None, 2.0)], "black")
+    assert "t=fill:enable='between(t,0.000,2.000)'" in only_end
+    assert not Box(0, 0, 10, 10).timed
+
+
+@needs_ffmpeg
+def test_timed_blur_only_in_range(qapp, clip, tmp_path):
+    out = convert.blur_video(clip, [Box(640, 360, 400, 300, None, 1.0)], "black", tmp_path / "z.mp4")
+    rect = (700, 420, 280, 180)
+    # siyah kutu yüzlerce birim fark eder; yeniden kodlama gürültüsü ~10
+    assert _diff(_frame(clip, 0.5), _frame(out, 0.5), rect) > 100  # aralıkta: siyah
+    assert _diff(_frame(clip, 1.5), _frame(out, 1.5), rect) < 25   # sonrasında: olduğu gibi
+
+
+def test_resize_box_handles():
+    from ekran.ui.blur import resize_box
+
+    b = Box(100, 100, 200, 100, 1.0, 2.0)
+    assert resize_box(b, "se", 400, 300, 1280, 720) == Box(100, 100, 300, 200, 1.0, 2.0)
+    assert resize_box(b, "nw", 50, 40, 1280, 720) == Box(50, 40, 250, 160, 1.0, 2.0)
+    assert resize_box(b, "e", 350, 999, 1280, 720) == Box(100, 100, 250, 100, 1.0, 2.0)  # yalnız sağ
+    assert resize_box(b, "n", 0, 20, 1280, 720) == Box(100, 20, 200, 180, 1.0, 2.0)      # yalnız üst
+    # karşı kenarı geçemez, en küçük boy korunur; video dışına taşmaz
+    small = resize_box(b, "w", 900, 100, 1280, 720)
+    assert small.x + small.width == 300 and small.width == convert.MIN_BOX
+    assert resize_box(b, "se", 5000, 5000, 1280, 720) == Box(100, 100, 1180, 620, 1.0, 2.0)
+
+
+@needs_ffmpeg
+def test_blur_dialog_resize_and_time_range(qapp, clip, tmp_path, wait_until):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from ekran.ui.blur import BlurDialog, preview_point
+
+    src = tmp_path / "zaman.mp4"
+    src.write_bytes(clip.read_bytes())
+    dlg = BlurDialog(src)
+    dlg.show()
+    c = dlg.canvas
+    assert wait_until(lambda: c.frame is not None, timeout=15)
+    assert not dlg.from_btn.isEnabled()  # seçili kutu yok
+    QTest.mousePress(c, Qt.LeftButton, pos=preview_point(c, 100, 100))
+    QTest.mouseMove(c, preview_point(c, 300, 300))
+    QTest.mouseRelease(c, Qt.LeftButton, pos=preview_point(c, 300, 300))
+    assert c.selected == 0 and dlg.from_btn.isEnabled() and not dlg.whole_btn.isEnabled()
+    assert "tamamı" in dlg.range_label.text()
+    # sağ alt tutamaçla büyüt
+    QTest.mousePress(c, Qt.LeftButton, pos=preview_point(c, 300, 300))
+    QTest.mouseMove(c, preview_point(c, 500, 400))
+    QTest.mouseRelease(c, Qt.LeftButton, pos=preview_point(c, 500, 400))
+    b = c.boxes[0]
+    assert len(c.boxes) == 1 and abs(b.x - 100) < 4 and abs(b.width - 400) < 6 and abs(b.height - 300) < 6
+    # zaman: 0,5 sn'den 1,2 sn'ye
+    dlg.slider.setValue(5)
+    dlg.from_btn.click()
+    dlg.slider.setValue(12)
+    dlg.to_btn.click()
+    assert (c.boxes[0].start, c.boxes[0].end) == (0.5, 1.2)
+    assert "0:00.5 – 0:01.2" in dlg.range_label.text() and dlg.whole_btn.isEnabled()
+    assert c.boxes[0].active_at(c.time)
+    dlg.slider.setValue(15)
+    assert not c.boxes[0].active_at(c.time)  # bu karede soluk gösterilir
+    # başlangıç bitişi geçerse bitiş kalkar
+    dlg.slider.setValue(18)
+    dlg.from_btn.click()
+    assert (c.boxes[0].start, c.boxes[0].end) == (1.8, None)
+    dlg.whole_btn.click()
+    assert not c.boxes[0].timed
+    dlg.close()

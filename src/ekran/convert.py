@@ -161,12 +161,22 @@ MIN_BOX = 8  # piksel
 
 @dataclass(frozen=True)
 class Box:
-    """Video pikseli cinsinden dikdörtgen."""
+    """Video pikseli cinsinden dikdörtgen; isteğe bağlı olarak yalnız [start, end] saniyelerinde."""
 
     x: int
     y: int
     width: int
     height: int
+    start: float | None = None   # None: videonun başından
+    end: float | None = None     # None: videonun sonuna kadar
+
+    @property
+    def timed(self) -> bool:
+        return self.start is not None or self.end is not None
+
+    def active_at(self, seconds: float) -> bool:
+        return ((self.start is None or seconds >= self.start)
+                and (self.end is None or seconds <= self.end))
 
     def clamp(self, vw: int, vh: int) -> Box | None:
         """Videonun içine sığdır, kenarları çift yap (yuv420p); çok küçükse None."""
@@ -177,7 +187,16 @@ class Box:
         w, h = w - w % 2, h - h % 2
         if w < MIN_BOX or h < MIN_BOX:
             return None
-        return Box(x, y, w, h)
+        return Box(x, y, w, h, self.start, self.end)
+
+
+def _enable(box: Box) -> str:
+    """Zamanlı kutu için FFmpeg zaman çizelgesi seçeneği."""
+    if not box.timed:
+        return ""
+    start = box.start or 0.0
+    end = box.end if box.end is not None else 1e9
+    return f":enable='between(t,{start:.3f},{end:.3f})'"
 
 
 def _piece(box: Box, mode: str) -> str:
@@ -201,7 +220,7 @@ def blur_filter(boxes: Sequence[Box], mode: str = "blur") -> str:
         raise ValueError(t("En az bir kutu gerekli.", "At least one box is required."))
     if mode == "black":
         draws = ",".join(
-            f"drawbox=x={b.x}:y={b.y}:w={b.width}:h={b.height}:color=black:t=fill" for b in boxes
+            f"drawbox=x={b.x}:y={b.y}:w={b.width}:h={b.height}:color=black:t=fill{_enable(b)}" for b in boxes
         )
         return f"[0:v]{draws}[v]"
     n = len(boxes)
@@ -211,7 +230,7 @@ def blur_filter(boxes: Sequence[Box], mode: str = "blur") -> str:
     prev = "base"
     for i, b in enumerate(boxes):
         out = "v" if i == n - 1 else f"o{i}"
-        parts.append(f"[{prev}][g{i}]overlay={b.x}:{b.y}[{out}]")
+        parts.append(f"[{prev}][g{i}]overlay={b.x}:{b.y}{_enable(b)}[{out}]")
         prev = out
     return ";".join(parts)
 

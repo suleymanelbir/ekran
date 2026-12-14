@@ -1,13 +1,16 @@
 """Bulanıklaştırma düzenleyicisi: videonun bir karesi üzerinde gizlenecek alanlar seçilir.
 
-Kutular videonun tamamına uygulanır. Sonuç yeni bir dosyadır (<ad>_gizli.mp4); istenirse
-orijinal Geri Dönüşüm Kutusu'na taşınır (geri alınabilir).
+Kutular varsayılan olarak videonun tamamına uygulanır; seçili kutuya zaman aralığı verilebilir
+(yalnız şu saniyeler arası). Sonuç yeni bir dosyadır (<ad>_gizli.mp4); istenirse orijinal
+Geri Dönüşüm Kutusu'na taşınır (geri alınabilir).
 
-Kullanım: sürükle → yeni kutu · kutuyu sürükle → taşı · sağ tık ya da Delete → sil.
+Kullanım: sürükle → yeni kutu · kutuyu sürükle → taşı · seçili kutunun tutamaçları → boyutlandır ·
+sağ tık ya da Delete → sil.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from pathlib import Path
 
@@ -42,6 +45,38 @@ MODE_LABELS = {
 }
 _ERRORS = (convert.ConvertError, FFmpegNotFound, OSError)
 
+HANDLE = 8  # tutamaç boyu (pencere pikseli)
+# tutamaç adı: hangi kenarlar oynar (sol, üst, sağ, alt)
+HANDLES = {
+    "nw": (1, 1, 0, 0), "n": (0, 1, 0, 0), "ne": (0, 1, 1, 0), "e": (0, 0, 1, 0),
+    "se": (0, 0, 1, 1), "s": (0, 0, 0, 1), "sw": (1, 0, 0, 1), "w": (1, 0, 0, 0),
+}
+HANDLE_CURSORS = {
+    "nw": Qt.SizeFDiagCursor, "se": Qt.SizeFDiagCursor, "ne": Qt.SizeBDiagCursor,
+    "sw": Qt.SizeBDiagCursor, "n": Qt.SizeVerCursor, "s": Qt.SizeVerCursor,
+    "e": Qt.SizeHorCursor, "w": Qt.SizeHorCursor,
+}
+
+
+def resize_box(orig: Box, handle: str, x: float, y: float, vw: int, vh: int,
+               min_size: int = convert.MIN_BOX) -> Box:
+    """Tutamaç (x, y) video noktasına çekilince kutunun yeni hali; karşı kenar sabit kalır."""
+    ml, mt, mr, mb = HANDLES[handle]
+    left, top = orig.x, orig.y
+    right, bottom = orig.x + orig.width, orig.y + orig.height
+    x, y = max(0, min(round(x), vw)), max(0, min(round(y), vh))
+    if ml:
+        left = min(x, right - min_size)
+    if mr:
+        right = max(x, left + min_size)
+    if mt:
+        top = min(y, bottom - min_size)
+    if mb:
+        bottom = max(y, top + min_size)
+    left, top = max(0, left), max(0, top)
+    right, bottom = min(vw, right), min(vh, bottom)
+    return dataclasses.replace(orig, x=left, y=top, width=right - left, height=bottom - top)
+
 
 class BoxCanvas(QWidget):
     """Kareyi gösterir; kutular video pikseli cinsinden tutulur."""
@@ -58,6 +93,8 @@ class BoxCanvas(QWidget):
         self._drag_origin: QPointF | None = None   # video koordinatı
         self._draft: Box | None = None
         self._moving: tuple[int, QPointF, Box] | None = None
+        self._resizing: tuple[int, str, Box] | None = None
+        self.time = 0.0  # gösterilen karenin saniyesi (zamanlı kutular buna göre soluk)
         self.setMinimumSize(640, 360)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -83,6 +120,35 @@ class BoxCanvas(QWidget):
         r = self.view_rect()
         s = r.width() / self.vsize.width()
         return QRectF(r.x() + b.x * s, r.y() + b.y * s, b.width * s, b.height * s)
+
+    def handle_rects(self, b: Box) -> dict[str, QRectF]:
+        r = self.to_view(b)
+        xs = {"w": r.left(), "c": r.center().x(), "e": r.right()}
+        ys = {"n": r.top(), "c": r.center().y(), "s": r.bottom()}
+        out = {}
+        for name in HANDLES:
+            hx = xs["w" if "w" in name else "e" if "e" in name else "c"]
+            hy = ys["n" if "n" in name else "s" if "s" in name else "c"]
+            out[name] = QRectF(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE)
+        return out
+
+    def handle_at(self, p: QPointF) -> str | None:
+        """Seçili kutunun tutamacı (biraz geniş tutulur, kolay yakalansın)."""
+        if self.selected is None:
+            return None
+        for name, r in self.handle_rects(self.boxes[self.selected]).items():
+            if r.adjusted(-3, -3, 3, 3).contains(p):
+                return name
+        return None
+
+    def set_box(self, i: int, box: Box) -> None:
+        self.boxes[i] = box
+        self.changed.emit()
+        self.update()
+
+    def set_time(self, seconds: float) -> None:
+        self.time = seconds
+        self.update()
 
     def box_at(self, p: QPointF) -> int | None:
         for i in range(len(self.boxes) - 1, -1, -1):
@@ -123,7 +189,10 @@ class BoxCanvas(QWidget):
         if e.button() != Qt.LeftButton:
             return
         self.setFocus()
-        if hit is not None:
+        handle = self.handle_at(pos)
+        if handle is not None:
+            self._resizing = (self.selected, handle, self.boxes[self.selected])
+        elif hit is not None:
             self.selected = hit
             self._moving = (hit, self.to_video(pos), self.boxes[hit])
             self.setCursor(Qt.SizeAllCursor)
@@ -131,32 +200,41 @@ class BoxCanvas(QWidget):
             self.selected = None
             self._drag_origin = self.to_video(pos)
             self._draft = None
+        self.changed.emit()  # seçim değişti: zaman satırı güncellensin
         self.update()
 
     def mouseMoveEvent(self, e):
         pos = e.position()
-        if self._moving:
+        if self._resizing:
+            i, handle, orig = self._resizing
+            now = self.to_video(pos)
+            self.boxes[i] = resize_box(orig, handle, now.x(), now.y(),
+                                       self.vsize.width(), self.vsize.height())
+            self.update()
+        elif self._moving:
             i, start, orig = self._moving
             now = self.to_video(pos)
             dx, dy = round(now.x() - start.x()), round(now.y() - start.y())
             vw, vh = self.vsize.width(), self.vsize.height()
             x = max(0, min(orig.x + dx, vw - orig.width))
             y = max(0, min(orig.y + dy, vh - orig.height))
-            self.boxes[i] = Box(x, y, orig.width, orig.height)
+            self.boxes[i] = dataclasses.replace(orig, x=x, y=y)
             self.update()
         elif self._drag_origin is not None:
             a, b = self._drag_origin, self.to_video(pos)
             self._draft = Box(round(min(a.x(), b.x())), round(min(a.y(), b.y())),
                               round(abs(b.x() - a.x())), round(abs(b.y() - a.y())))
             self.update()
+        elif (handle := self.handle_at(pos)) is not None:
+            self.setCursor(HANDLE_CURSORS[handle])
         else:
             self.setCursor(Qt.SizeAllCursor if self.box_at(pos) is not None else Qt.CrossCursor)
 
     def mouseReleaseEvent(self, e):
         if e.button() != Qt.LeftButton:
             return
-        if self._moving:
-            self._moving = None
+        if self._moving or self._resizing:
+            self._moving = self._resizing = None
             self.changed.emit()
         elif (d := self._draft) is not None and min(d.width, d.height) >= convert.MIN_BOX:
             self.boxes.append(d)
@@ -207,15 +285,47 @@ class BoxCanvas(QWidget):
             p.drawText(self.rect(), Qt.AlignCenter, t("Kare yükleniyor…", "Loading frame…"))
         for i, b in enumerate(self.boxes):
             target = self.to_view(b)
-            self._preview(p, b, target)
+            active = b.active_at(self.time)
+            if active:
+                self._preview(p, b, target)  # bu karede etkin olmayan kutu yalnız çerçeve
             color = QColor(theme.ACCENT if i == self.selected else "#ffffff")
+            if not active:
+                color.setAlpha(140)
             p.setPen(QPen(color, 2 if i == self.selected else 1, Qt.SolidLine if i == self.selected else Qt.DashLine))
             p.setBrush(Qt.NoBrush)
             p.drawRect(target)
+            if b.timed:
+                p.setFont(theme.font(8))
+                label = box_time_label(b)
+                tw = p.fontMetrics().horizontalAdvance(label) + 8
+                tag = QRectF(target.left(), target.top() - 16, tw, 15)
+                if tag.top() < 0:
+                    tag.moveTop(target.top() + 1)
+                p.fillRect(tag, QColor(0, 0, 0, 170))
+                p.setPen(color)
+                p.drawText(tag, Qt.AlignCenter, label)
+        if self.selected is not None and self.selected < len(self.boxes):
+            p.setPen(QPen(QColor(theme.ACCENT), 1))
+            p.setBrush(QColor("#ffffff"))
+            for r in self.handle_rects(self.boxes[self.selected]).values():
+                p.drawRect(r)
         if self._draft:
             p.setPen(QPen(QColor(theme.ACCENT), 2, Qt.DashLine))
             p.drawRect(self.to_view(self._draft))
         p.end()
+
+
+def fmt_tenths(sec: float) -> str:
+    """0:03.5 biçimi (aralıklar saniyenin onda biri hassasiyetinde)."""
+    tenths = round(sec * 10)
+    m, rest = divmod(tenths, 600)
+    return f"{m}:{rest // 10:02d}.{rest % 10}"
+
+
+def box_time_label(b: Box) -> str:
+    start = fmt_tenths(b.start or 0)
+    end = fmt_tenths(b.end) if b.end is not None else t("son", "end")
+    return f"{start} – {end}"
 
 
 class BlurDialog(QDialog):
@@ -245,10 +355,12 @@ class BlurDialog(QDialog):
         title = QLabel(t("Gizlenecek alanları seç", "Select areas to hide"))
         title.setFont(theme.font(13, bold=True))
         root.addWidget(title)
-        hint = QLabel(t("Sürükleyerek kutu çiz · kutuyu sürükleyerek taşı · sağ tık ya da Delete: sil. "
-                        "Kutular videonun tamamına uygulanır.",
-                        "Drag to draw a box · drag a box to move it · right-click or Delete to remove. "
-                        "Boxes apply to the whole video."))
+        hint = QLabel(t("Sürükleyerek kutu çiz · kutuyu sürükleyerek taşı · tutamaçlarla boyutlandır · "
+                        "sağ tık ya da Delete: sil. Kutu varsayılan olarak videonun tamamında; aşağıdan "
+                        "yalnız belli saniyelere sınırlayabilirsin.",
+                        "Drag to draw a box · drag a box to move it · drag its handles to resize · "
+                        "right-click or Delete to remove. A box covers the whole video unless you limit "
+                        "it to certain seconds below."))
         hint.setObjectName("dim")
         hint.setWordWrap(True)
         root.addWidget(hint)
@@ -267,6 +379,32 @@ class BlurDialog(QDialog):
         trow.addWidget(self.slider, 1)
         trow.addWidget(self.time_label)
         root.addLayout(trow)
+
+        # seçili kutunun zaman aralığı
+        rrow = QHBoxLayout()
+        rrow.setSpacing(6)
+        self.range_label = QLabel()
+        self.range_label.setObjectName("dim")
+        self.from_btn = QPushButton(t("Buradan başlasın", "Start here"))
+        self.from_btn.setToolTip(t("Seçili kutu, gösterilen saniyeden itibaren gizlesin",
+                                     "The selected box hides from the current second"))
+        self.from_btn.clicked.connect(lambda: self.set_box_time(start=self.current_time))
+        self.to_btn = QPushButton(t("Burada bitsin", "End here"))
+        self.to_btn.setToolTip(t("Seçili kutu, gösterilen saniyede gizlemeyi bıraksın",
+                                   "The selected box stops hiding at the current second"))
+        self.to_btn.clicked.connect(lambda: self.set_box_time(end=self.current_time))
+        self.whole_btn = QPushButton(t("Tüm video", "Whole video"))
+        self.whole_btn.setToolTip(t("Seçili kutu videonun tamamında gizlesin",
+                                      "The selected box hides for the whole video"))
+        self.whole_btn.clicked.connect(lambda: self.set_box_time(whole=True))
+        for b in (self.from_btn, self.to_btn, self.whole_btn):
+            b.setObjectName("flat")
+            b.setCursor(Qt.PointingHandCursor)
+        rrow.addWidget(self.range_label, 1)
+        rrow.addWidget(self.from_btn)
+        rrow.addWidget(self.to_btn)
+        rrow.addWidget(self.whole_btn)
+        root.addLayout(rrow)
         self._seek_timer = QTimer(self)
         self._seek_timer.setSingleShot(True)
         self._seek_timer.setInterval(120)
@@ -331,11 +469,48 @@ class BlurDialog(QDialog):
     def mode(self) -> str:
         return self.canvas.mode
 
+    @property
+    def current_time(self) -> float:
+        return self.slider.value() / 10
+
+    def selected_box(self) -> Box | None:
+        i = self.canvas.selected
+        return self.canvas.boxes[i] if i is not None and i < len(self.canvas.boxes) else None
+
+    def set_box_time(self, start: float | None = None, end: float | None = None,
+                     whole: bool = False) -> None:
+        """Seçili kutunun aralığını değiştir; başlangıç bitişi geçerse diğer uç da kayar."""
+        b = self.selected_box()
+        if b is None:
+            return
+        if whole:
+            b = dataclasses.replace(b, start=None, end=None)
+        elif start is not None:
+            new_end = b.end if b.end is None or b.end > start else None
+            b = dataclasses.replace(b, start=start if start > 0 else None, end=new_end)
+        elif end is not None:
+            new_start = b.start if b.start is None or b.start < end else None
+            b = dataclasses.replace(b, start=new_start,
+                                    end=end if end < self.duration - 0.05 else None)
+        self.canvas.set_box(self.canvas.selected, b)
+
     def _update_buttons(self) -> None:
         busy = self._job is not None
         has = bool(self.canvas.boxes)
         self.save_btn.setEnabled(has and not busy)
         self.clear_btn.setEnabled(has and not busy)
+        sel = self.selected_box()
+        for b in (self.from_btn, self.to_btn, self.whole_btn):
+            b.setEnabled(sel is not None and not busy)
+        self.whole_btn.setEnabled(sel is not None and sel.timed and not busy)
+        if sel is None:
+            self.range_label.setText(t("Bir kutu seç: zaman aralığını buradan ayarla.",
+                                       "Select a box to set its time range here."))
+        elif sel.timed:
+            self.range_label.setText(t(f"Seçili kutu: {box_time_label(sel)}",
+                                       f"Selected box: {box_time_label(sel)}"))
+        else:
+            self.range_label.setText(t("Seçili kutu: videonun tamamı", "Selected box: whole video"))
         if not busy:
             n = len(self.canvas.boxes)
             self.status.setText(t(f"{n} alan seçili.", f"{n} area(s) selected.") if n
@@ -345,6 +520,7 @@ class BlurDialog(QDialog):
 
     def _on_slider(self, value: int) -> None:
         self.time_label.setText(f"{format_elapsed(value / 10)} / {format_elapsed(self.duration)}")
+        self.canvas.set_time(value / 10)
         self._seek_timer.start()
 
     def _load_frame(self, seconds: float) -> None:
