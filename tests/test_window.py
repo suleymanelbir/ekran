@@ -79,6 +79,8 @@ def test_selector_hover_and_click(qapp, monkeypatch):
     sel.open()
     shade = next(s for s in sel.shades if s.screen_ is QGuiApplication.primaryScreen())
     inside = QPoint(round(150 / dpr), round(120 / dpr))
+    # Önce başka yere: imleç (önceki testlerden) zaten oradaysa Qt hareket olayı üretmez
+    QTest.mouseMove(shade, QPoint(g.width() - 3, g.height() - 3))
     QTest.mouseMove(shade, inside)
     assert shade.hover is win
     QTest.mouseClick(shade, Qt.LeftButton, pos=inside)

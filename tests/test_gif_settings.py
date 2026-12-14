@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from ekran import convert
 from ekran.config import Settings
 
@@ -18,6 +20,19 @@ def test_settings_gif_fields(tmp_path):
     (tmp_path / "ayarlar.json").write_text('{"gif_fps": "99", "gif_width": "abc"}', encoding="utf-8")
     s = Settings.load(tmp_path)
     assert (s.gif_fps, s.gif_width) == ("10", "960")
+
+
+@pytest.fixture(autouse=True)
+def _close_toasts(qapp):
+    """Açık kalan kart sonraki testlerin fare olaylarını yutmasın."""
+    yield
+    from PySide6.QtWidgets import QApplication
+
+    from ekran.ui.notify import DoneToast
+
+    for w in QApplication.topLevelWidgets():
+        if isinstance(w, DoneToast):
+            w.close()
 
 
 def _toast(tmp_path, duration, **kw):
