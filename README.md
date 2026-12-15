@@ -76,21 +76,33 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 
 Hepsi Ayarlar → Kısayollar'dan değiştirilebilir. Ayrıntılar: [kullanım kılavuzu](docs/KULLANIM.md).
 
-<details>
-<summary><b>"Windows bilgisayarınızı korudu" uyarısı (SmartScreen)</b></summary>
+> [!WARNING]
+> **"Windows kişisel bilgisayarınızı korudu" uyarısı mı çıktı?** Bu, ekran'da bir sorun olduğu anlamına gelmez.
+> Program henüz kod imzalama sertifikasıyla imzalı değil ve yeni olduğu için Windows onu "tanımıyor";
+> az indirilmiş, imzasız her yeni programda bu uyarı çıkar. Sürdürmek için:
+>
+> 1. Uyarı penceresinde **Ek bilgi**'ye tıkla.
+> 2. Görünen **Yine de çalıştır** düğmesine tıkla.
+>
+> Portable zip'teki `ekran.exe` için de adımlar aynı.
 
-setup.exe ve ekran.exe henüz kod imzalama sertifikasıyla imzalı değil. Bu yüzden SmartScreen ilk
-çalıştırmada uyarı gösterebilir: dosyanın zararlı olduğu anlamına gelmez, yayıncısı doğrulanmamış ve henüz
-az indirilmiş olduğunu gösterir. **Ek bilgi** → **Yine de çalıştır**. Dosyayı Releases sayfasındaki SHA-256
-özetiyle doğrulayabilirsin:
+<details>
+<summary><b>Neden güvenebilirim? (doğrulama, kurulum yeri, kaldırma)</b></summary>
+
+- ekran açık kaynaklı; kaynak kodunun tamamı bu depoda herkese açık.
+- Dosyayı yalnızca bu deponun [Releases](https://github.com/suleymanelbir/ekran/releases/latest) sayfasından indir;
+  başka sitelerdeki kopyalara güvenme.
+- İndirdiğin dosyayı Releases sayfasındaki SHA-256 özetiyle doğrulayabilirsin:
 
 ```powershell
 Get-FileHash .\ekran-*-setup.exe -Algorithm SHA256
 ```
 
-Kurulum yönetici izni istemez, `%LOCALAPPDATA%\Programs\ekran` klasörüne kurar. Kaldırmak için Ayarlar →
-Uygulamalar → ekran → Kaldır (ayarların, `%APPDATA%\ekran`, silinmez). Portable zip ayarlarını açıldığı
-klasördeki `veri\` altına yazar.
+- Kurulum yönetici izni istemez, sistem dosyalarına dokunmaz; `%LOCALAPPDATA%\Programs\ekran` klasörüne kurar.
+  Kaldırmak için Ayarlar → Uygulamalar → ekran → Kaldır (ayarların, `%APPDATA%\ekran`, silinmez). Portable zip
+  ayarlarını açıldığı klasördeki `veri\` altına yazar.
+
+Uygulamayı dijital olarak imzalamak için çalışıyoruz; imzalı sürümlerde bu uyarı azalacak ya da tamamen kalkacak.
 </details>
 
 ## Komut satırı ve otomasyon
