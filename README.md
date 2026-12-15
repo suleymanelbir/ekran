@@ -11,7 +11,7 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 
-[**İndir**](https://github.com/suleymanelbir/ekran/releases/latest) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Komut satırı](#komut-satırı-ve-otomasyon) · [Katkı](CONTRIBUTING.md) · [English](#english)
+[**İndir**](https://github.com/suleymanelbir/ekran/releases/latest) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Komut satırı](#komut-satırı-ve-otomasyon) · [Katkı](CONTRIBUTING.md) · [Code signing policy](#code-signing-policy) · [English](#english)
 
 <img src="docs/img/hero.png" alt="ekran: üstte kayıt çubuğu, ortada kaydedilen alan, sağ altta kayıt bitti kartı" width="860">
 
@@ -215,6 +215,39 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
 The interface is available in **English and Turkish** (follows the Windows display language; switch it in
 Settings → General → Language). Issues and pull requests in English are welcome.
 [Download the latest release](https://github.com/suleymanelbir/ekran/releases/latest).
+
+## Code signing policy
+
+> Kod imzalama politikası. Windows sürümlerinin SignPath Foundation ile imzalanması için başvuru aşamasındayız;
+> şu anki sürümler henüz imzalı değil.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+**Roller / Team roles**
+
+| Rol / Role | Kişi / Member |
+|---|---|
+| Committers and reviewers (kodu yazan ve inceleyen) | [Süleyman Elbir](https://github.com/suleymanelbir) |
+| Approvers (her imzalama isteğini onaylayan) | [Süleyman Elbir](https://github.com/suleymanelbir) |
+
+Yalnızca bu depodaki kaynak koddan GitHub Actions ile derlenen dosyalar imzalanır. Dışarıdan gelen her katkı
+(pull request) birleştirilmeden önce incelenir. Depoya erişimi olan herkes iki adımlı doğrulama (2FA) kullanır.
+
+Only binaries built by GitHub Actions from the source code in this repository are signed. Every external
+contribution (pull request) is reviewed before it is merged. All team members use multi-factor authentication.
+
+**Gizlilik / Privacy**
+
+This program will not transfer any information to other networked systems unless specifically requested by
+the user or the person installing or operating it. Ayrıntılar:
+
+- **Güncelleme denetimi / Update check:** ekran açılışta GitHub'a (`api.github.com`) en son sürümün numarasını
+  sorar; hiçbir kişisel bilgi ya da kayıt gönderilmez. Ayarlar → Genel → "Yeni sürüm çıkınca haber ver" ile
+  kapatılabilir. / On start-up ekran asks GitHub for the latest version number; no personal data or recordings
+  are sent. It can be turned off in Settings → General.
+- **Paylaşım / Sharing:** Kayıtlar yalnızca kullanıcı Paylaşım sekmesinde kendi webhook, S3 ya da SFTP
+  sunucusunu ayarlarsa ve yalnızca o sunucuya gönderilir. / Recordings are sent only to a webhook, S3 or SFTP
+  server that the user configures in the Sharing tab.
 
 ## Lisans
 
