@@ -146,6 +146,23 @@ def default_output(settings: Settings | None = None) -> Path:
     return naming.unique(s.output_dir / f"{naming.stem_for(s.name_template)}.mp4")
 
 
+FALLBACK_LEVELS = 2
+
+
+def fallback_options(opts: RecordOptions, level: int) -> RecordOptions:
+    """FFmpeg başlar başlamaz kapanan makineler için daha uyumlu ayarlar.
+
+    1: yazılım kodlayıcı + gdigrab (donanım kodlayıcı ya da ddagrab gerçek kayıtta açılamıyorsa)
+    2: ayrıca sessiz (ses aygıtı FFmpeg'i düşürüyorsa)
+    """
+    changes: dict = {}
+    if level >= 1:
+        changes.update(encoder=probe.SW_ENCODER, backend="gdigrab")
+    if level >= 2:
+        changes["audio"] = "none"
+    return dataclasses.replace(opts, **changes) if changes else opts
+
+
 def encoder_args(encoder: str, quality: int, x264_preset: str = "ultrafast") -> list[str]:
     q = str(quality)
     if encoder == "h264_nvenc":
@@ -563,7 +580,14 @@ class Recorder:
             log=log,
             cut_at=self._cut_at,
         )
-        if result.returncode != 0 or not self.output.is_file():
+        empty = self.output.is_file() and self.output.stat().st_size == 0
+        if empty:
+            # FFmpeg dosyayı açıp tek kare yazamadan kapandı; açılmayan 0 KB dosya klasörde kalmasın
+            try:
+                self.output.unlink()
+            except OSError:
+                _log.warning("Boş kayıt dosyası silinemedi: %s", self.output)
+        if result.returncode != 0 or empty or not self.output.is_file():
             tail = "\n".join(log.strip().splitlines()[-8:])
             raise RecorderError(t(f"FFmpeg hata verdi (kod {result.returncode}):\n{tail}",
                                    f"FFmpeg failed (code {result.returncode}):\n{tail}"))

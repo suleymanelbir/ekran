@@ -7,7 +7,8 @@
 Kurulumdan sonra Başlat menüsünden **ekran**'ı aç; simgesi saat yanındaki tepside durur.
 Geliştirme ortamında: `.\.venv\Scripts\ekran-gui.exe`.
 
-- `Ctrl+Shift+R` ya da tepsi simgesine sol tık: tam ekran kaydını başlat / durdur
+- `Ctrl+Shift+R` ya da tepsi menüsünde **Tam ekranı kaydet**: tam ekran kaydını başlat / durdur. Simgeye sol tık
+  menüyü açar; Ayarlar'da **Tepsi simgesine tek tıkla kaydı başlat/durdur** açılırsa sol tık doğrudan kaydeder.
 - `Ctrl+Shift+A` ya da tepside **Alan kaydet**: ekran kararır, kaydedilecek alanı fareyle seç
   (tıklamak o ekranın tamamını seçer, Esc iptal eder). Kayıttayken aynı kısayol durdurur.
 - `Ctrl+Shift+E` ya da tepside **Pencere kaydet**: imlecin altındaki pencere aydınlanır; tıklanan

@@ -223,6 +223,12 @@ class SettingsDialog(QDialog):
                                       "The card shown after recording opens with a name box; Enter saves, Esc skips."))
         self.ask_name.setChecked(self.draft.ask_name)
         gen.addWidget(self.ask_name)
+        self.click_records = QCheckBox(t("Tepsi simgesine tek tıkla kaydı başlat/durdur",
+                                         "Start/stop recording with a single click on the tray icon"))
+        self.click_records.setToolTip(t("Kapalıyken sol tık menüyü açar; kayıt menüden ya da kısayolla başlar.",
+                                        "When off, left click opens the menu; start from the menu or the hotkey."))
+        self.click_records.setChecked(self.draft.click_records)
+        gen.addWidget(self.click_records)
         self._update_name_preview()
         gen.addSpacing(12)
 
@@ -723,6 +729,7 @@ class SettingsDialog(QDialog):
             output_dir=Path(self.folder.text()),
             name_template=self.name_template.text().strip(),
             ask_name=self.ask_name.isChecked(),
+            click_records=self.click_records.isChecked(),
             quality=self.selected_quality(),
             hotkey=self.hk_full.value,
             region_hotkey=self.hk_region.value,
