@@ -66,6 +66,14 @@ jobs:
         shell: pwsh
         run: ./installer/build.ps1 -FFmpeg $env:FFMPEG_EXE
 
+      # Sürümsüz adlı kopyalar: .../releases/latest/download/ekran-setup.exe adresi her sürümde aynı kalır
+      # (README ve web sitesindeki indirme düğmeleri buna bağlanır)
+      - name: Kalıcı adlı kopyalar
+        shell: pwsh
+        run: |
+          Copy-Item (Get-Item dist\ekran-*-setup.exe).FullName dist\ekran-setup.exe
+          Copy-Item (Get-Item dist\ekran-*-portable.zip).FullName dist\ekran-portable.zip
+
       - name: SHA-256 özetleri
         shell: pwsh
         run: |
@@ -80,6 +88,8 @@ jobs:
           path: |
             dist/ekran-*-setup.exe
             dist/ekran-*-portable.zip
+            dist/ekran-setup.exe
+            dist/ekran-portable.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
