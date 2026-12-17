@@ -24,8 +24,9 @@
 - [ ] **Ağır yükte sesli kayıt tamamen kayboluyor**: işlemci %100 / boş bellek ~1 GB iken WASAPI loopback
   saniyede 48000 yerine ~1000 örnek veriyor (sessizlik çalma çalışırken bile). FFmpeg "Could not open encoder
   before EOF … at least one of its streams received no packets" ile dosya yazmıyor (6/6 deneme). Ekran'dan
-  bağımsız: PyAudioWPatch ile doğrudan okuma da aynı. Çözüm fikri: ses akışı boşsa sesi sessizlikle
-  doldurmak (kanala Python tarafından sessizlik yazmak) ya da sessiz kayda düşmek; görüntü kaybolmasın.
+  bağımsız: PyAudioWPatch ile doğrudan okuma da aynı. Kısmen çözüldü: durdururken
+  ses hiç akmadıysa kanala sessizlik yazılıyor (görüntü kaybolmaz). Başlangıçta/kayıt sürerken sessiz doldurma ve
+  ağır yükte gerçek makinede deneme hâlâ açık.
 - [ ] **Paket boyutu**: setup.exe 93 MB, zip 135 MB; çoğu FFmpeg "full" derlemesi (231 MB). Yalnız gereken
   kodlayıcı/filtrelerle (ddagrab, gdigrab, dshow, libx264, nvenc/qsv/amf, aac, amix) özel ya da "essentials"
   derlemesi boyutu ciddi küçültür.

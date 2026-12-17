@@ -295,3 +295,63 @@ def test_bar_mic_chip(qapp):
     bar.set_mic_muted(True)
     assert bar.mic_chip.text.text() == "Sessiz"
     bar.close()
+
+
+# --- durdurmadan önce ilk ses verisini bekleme -------------------------------
+
+def _stream():
+    return audio.LoopbackStream(None, "pipe")  # __init__ yalnız değerleri saklar
+
+
+def test_wait_first_data_returns_when_audio_starts():
+    import threading
+    import time
+
+    s = _stream()
+    s._thread = threading.Thread(target=time.sleep, args=(0.5,))
+    s._thread.start()
+    threading.Timer(0.1, lambda: setattr(s, "bytes_written", 10)).start()
+    t0 = time.monotonic()
+    assert s.wait_first_data(3)
+    assert time.monotonic() - t0 < 1.5
+
+
+def test_wait_first_data_gives_up_on_error_or_dead_thread():
+    import time
+
+    s = _stream()
+    s.error = "aygıt yok"
+    t0 = time.monotonic()
+    assert not s.wait_first_data(5)
+    assert time.monotonic() - t0 < 1  # zaman aşımını beklemeden çıkar
+    s2 = _stream()  # iş parçacığı hiç başlamadı
+    assert not s2.wait_first_data(5)
+
+
+def test_wait_first_data_times_out():
+    import threading
+    import time
+
+    s = _stream()
+    s._thread = threading.Thread(target=time.sleep, args=(0.6,))
+    s._thread.start()
+    t0 = time.monotonic()
+    assert not s.wait_first_data(0.2)
+    assert 0.15 < time.monotonic() - t0 < 0.6
+
+
+def test_silence_primed_when_no_audio_arrives():
+    class Pipe:
+        def __init__(self):
+            self.data = b""
+
+        def write(self, d):
+            self.data += d
+
+    s = audio.LoopbackStream(audio.LoopbackDevice("x", 1, 48000, 2), "pipe")
+    s._pipe = Pipe()
+    assert s.wait_first_data(0.1)  # iş parçacığı yok: beklemeden sessizlik yazar
+    assert len(s._pipe.data) == 2 * 2 * 48000 // 5
+    assert not any(s._pipe.data)
+    s.wait_first_data(0.1)  # ikinci çağrı tekrar yazmaz
+    assert len(s._pipe.data) == 2 * 2 * 48000 // 5

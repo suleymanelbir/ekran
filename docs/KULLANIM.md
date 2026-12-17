@@ -204,6 +204,8 @@ Bu bir daha olursa klasöre sağ tık → Özellikler → Özelleştir → **Gen
 
 ### Kısa kayıt hata veriyor
 
-Kaydı başlatıp bir iki saniye içinde durdurmak bazı makinelerde (Intel QSV kodlayıcı) FFmpeg'in hata vermesine
-yol açabilir. Günlükte `Kayıt durdurulamadı` görürseniz yukarıdaki *Bir hatanın ayrıntısı* komutunun çıktısını
+Kaydı başlatıp ilk saniyede durdurmak, sistem sesi henüz akmaya başlamadığı için FFmpeg'in ses kodlayıcıyı
+açamayıp hata vermesine yol açabiliyordu (`Could not open encoder before EOF`). Uygulama artık durdurmadan önce
+sesin başlamasını (en çok 6 sn) bekler; ses hiç akmazsa sessizlik yazarak videoyu kurtarır. Durdurma bu yüzden
+bir iki saniye gecikebilir. Yine de hata alırsanız günlükte `Kayıt durdurulamadı` görürseniz yukarıdaki *Bir hatanın ayrıntısı* komutunun çıktısını
 `ekran-log.txt` ile birlikte bildirin.

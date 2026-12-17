@@ -147,6 +147,7 @@ def default_output(settings: Settings | None = None) -> Path:
 
 
 FALLBACK_LEVELS = 2
+AUDIO_START_WAIT_S = 6.0  # durdurmadan önce sistem sesinin ilk verisini en çok bu kadar bekle
 
 
 def mp4_complete(path: Path) -> bool:
@@ -582,6 +583,14 @@ class Recorder:
         if self.plan.has_audio and self._base is not None and not self._q_sent:
             # Sesli kayıtta zaman damgaları _base'e göre: istek anı videoda tam bu saniye
             self._cut_at = max(0.0, time.time() - self._base)
+        if self._loopback and not self._q_sent and self.running:
+            # Ses kodlayıcı ilk veriyle açılır; veri akmadan 'q' gelirse FFmpeg hata verip MP4 yazamaz
+            t0 = time.monotonic()
+            ok = self._loopback.wait_first_data(AUDIO_START_WAIT_S)
+            waited = time.monotonic() - t0
+            if waited > 0.05 or not ok:
+                _log.info("Durdurmadan önce ses akışının başlaması beklendi: %.1f sn, başladı=%s",
+                          waited, ok)
         self._send_quit()
         return self.wait(timeout)
 
@@ -631,6 +640,9 @@ class Recorder:
             except OSError:
                 _log.warning("Yarım kalan kayıt silinemedi: %s", self.output)
         if failed:
+            if self._loopback:
+                _log.warning("FFmpeg hata verdi; ses akışından FFmpeg'e yazılan bayt: %d",
+                             self._loopback.bytes_written)
             tail = "\n".join(log.strip().splitlines()[-8:])
             raise RecorderError(t(f"FFmpeg hata verdi (kod {result.returncode}):\n{tail}",
                                    f"FFmpeg failed (code {result.returncode}):\n{tail}"))

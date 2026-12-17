@@ -200,3 +200,26 @@ def test_region_parse_rejects(bad):
 def test_parse_stats_takes_last_line():
     log = "frame=   10 fps=30 dup=1 drop=0 speed=1x\rframe=  150 fps=30 dup=2 drop=3 speed=1x\n"
     assert _parse_stats(log) == (150, 3, 2)
+
+
+def test_stop_waits_for_first_audio_before_quit(monkeypatch):
+    """Ses akmadan 'q' gönderilirse FFmpeg aac kodlayıcıyı açamaz (EOF); önce veri beklenir."""
+    events = []
+
+    class FakeLoop:
+        bytes_written = 0
+
+        def wait_first_data(self, timeout):
+            events.append(("bekle", timeout))
+            return True
+
+    rec = object.__new__(Recorder)
+    rec.plan = CapturePlan("ddagrab", "h264_qsv", 30, system_audio=True)
+    rec._base = None
+    rec._q_sent = False
+    rec._loopback = FakeLoop()
+    rec._send_quit = lambda: events.append(("q",))
+    rec.wait = lambda timeout=None: "bitti"
+    monkeypatch.setattr(Recorder, "running", property(lambda self: True))  # süren bir FFmpeg gibi
+    assert rec.stop() == "bitti"
+    assert events == [("bekle", engine.AUDIO_START_WAIT_S), ("q",)]

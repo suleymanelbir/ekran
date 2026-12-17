@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -362,6 +363,7 @@ class LoopbackStream:
         self._stop = threading.Event()
         self.error: str | None = None
         self.bytes_written = 0
+        self._wlock = threading.Lock()  # yakalama iş parçacığı ile sessizlik yazımı çakışmasın
         self.switches = 0  # kayıt sırasında kaç kez yeni hoparlöre geçildi
 
     def open(self) -> None:
@@ -449,8 +451,9 @@ class LoopbackStream:
                     log.info("Loopback okunamadı (%s); yeniden açılıyor", e)
                     return True
                 data = conv.convert(data)
-                self._pipe.write(data)
-                self.bytes_written += len(data)
+                with self._wlock:
+                    self._pipe.write(data)
+                    self.bytes_written += len(data)
             return False
         finally:
             for st in (stream, keepalive):
@@ -461,6 +464,37 @@ class LoopbackStream:
                     except OSError:
                         pass
             p.terminate()
+
+    def wait_first_data(self, timeout: float) -> bool:
+        """İlk ses verisi FFmpeg'e yazılana kadar bekle (True: veri aktı).
+
+        Kayıt başlar başlamaz durdurulursa FFmpeg ses kodlayıcıyı hiç açamadan EOF görür
+        ("Could not open encoder before EOF") ve MP4 yazılmaz; önce ilk veri gitmeli.
+        """
+        end = time.monotonic() + timeout
+        while self.bytes_written == 0 and time.monotonic() < end:
+            if self.error or not (self._thread and self._thread.is_alive()):
+                break
+            time.sleep(0.05)
+        if self.bytes_written == 0:
+            self._prime_silence()
+        return self.bytes_written > 0
+
+    def _prime_silence(self) -> None:
+        """Ses hiç akmadıysa (ağır yük, aygıt takılması) 0,2 sn sessizlik yaz: kodlayıcı açılsın, video kaybolmasın."""
+        if self._pipe is None:
+            return
+        data = bytes(2 * self.device.channels * self.device.rate // 5)
+        with self._wlock:
+            if self.bytes_written:
+                return
+            try:
+                self._pipe.write(data)
+            except OSError as e:
+                log.warning("Sessizlik yazılamadı: %s", e)
+                return
+            self.bytes_written += len(data)
+            log.warning("Sistem sesi akmadı; kodlayıcıyı açmak için sessizlik yazıldı")
 
     def close(self, timeout: float = 3) -> None:
         self._stop.set()
