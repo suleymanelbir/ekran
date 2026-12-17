@@ -46,12 +46,39 @@ def test_empty_output_is_removed_and_reported(tmp_path, code):
     assert not out.exists()
 
 
-def test_failed_recording_keeps_nonempty_file(tmp_path):
+def _box(kind: bytes, payload: bytes = b"") -> bytes:
+    return (8 + len(payload)).to_bytes(4, "big") + kind + payload
+
+
+def test_failed_recording_keeps_complete_file(tmp_path):
     out = tmp_path / "kayit.mp4"
-    out.write_bytes(b"yarim")
+    out.write_bytes(_box(b"ftyp", b"isom") + _box(b"moov", b"x" * 40) + _box(b"mdat", b"y" * 100))
     with pytest.raises(RecorderError):
         _finished_recorder(out, 1).wait(5)
-    assert out.exists()
+    assert out.exists()  # moov var: oynatılabilir, kullanıcı kurtarabilsin
+
+
+@pytest.mark.parametrize("data", [
+    _box(b"ftyp", b"isom") + _box(b"mdat", b"y" * 5000),  # moov hiç yazılmadı
+    b"yarim",  # çöp
+    _box(b"ftyp", b"isom") + (10**9).to_bytes(4, "big") + b"mdat",  # kesik büyük kutu
+])
+def test_failed_recording_removes_unplayable_file(tmp_path, data):
+    out = tmp_path / "kayit.mp4"
+    out.write_bytes(data)
+    with pytest.raises(RecorderError):
+        _finished_recorder(out, 1).wait(5)
+    assert not out.exists()
+
+
+def test_mp4_complete_handles_64bit_box(tmp_path):
+    from ekran.recorder.engine import mp4_complete
+
+    big = (1).to_bytes(4, "big") + b"mdat" + (16 + 30).to_bytes(8, "big") + b"z" * 30
+    ok = tmp_path / "a.mp4"
+    ok.write_bytes(_box(b"ftyp", b"isom") + big + _box(b"moov"))
+    assert mp4_complete(ok)
+    assert not mp4_complete(tmp_path / "yok.mp4")
 
 
 class DyingRecorder:

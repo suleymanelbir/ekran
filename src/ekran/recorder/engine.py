@@ -149,6 +149,40 @@ def default_output(settings: Settings | None = None) -> Path:
 FALLBACK_LEVELS = 2
 
 
+def mp4_complete(path: Path) -> bool:
+    """MP4'ün üst düzey kutularında `moov` var mı? (Yoksa dosya oynatılamaz.)
+
+    FFmpeg `moov`'u en sonda yazar; kayıt hatayla yarıda kesilirse ftyp + mdat kalır.
+    Böyle dosya Gezgin'in küçük resim/özellik okuyucusunu kilitleyebilir. Yalnız kutu
+    başlıkları okunur, GB'lık dosyada bile anında biter.
+    """
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as f:
+            pos = 0
+            while pos + 8 <= size:
+                f.seek(pos)
+                head = f.read(16)
+                if len(head) < 8:
+                    return False
+                box = int.from_bytes(head[:4], "big")
+                kind = head[4:8]
+                if kind == b"moov":
+                    return True
+                if box == 1:  # 64 bit boyut
+                    if len(head) < 16:
+                        return False
+                    box = int.from_bytes(head[8:16], "big")
+                elif box == 0:  # dosya sonuna kadar
+                    return False
+                if box < 8:
+                    return False
+                pos += box
+    except OSError:
+        return False
+    return False
+
+
 def fallback_options(opts: RecordOptions, level: int) -> RecordOptions:
     """FFmpeg başlar başlamaz kapanan makineler için daha uyumlu ayarlar.
 
@@ -587,7 +621,16 @@ class Recorder:
                 self.output.unlink()
             except OSError:
                 _log.warning("Boş kayıt dosyası silinemedi: %s", self.output)
-        if result.returncode != 0 or empty or not self.output.is_file():
+        failed = result.returncode != 0 or empty or not self.output.is_file()
+        if failed and self.output.is_file() and not mp4_complete(self.output):
+            # Hatayla kesilen kayıttan kalan, `moov`suz (oynatılamaz) dosya klasörde kalmasın
+            size = self.output.stat().st_size
+            try:
+                self.output.unlink()
+                _log.warning("Yarım kalan kayıt silindi: %s (%d bayt)", self.output, size)
+            except OSError:
+                _log.warning("Yarım kalan kayıt silinemedi: %s", self.output)
+        if failed:
             tail = "\n".join(log.strip().splitlines()[-8:])
             raise RecorderError(t(f"FFmpeg hata verdi (kod {result.returncode}):\n{tail}",
                                    f"FFmpeg failed (code {result.returncode}):\n{tail}"))

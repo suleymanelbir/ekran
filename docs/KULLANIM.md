@@ -155,3 +155,55 @@ Paylaşma: `record ... --share` ya da var olan bir dosya için `ekran share DOSY
 ```powershell
 .\.venv\Scripts\ekran.exe doctor
 ```
+
+## Sorun giderme ve günlük
+
+Uygulama olanları `ekran.log` dosyasına yazar. Sorun bildirirken ilgili satırları paylaşmak çoğu zaman
+yeter; aşağıdaki komutlar PowerShell'e olduğu gibi yapıştırılır.
+
+**Günlük nerede?** Kurulu sürümde `%APPDATA%\ekran\ekran.log`; taşınabilir pakette exe'nin yanındaki
+`veri\ekran.log`. Dosya 1 MB'a gelince döner: eskileri `ekran.log.1` ve `ekran.log.2` olur.
+Ayarlar penceresindeki **Günlüğü göster** düğmesi dosyayı Gezgin'de seçili açar.
+
+```powershell
+# Son 40 satır
+Get-Content "$env:APPDATA\ekran\ekran.log" -Tail 40
+
+# Yalnızca hatalar ve uyarılar (son 20)
+Select-String -Path "$env:APPDATA\ekran\ekran.log" -Pattern " (ERROR|WARNING) " | Select -Last 20 | % Line
+
+# Belirli bir gün ve saat aralığı (örnek: 17 Aralık 08:30-08:39)
+Select-String -Path "$env:APPDATA\ekran\ekran.log" -Pattern "2026-12-17 08:3" | % Line
+
+# Bir hatanın ayrıntısı: eşleşen satır ve altındaki 25 satır (hata izi + FFmpeg çıktısı)
+Select-String -Path "$env:APPDATA\ekran\ekran.log" -Pattern "Kayıt durdurulamadı" -Context 0,25 |
+  Select -Last 1 | % { $_.Line; $_.Context.PostContext }
+
+# Eski günlük dosyalarında da ara (ekran.log, ekran.log.1, ekran.log.2)
+Select-String -Path "$env:APPDATA\ekran\ekran.log*" -Pattern "ERROR" | Select -Last 20 | % Line
+
+# Günlüğü kopyalayıp göndermek için masaüstüne al
+Copy-Item "$env:APPDATA\ekran\ekran.log" "$env:USERPROFILE\Desktop\ekran-log.txt"
+```
+
+Hata ayıklama için sistem özeti: `ekran doctor` (kodlayıcı, monitör ve ses aygıtlarını listeler).
+
+### Kayıt klasörünü açınca Gezgin donuyor
+
+Genellikle klasörde yarım kalmış, oynatılamayan bir `.mp4` vardır; Gezgin küçük resim ya da özellik
+okurken takılır. 0.6.2'den itibaren uygulama hatayla kesilen kayıttan kalan bozuk dosyayı kendisi siler.
+Eski bir kalıntıyı bulmak için:
+
+```powershell
+# Klasördeki dosyalar ve tam boyutları (birkaç KB'lık .mp4 şüphelidir)
+Get-ChildItem "$env:USERPROFILE\Videos\ekran" | Sort Length | Select Name, Length, LastWriteTime
+```
+
+Şüpheli dosyayı silmeden masaüstüne taşıyıp klasörü yeniden açın; donma geçtiyse sebep oydu.
+Bu bir daha olursa klasöre sağ tık → Özellikler → Özelleştir → **Genel öğeler** de küçük resimleri kapatır.
+
+### Kısa kayıt hata veriyor
+
+Kaydı başlatıp bir iki saniye içinde durdurmak bazı makinelerde (Intel QSV kodlayıcı) FFmpeg'in hata vermesine
+yol açabilir. Günlükte `Kayıt durdurulamadı` görürseniz yukarıdaki *Bir hatanın ayrıntısı* komutunun çıktısını
+`ekran-log.txt` ile birlikte bildirin.
