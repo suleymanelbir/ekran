@@ -5,13 +5,17 @@
 **Windows için hafif, açık kaynak ekran kaydedici.**<br>
 Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → kendi sunucuna gönder.
 
+<a href="https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20%C4%B0ndir%20(Windows)-ekran--setup.exe-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="ekran'ı indir (Windows kurulum dosyası)" height="44"></a>
+
+Her zaman en son sürüm · Windows 10/11, 64 bit · ücretsiz · [kurulumsuz (portable) zip](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip) · [tüm sürümler](https://github.com/suleymanelbir/ekran/releases)
+
 [![Sürüm](https://img.shields.io/github/v/release/suleymanelbir/ekran?label=s%C3%BCr%C3%BCm&color=4c8dff)](https://github.com/suleymanelbir/ekran/releases/latest)
 [![Testler](https://github.com/suleymanelbir/ekran/actions/workflows/ci.yml/badge.svg)](https://github.com/suleymanelbir/ekran/actions/workflows/ci.yml)
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)](LICENSE)
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 
-[**İndir**](https://github.com/suleymanelbir/ekran/releases/latest) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Komut satırı](#komut-satırı-ve-otomasyon) · [Katkı](CONTRIBUTING.md) · [Code signing policy](#code-signing-policy) · [English](#english)
+[**İndir**](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Komut satırı](#komut-satırı-ve-otomasyon) · [Katkı](CONTRIBUTING.md) · [Code signing policy](#code-signing-policy) · [English](#english)
 
 <img src="docs/img/hero.png" alt="ekran: üstte kayıt çubuğu, ortada kaydedilen alan, sağ altta kayıt bitti kartı" width="860">
 
@@ -60,8 +64,8 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 
 ## Hızlı başlangıç
 
-1. [Releases](https://github.com/suleymanelbir/ekran/releases/latest) sayfasından `ekran-<sürüm>-setup.exe` (kurulum) ya da
-   `ekran-<sürüm>-portable.zip` (kurulumsuz) indir. Windows 10/11, 64 bit.
+1. **[ekran-setup.exe'yi indir](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe)** (kurulum; her zaman en son sürüm) ya da
+   [kurulumsuz zip](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip). Windows 10/11, 64 bit.
 2. Çalıştır. Simge saat yanındaki tepside belirir.
 3. `Ctrl+Shift+R` ile kaydı başlat, aynı kısayolla durdur. Kayıt bitince sağ altta kart çıkar.
 
@@ -214,7 +218,7 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
 
 The interface is available in **English and Turkish** (follows the Windows display language; switch it in
 Settings → General → Language). Issues and pull requests in English are welcome.
-[Download the latest release](https://github.com/suleymanelbir/ekran/releases/latest).
+**[Download ekran-setup.exe](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe)** (always the latest version) · [portable zip](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip) · [all releases](https://github.com/suleymanelbir/ekran/releases)
 
 ## Code signing policy
 
