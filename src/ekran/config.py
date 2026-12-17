@@ -70,7 +70,7 @@ _SAVED_FIELDS = (
 SHARE_TARGET_KEYS = ("webhook", "s3", "sftp")
 # Açık/kapalı seçenekler (JSON'da true/false)
 SECRET_FIELDS = ("webhook_token", "s3_secret_key")  # diskte DPAPI ile şifreli (secret.py)
-_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "record_steps", "show_cursor", "ask_name", "update_check")
+_BOOL_FIELDS = ("share_enabled", "share_auto", "show_clicks", "record_steps", "show_cursor", "ask_name", "update_check", "click_records")
 FPS_CHOICES = ("auto", "15", "30", "60")
 COUNTDOWN_CHOICES = ("0", "3", "5", "10")
 GIF_FPS_CHOICES = ("5", "10", "15", "20")
@@ -105,6 +105,7 @@ class Settings:
     show_cursor: bool = True  # fare imleci videoda görünsün
     name_template: str = "ekran_{tarih}_{saat}"  # dosya adı kalıbı (naming.py)
     ask_name: bool = False    # kayıt bitince kartta ad kutusu açık gelsin
+    click_records: bool = False  # tepsi simgesine sol tık: False menüyü açar, True kaydı başlatır/durdurur
     countdown: str = "0"      # kayıt öncesi geri sayım, saniye ("0" kapalı)
     gif_fps: str = "10"       # GIF kare/sn
     gif_width: str = "960"    # GIF en fazla genişlik (px; küçük video büyütülmez)
