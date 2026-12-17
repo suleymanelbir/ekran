@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ekran — Windows için ekran kaydedici</title>
+<meta name="description" content="Windows için ücretsiz, açık kaynak ekran kaydedici. Tek kısayolla kaydet, kırp, gizli alanları bulanıklaştır, kendi sunucuna gönder. Hesap yok, filigran yok, telemetri yok.">
+<meta name="theme-color" content="#f3f0e8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f1e1b'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23d9573a'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f3f0e8; --paper-2:#eae6db; --ink:#1f1e1b; --ink-2:#55524a; --rule:#d6d1c3;
+  --accent:#2f5d46; --accent-ink:#f3f0e8; --rec:#c8472b;
+  --sans:"Segoe UI Variable Display","Segoe UI","Helvetica Neue",Arial,system-ui,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,"SF Mono","DejaVu Sans Mono",monospace;
+  --w:1120px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 28px}
+.mono{font-family:var(--mono)}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--paper);padding:8px 12px;z-index:10}
+.skip:focus{left:8px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* üst menü */
+header.top{border-bottom:1px solid var(--rule)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;text-decoration:none;font-size:19px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--rec)}
+nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0;font-size:15px}
+nav a{text-decoration:none;color:var(--ink-2)}
+nav a:hover{color:var(--ink)}
+
+/* düğmeler */
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;border:1px solid var(--ink);text-decoration:none;font-weight:600;font-size:16px;border-radius:3px;transition:background .15s,color .15s}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:#244a37}
+.btn.plain:hover{background:var(--ink);color:var(--paper)}
+.linkish{font-size:15px;color:var(--ink-2)}
+
+/* hero */
+.hero{padding:84px 0 56px}
+.eyebrow{font:500 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 26px}
+h1{font-size:clamp(44px,7.4vw,92px);line-height:.98;letter-spacing:-.035em;margin:0;font-weight:800;max-width:15ch}
+.lede{font-size:clamp(19px,2.2vw,23px);line-height:1.5;max-width:34em;margin:30px 0 0;color:var(--ink)}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:38px}
+.meta{margin-top:20px;font:13px/1.7 var(--mono);color:var(--ink-2)}
+.stage{margin-top:64px;border:1px solid var(--rule);background:var(--paper-2);padding:clamp(14px,3vw,34px)}
+.stage img{width:100%;border:1px solid var(--rule);background:#fff}
+.stage figcaption{margin-top:14px;font:13px/1.5 var(--mono);color:var(--ink-2)}
+
+/* bölümler */
+section{padding:88px 0;border-top:1px solid var(--rule)}
+.kicker{font:500 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 18px}
+h2{font-size:clamp(30px,4.2vw,48px);line-height:1.08;letter-spacing:-.025em;margin:0 0 22px;font-weight:750;max-width:20ch}
+p{margin:0 0 1em;max-width:38em}
+.cols{display:grid;grid-template-columns:5fr 7fr;gap:72px;align-items:start}
+.cols.flip{grid-template-columns:7fr 5fr}
+
+/* akış */
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:56px 1fr;padding:22px 0;border-top:1px solid var(--rule)}
+.steps li:last-child{border-bottom:1px solid var(--rule)}
+.steps li::before{content:counter(s,decimal-leading-zero);font:500 14px/1.9 var(--mono);color:var(--ink-2)}
+.steps b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:4px}
+.steps span{color:var(--ink-2);display:block;max-width:34em}
+
+/* kısayollar */
+.keys{width:100%;border-collapse:collapse;font-size:16px}
+.keys td{padding:13px 0;border-top:1px solid var(--rule);vertical-align:baseline}
+.keys tr:last-child td{border-bottom:1px solid var(--rule)}
+.keys td:first-child{font:500 14px var(--mono);white-space:nowrap;padding-right:28px}
+kbd{font:500 13px var(--mono);border:1px solid var(--ink-2);border-bottom-width:2px;border-radius:3px;padding:2px 6px;background:var(--paper)}
+
+/* ayrıntı listesi */
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:0 56px;margin:0}
+.facts div{padding:20px 0;border-top:1px solid var(--rule)}
+.facts dt{font-weight:700;letter-spacing:-.01em;margin-bottom:4px}
+.facts dd{margin:0;color:var(--ink-2);font-size:16px}
+
+/* görseller */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:40px}
+.pair figure{margin:0}
+.pair img{border:1px solid var(--rule);background:#fff}
+.pair figcaption{margin-top:12px;font-size:15px;color:var(--ink-2)}
+
+/* geliştirici */
+.note{border-left:3px solid var(--accent);padding:2px 0 2px 22px;font-size:20px;line-height:1.5;letter-spacing:-.005em;max-width:30em;margin:0 0 28px}
+.small{font-size:15px;color:var(--ink-2)}
+.tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:20px 0 0;padding:0}
+.tags li{font:13px/1 var(--mono);border:1px solid var(--rule);padding:8px 10px;border-radius:2px;background:var(--paper-2)}
+
+/* SSS */
+details{border-top:1px solid var(--rule);padding:0}
+details:last-of-type{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;list-style:none;padding:20px 40px 20px 0;font-weight:650;font-size:18px;letter-spacing:-.01em;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:4px;top:18px;font:400 24px var(--mono);color:var(--ink-2)}
+details[open] summary::after{content:"–"}
+details .a{padding:0 0 22px;color:var(--ink-2)}
+details .a p{max-width:40em}
+
+/* indirme */
+.get{background:var(--ink);color:var(--paper);border-top:0}
+.get h2{color:var(--paper)}
+.get p{color:#cfc9ba}
+.get .btn.primary{background:var(--paper);border-color:var(--paper);color:var(--ink)}
+.get .btn.primary:hover{background:#fff}
+.get .btn.plain{border-color:#6e6a5d;color:var(--paper)}
+.get .btn.plain:hover{background:var(--paper);color:var(--ink)}
+.get .meta{color:#a8a293}
+.get a{color:var(--paper)}
+
+footer{padding:36px 0 56px;font-size:14px;color:var(--ink-2)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 28px}
+footer a{color:var(--ink-2)}
+footer a:hover{color:var(--ink)}
+
+/* hareket: yalnız tercih edilirse */
+.rv{opacity:1;transform:none}
+@media (prefers-reduced-motion:no-preference){
+  .js .rv{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease}
+  .js .rv.in{opacity:1;transform:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+@media (max-width:860px){
+  .cols,.cols.flip{grid-template-columns:1fr;gap:36px}
+  .facts{grid-template-columns:1fr}
+  .pair{grid-template-columns:1fr}
+  section{padding:64px 0}
+  .hero{padding:56px 0 40px}
+  nav ul{gap:18px}
+}
+@media (max-width:560px){
+  .wrap{padding:0 20px}
+  nav li.hide-s{display:none}
+  .btn{width:100%;justify-content:center}
+  .keys td:first-child{padding-right:16px}
+  kbd{padding:2px 5px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><span class="dot" aria-hidden="true"></span>ekran</a>
+    <nav aria-label="Ana menü">
+      <ul>
+        <li class="hide-s"><a href="#nasil">Nasıl çalışır</a></li>
+        <li class="hide-s"><a href="#sss">Sorular</a></li>
+        <li><a href="https://github.com/suleymanelbir/ekran">Kaynak kod</a></li>
+        <li><a href="#indir"><strong>İndir</strong></a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="icerik">
+
+<div class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Windows 10 / 11 · ücretsiz · MIT lisans</p>
+    <h1>Ekranı kaydet, gerisini düşünme.</h1>
+    <p class="lede">Bir kısayola bas, kaydet. Bitince aynı kartta kırp, GIF yap, parolaları bulanıklaştır, istersen kendi sunucuna gönder. Hesap yok, filigran yok, süre sınırı yok.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe">Windows için indir</a>
+      <a class="btn plain" href="https://github.com/suleymanelbir/ekran">Kaynak kodu incele</a>
+      <a class="linkish" href="https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip">kurulumsuz (portable) zip</a>
+    </div>
+    <p class="meta">ekran-setup.exe · yönetici izni istemez · FFmpeg içinde gelir</p>
+    <figure class="stage" style="margin-left:0;margin-right:0">
+      <img src="img/hero.png" width="1400" height="820" alt="ekran: üstte kayıt çubuğu, ortada kaydedilen alan, sağ altta kayıt bitti kartı" fetchpriority="high">
+      <figcaption>Kayıt çubuğu, seçilen alan ve kayıt bittikten sonra çıkan kart. Uygulamanın gerçek ekranı.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<section id="nasil">
+  <div class="wrap cols">
+    <div class="rv">
+      <p class="kicker">Akış</p>
+      <h2>Kayıttan paylaşıma, tek yerde.</h2>
+      <p>Çoğu ekran kaydedici kaydı bitirir ve seni dosya klasörüyle baş başa bırakır. ekran kaydın hemen ardından yapılacak işleri aynı karta koyar; başka programa geçmen gerekmez.</p>
+    </div>
+    <ol class="steps rv">
+      <li><div><b>Kaydet</b><span>Tam ekran, bir alan ya da tek pencere. Birden çok monitörde çalışır. Sistem sesi, mikrofon ya da ikisi birden; kayıtta mikrofonu sessize alabilirsin. Duraklat ve sürdür var.</span></div></li>
+      <li><div><b>Gizle ve kırp</b><span>Parola, API anahtarı, müşteri adı gibi yerleri bulanıklaştır, pikselle ya da siyah kutuyla kapat; istersen yalnız belli saniyelerde. Kırpma kare doğruluğundadır.</span></div></li>
+      <li><div><b>Dönüştür</b><span>Kaydı GIF yap (kare hızı ve genişlik ayarlı) ya da tıklamalarından adım adım, ekran görüntülü bir rehber çıkar. Yazdığın metin rehbere girmez.</span></div></li>
+      <li><div><b>Gönder</b><span>n8n, Make ya da kendi API'n için webhook; MinIO / S3 (AWS, Cloudflare R2, Backblaze B2); SFTP. Dönen bağlantı panoya kopyalanır.</span></div></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="cols flip">
+      <div class="rv">
+        <p class="kicker">Kısayollar</p>
+        <h2>Ayar menüsüne girmeden kullan.</h2>
+        <p>Dört kısayol işin çoğunu görür. Uygulama sistem tepsisinde bekler; kayıt çubuğu yalnız kayıt sırasında görünür.</p>
+        <p class="small">Kısayollar Ayarlar'dan değiştirilebilir.</p>
+      </div>
+      <table class="keys rv" aria-label="Kısayollar">
+        <tbody>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd></td><td>Tam ekran kaydı başlat / durdur</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd></td><td>Alan seçerek kaydet</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></td><td>Tek pencereyi kaydet</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>4</kbd></td><td>Alan seçip ekran görüntüsü al (PNG, panoya da kopyalanır)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pair">
+      <figure class="rv"><img src="img/bulaniklastirma.png" width="900" height="680" loading="lazy" alt="Bulanıklaştırma: koddaki API anahtarı ve adres kutularla gizleniyor"><figcaption>Gizlenecek alanları seç; kutular videonun tamamına uygulanır.</figcaption></figure>
+      <figure class="rv"><img src="img/kirpma.png" width="860" height="640" loading="lazy" alt="Kırpma: iki tutamaçlı zaman çubuğu ve kare önizlemesi"><figcaption>İki tutamaçlı zaman çubuğu, kare önizlemeli kırpma.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="kicker rv">Ayrıntılar</p>
+    <h2 class="rv">Dürüst kısa liste.</h2>
+    <dl class="facts rv">
+      <div><dt>İşlemciyi yormaz</dt><dd>Görüntü ekran kartından alınır (Desktop Duplication). NVIDIA NVENC, Intel Quick Sync ve AMD AMF varsa kullanılır; yoksa x264. Eski bir ekran kartında da çalışır, yalnız daha düşük kare hızıyla.</dd></div>
+      <div><dt>Telemetri yok</dt><dd>Ağa yalnız iki iş için çıkar: paylaşımı açtıysan senin verdiğin adrese, bir de günde en fazla bir kez GitHub'a son sürümün numarasını sormak için. İkincisi Ayarlar'dan kapatılır.</dd></div>
+      <div><dt>Gizli bilgiler korunur</dt><dd>Paylaşım anahtarları diskte Windows DPAPI ile şifreli tutulur. Tuş gösterimi düz yazılan harfleri göstermez; parolalar videoya girmez.</dd></div>
+      <div><dt>Betiklenebilir</dt><dd>ekran-cli ile kayıt, görüntü, kırpma, GIF, rehber ve paylaşım komut satırından yapılır: zamanlanmış görevler, test otomasyonu, demo kayıtları.</dd></div>
+      <div><dt>Sunumlara göre</dt><dd>Basılan kısayolları ve fare tıklamalarını videoda göster; ekrana kalem, ok ve kutuyla çiz. Köşede kamera görüntüsü eklenebilir.</dd></div>
+      <div><dt>Türkçe ve İngilizce</dt><dd>Arayüz dili Windows'un diline göre seçilir, Ayarlar'dan değiştirilir. Kılavuz Türkçe yazılmıştır.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <div class="wrap cols">
+    <div class="rv">
+      <p class="kicker">Geliştirme</p>
+      <h2>Tek kişi yazdı, küçük tutuldu.</h2>
+    </div>
+    <div class="rv">
+      <p class="note">Kayıt işini FFmpeg yapıyor; ekran onu doğru kurup, bittikten sonrası için gereken küçük araçları yanına koyuyor.</p>
+      <p>Uygulamayı ben yazıyorum ve kendi işlerimde kullanıyorum; bu yüzden kısa kayıtların bozulmaması, kayıt bitince açılan klasörün takılmaması gibi sıkıcı ayrıntılara vakit ayırdım. Bir kayıt yarıda kalırsa oynatılamayan yarım dosya klasörde bırakılmaz, kayıt sorun çıkarsa uyumlu bir moda geçip devam eder.</p>
+      <p>Kod açık, MIT lisanslı. Üç yüzü aşkın otomatik test var; her sürüm GitHub üzerinde, kaynağından derlenir.</p>
+      <ul class="tags" aria-label="Kullanılan teknolojiler">
+        <li>Python 3.12</li><li>PySide6 (Qt 6)</li><li>FFmpeg</li><li>WASAPI loopback</li><li>Desktop Duplication</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="sss">
+  <div class="wrap cols flip">
+    <div class="rv">
+      <p class="kicker">Sorular</p>
+      <h2>Sık sorulanlar.</h2>
+    </div>
+    <div class="rv">
+      <details><summary>Ücretsiz mi? Filigran ya da süre sınırı var mı?</summary><div class="a"><p>Ücretsiz, MIT lisanslı. Hesap, filigran ya da süre sınırı yok.</p></div></details>
+      <details><summary>İndirince Windows "bilgisayarınızı korudu" diyor. Güvenli mi?</summary><div class="a"><p>Program henüz kod imzalama sertifikasıyla imzalı değil ve yeni olduğu için SmartScreen onu tanımıyor; az indirilmiş her imzasız programda bu uyarı çıkar. "Daha fazla bilgi" ardından "Yine de çalıştır" ile sürdürebilirsin.</p><p>İmzalama için SignPath Foundation'a başvurduk. Emin olmak istersen kaynak kodu açık, sürümler GitHub Actions'ta derleniyor ve her sürümle birlikte SHA-256 özetleri yayımlanıyor.</p></div></details>
+      <details><summary>Hangi Windows sürümlerinde çalışır?</summary><div class="a"><p>Windows 10 ve 11, 64 bit. Kurulum yönetici izni istemez. Kurulumsuz kullanmak istersen portable zip dosyasını aç, çalıştır.</p></div></details>
+      <details><summary>Eski bilgisayarımda akıcı kayıt yapar mı?</summary><div class="a"><p>Ekran kartı Desktop Duplication'ı desteklemiyorsa ekran otomatik olarak daha eski bir yakalama yöntemine geçer; çalışır ama kare hızı düşer. Donanım kodlayıcı yoksa x264 kullanılır. Kayıt başlamazsa uygulama uyumlu bir moda geçerek yeniden dener.</p></div></details>
+      <details><summary>Videolarım nereye gidiyor?</summary><div class="a"><p>Varsayılan olarak Videolar\ekran klasörüne yazılır. Dışarı yalnız sen paylaşımı açıp bir adres verirsen çıkar: webhook, S3 uyumlu depolama ya da SFTP. Bulut hesabı gerekmez.</p></div></details>
+      <details><summary>Bir sorun yaşarsam ne yapmalıyım?</summary><div class="a"><p>Kılavuzda günlük dosyasının yeri ve tek satırlık PowerShell komutları var. Çıktıyı GitHub'da bir kayıt (issue) açarak paylaşırsan bakarım.</p><p><a href="https://github.com/suleymanelbir/ekran/blob/main/docs/KULLANIM.md">Kullanım kılavuzu</a> · <a href="https://github.com/suleymanelbir/ekran/issues">Sorun bildir</a></p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="get" id="indir">
+  <div class="wrap">
+    <p class="kicker" style="color:#a8a293">İndir</p>
+    <h2>Bir dakikada kurulur.</h2>
+    <p>Her zaman son sürümü indirir. Kurulumdan sonra tepsiye yerleşir; <span class="mono">Ctrl+Shift+R</span> ile ilk kaydını al.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe">ekran-setup.exe</a>
+      <a class="btn plain" href="https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip">portable zip</a>
+      <a class="linkish" href="https://github.com/suleymanelbir/ekran/releases" style="color:#cfc9ba">tüm sürümler</a>
+    </div>
+    <p class="meta">Windows 10 / 11 · 64 bit · MIT lisans · imzasız (SmartScreen uyarısı için yukarıdaki soruya bak)</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yil">2026</span> Süleyman Elbir · <a href="https://veilo.tr/">Veilo</a></span>
+    <span><a href="https://github.com/suleymanelbir/ekran">GitHub</a> · <a href="https://github.com/suleymanelbir/ekran/blob/main/docs/KULLANIM.md">Kılavuz</a> · <a href="https://github.com/suleymanelbir/ekran/blob/main/LICENSE">Lisans</a></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  document.getElementById('yil').textContent = new Date().getFullYear();
+  var els = document.querySelectorAll('.rv');
+  if(!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.documentElement.classList.add('js');
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  },{rootMargin:'0px 0px -8% 0px'});
+  els.forEach(function(el){ io.observe(el); });
+})();
+</script>
+</body>
+</html>
