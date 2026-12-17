@@ -143,6 +143,20 @@ footer a:hover{color:var(--ink)}
   .keys td:first-child{padding-right:16px}
   kbd{padding:2px 5px}
 }
+
+/* pusula: sayfa içi hızlı gezinme (diğer Veilo sayfalarıyla aynı davranış) */
+.qn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60}
+.qn-btn{position:relative;width:46px;height:46px;border-radius:50%;border:1px solid var(--rule);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 14px 30px -14px rgba(31,30,27,.45);padding:0}
+.qn-btn:hover{border-color:var(--ink)}
+.qn-btn svg.ic{width:18px;height:18px}
+.qn-btn svg.qn-ring{position:absolute;top:-1px;left:-1px;width:calc(100% + 2px);height:calc(100% + 2px);transform:rotate(-90deg);pointer-events:none}
+.qn-ring circle{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:144.5;stroke-dashoffset:144.5;transition:stroke-dashoffset .12s linear}
+.qn-panel{position:absolute;right:0;bottom:56px;min-width:200px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:6px;box-shadow:0 24px 50px -24px rgba(31,30,27,.45);display:none}
+.qn.open .qn-panel{display:block}
+.qn-panel a{display:block;padding:10px 12px;border-radius:4px;font-size:14px;color:var(--ink-2);text-decoration:none}
+.qn-panel a:hover,.qn-panel a[aria-current]{background:var(--paper-2);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.qn-ring circle{transition:none}}
+section[id]{scroll-margin-top:16px}
 </style>
 </head>
 <body>
@@ -198,7 +212,7 @@ footer a:hover{color:var(--ink)}
   </div>
 </section>
 
-<section>
+<section id="kisayol">
   <div class="wrap">
     <div class="cols flip">
       <div class="rv">
@@ -223,7 +237,7 @@ footer a:hover{color:var(--ink)}
   </div>
 </section>
 
-<section>
+<section id="ayrinti">
   <div class="wrap">
     <p class="kicker rv">Ayrıntılar</p>
     <h2 class="rv">Dürüst kısa liste.</h2>
@@ -238,7 +252,7 @@ footer a:hover{color:var(--ink)}
   </div>
 </section>
 
-<section>
+<section id="gelistirme">
   <div class="wrap cols">
     <div class="rv">
       <p class="kicker">Geliştirme</p>
@@ -295,6 +309,37 @@ footer a:hover{color:var(--ink)}
   </div>
 </footer>
 
+<div class="qn" id="qn">
+  <nav class="qn-panel" id="qn-panel" aria-label="Sayfa içi gezinme">
+    <a href="#nasil">Nasıl çalışır</a>
+    <a href="#kisayol">Kısayollar</a>
+    <a href="#ayrinti">Ayrıntılar</a>
+    <a href="#gelistirme">Geliştirme</a>
+    <a href="#sss">Sorular</a>
+    <a href="#indir">İndir</a>
+    <a href="#">Başa dön</a>
+  </nav>
+  <button class="qn-btn" id="qn-btn" type="button" aria-expanded="false" aria-controls="qn-panel" aria-label="Sayfa içi gezinme"><svg class="qn-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" id="qn-ring"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+</div>
+
+<script>
+(function(){
+  var d=document, qn=d.getElementById('qn'), qb=d.getElementById('qn-btn'), ring=d.getElementById('qn-ring');
+  var links=[].slice.call(qn.querySelectorAll('.qn-panel a[href^="#"]')).filter(function(a){return a.getAttribute('href').length>1;});
+  function open(v){ qn.classList.toggle('open',v); qb.setAttribute('aria-expanded',v?'true':'false'); }
+  qb.addEventListener('click',function(e){ e.stopPropagation(); open(!qn.classList.contains('open')); });
+  d.addEventListener('click',function(){ open(false); });
+  d.addEventListener('keydown',function(e){ if(e.key==='Escape'&&qn.classList.contains('open')){ open(false); qb.focus(); } });
+  function tick(){
+    var m=d.documentElement.scrollHeight-innerHeight, y=window.scrollY||0;
+    ring.style.strokeDashoffset=(144.5*(1-Math.min(1,y/Math.max(1,m)))).toFixed(1);
+    var cur=null, line=innerHeight*0.35;
+    links.forEach(function(a){ var s=d.querySelector(a.getAttribute('href')); if(s&&s.getBoundingClientRect().top<=line) cur=a; });
+    links.forEach(function(a){ if(a===cur) a.setAttribute('aria-current','true'); else a.removeAttribute('aria-current'); });
+  }
+  addEventListener('scroll',tick,{passive:true}); addEventListener('resize',tick); tick();
+})();
+</script>
 <script>
 (function(){
   document.getElementById('yil').textContent = new Date().getFullYear();
