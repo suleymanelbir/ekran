@@ -355,3 +355,42 @@ def test_silence_primed_when_no_audio_arrives():
     assert not any(s._pipe.data)
     s.wait_first_data(0.1)  # ikinci çağrı tekrar yazmaz
     assert len(s._pipe.data) == 2 * 2 * 48000 // 5
+
+
+def test_portaudio_open_close_are_serialized():
+    """PyAudio açma/kapama kilitli olmalı: eşzamanlı çağrılar iç içe girmesin (yerel çökme önlemi)."""
+    import threading
+    import time
+
+    active = []
+    overlap = []
+
+    class FakePA:
+        def PyAudio(self):
+            if active:
+                overlap.append(1)
+            active.append(1)
+            time.sleep(0.05)
+            active.pop()
+
+            class P:
+                def terminate(self_inner):
+                    if active:
+                        overlap.append(1)
+                    active.append(1)
+                    time.sleep(0.05)
+                    active.pop()
+
+            return P()
+
+    pa = FakePA()
+
+    def work():
+        audio._pa_close(audio._pa_open(pa))
+
+    ths = [threading.Thread(target=work) for _ in range(4)]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join()
+    assert not overlap

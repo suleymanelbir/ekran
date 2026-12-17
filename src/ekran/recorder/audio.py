@@ -46,6 +46,21 @@ class LoopbackDevice:
 # --- yoklamalar ----------------------------------------------------------
 
 
+# PortAudio'nun başlatma/kapatma çağrıları iş parçacığı güvenli değil (bellek erişim ihlali gördük):
+# yoklama ve yakalama iş parçacıkları PyAudio'yu aynı anda açıp kapatamasın.
+_PA_LOCK = threading.RLock()
+
+
+def _pa_open(pa):
+    with _PA_LOCK:
+        return pa.PyAudio()
+
+
+def _pa_close(p) -> None:
+    with _PA_LOCK:
+        p.terminate()
+
+
 @lru_cache(maxsize=1)
 def loopback_device() -> LoopbackDevice | None:
     """Varsayılan hoparlörün WASAPI loopback aygıtı; yoksa None."""
@@ -56,13 +71,13 @@ def loopback_device() -> LoopbackDevice | None:
     except ImportError:
         log.warning("PyAudioWPatch yok; sistem sesi kaydedilemez")
         return None
-    p = pa.PyAudio()
+    p = _pa_open(pa)
     try:
         info = p.get_default_wasapi_loopback()
     except (OSError, LookupError):
         return None
     finally:
-        p.terminate()
+        _pa_close(p)
     return LoopbackDevice(
         name=str(info["name"]),
         index=int(info["index"]),
@@ -98,7 +113,7 @@ def _default_mic_name() -> str | None:
         import pyaudiowpatch as pa
     except ImportError:
         return None
-    p = pa.PyAudio()
+    p = _pa_open(pa)
     try:
         api = p.get_host_api_info_by_type(pa.paWASAPI)
         idx = api.get("defaultInputDevice", -1)
@@ -106,7 +121,7 @@ def _default_mic_name() -> str | None:
     except (OSError, LookupError):
         return None
     finally:
-        p.terminate()
+        _pa_close(p)
 
 
 def pick_mic(ffmpeg: str) -> str | None:
@@ -407,7 +422,7 @@ class LoopbackStream:
         import pyaudiowpatch as pa
 
         target = self.device  # FFmpeg'e söylenen biçim (kanal açıkken değişemez)
-        p = pa.PyAudio()
+        p = _pa_open(pa)
         keepalive = stream = None
         try:
             try:
@@ -463,7 +478,7 @@ class LoopbackStream:
                         st.close()
                     except OSError:
                         pass
-            p.terminate()
+            _pa_close(p)
 
     def wait_first_data(self, timeout: float) -> bool:
         """İlk ses verisi FFmpeg'e yazılana kadar bekle (True: veri aktı).
