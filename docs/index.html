@@ -31,7 +31,7 @@ header.top{border-bottom:1px solid var(--rule)}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;text-decoration:none;font-size:19px}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--rec)}
-nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0;font-size:15px}
+nav ul{display:flex;align-items:center;white-space:nowrap;gap:26px;list-style:none;margin:0;padding:0;font-size:15px}
 nav a{text-decoration:none;color:var(--ink-2)}
 nav a:hover{color:var(--ink)}
 
@@ -176,6 +176,25 @@ footer a:hover{color:var(--ink)}
   kbd{padding:2px 5px}
 }
 
+/* ürünler menüsü (diğer Veilo sayfalarıyla aynı) */
+.prod-menu{position:relative;border:0;padding:0}
+.prod-menu>summary{padding:0;font-size:15px;font-weight:400;letter-spacing:0}
+.prod-menu>summary::after{content:none}
+.prod-menu[open]>summary::after{content:none}
+.prod-menu>summary{list-style:none;display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--ink-2);user-select:none}
+.prod-menu>summary::-webkit-details-marker{display:none}
+.prod-menu>summary:hover,.prod-menu[open]>summary{color:var(--ink)}
+.prod-menu .chev{transition:transform .2s}
+.prod-menu[open] .chev{transform:rotate(180deg)}
+.prod-pop{position:absolute;right:0;top:calc(100% + 14px);z-index:60;width:min(320px,calc(100vw - 40px));display:grid;gap:2px;padding:8px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;box-shadow:0 20px 50px -16px rgba(31,30,27,.35)}
+nav .prod-pop a{display:grid;gap:2px;padding:10px 12px;border-radius:4px;color:var(--ink)}
+.prod-pop a:hover,.prod-pop a:focus-visible{background:var(--paper-2);outline:none}
+.prod-pop b{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.prod-pop small{font-size:12.5px;line-height:1.4;color:var(--ink-2)}
+.prod-pop a[aria-current] b{color:var(--accent)}
+.prod-here{font:400 10.5px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+@media (max-width:560px){.prod-pop{position:fixed;left:20px;right:20px;top:64px;width:auto}}
+
 /* pusula: sayfa içi hızlı gezinme (diğer Veilo sayfalarıyla aynı davranış) */
 .qn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60}
 .qn-btn{position:relative;width:46px;height:46px;border-radius:50%;border:1px solid var(--rule);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 14px 30px -14px rgba(31,30,27,.45);padding:0}
@@ -202,6 +221,21 @@ section[id]{scroll-margin-top:16px}
         <li class="hide-s"><a href="#nasil">Nasıl çalışır</a></li>
         <li class="hide-s"><a href="#sss">Sorular</a></li>
         <li><a href="https://github.com/suleymanelbir/ekran">Kaynak kod</a></li>
+        <li>
+          <details class="prod-menu">
+            <summary>Ürünler<svg class="chev" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4.5 6 8l4-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary>
+            <div class="prod-pop">
+              <a href="https://veilo.tr/"><b>Veilo Messenger</b><small>Kurumsal şifreli mesajlaşma</small></a>
+              <a href="https://auth.veilo.tr/"><b>Authenticator</b><small>Çevrimdışı 2FA uygulaması</small></a>
+              <a href="https://gateway.veilo.tr/"><b>Gateway</b><small>Kurum içi MFA sunucusu</small></a>
+              <a href="https://axon.veilo.tr/"><b>Axon</b><small>Cihaz ve sunucu yönetimi</small></a>
+              <a href="https://radar.veilo.tr/"><b>Radar</b><small>Saldırı tespiti ve tepki</small></a>
+              <a href="https://volt.veilo.tr/"><b>Voltbox</b><small>Kurumsal şifre kasası</small></a>
+              <a href="https://kentnabzi.veilo.tr/"><b>KentNabzı</b><small>Uydu ile kentsel büyüme izleme</small></a>
+              <a href="#" aria-current="page"><b>Ekran <span class="prod-here">bu sayfa</span></b><small>Ücretsiz ekran kaydedici</small></a>
+            </div>
+          </details>
+        </li>
         <li><a href="#indir"><strong>İndir</strong></a></li>
       </ul>
     </nav>
@@ -383,6 +417,11 @@ section[id]{scroll-margin-top:16px}
 (function(){
   var d=document, qn=d.getElementById('qn'), qb=d.getElementById('qn-btn'), ring=d.getElementById('qn-ring');
   var links=[].slice.call(qn.querySelectorAll('.qn-panel a[href^="#"]')).filter(function(a){return a.getAttribute('href').length>1;});
+  var pm=d.querySelector('.prod-menu');
+  if(pm){
+    d.addEventListener('click',function(e){ if(pm.open&&!pm.contains(e.target)) pm.open=false; });
+    d.addEventListener('keydown',function(e){ if(e.key==='Escape'&&pm.open){ pm.open=false; pm.querySelector('summary').focus(); } });
+  }
   function open(v){ qn.classList.toggle('open',v); qb.setAttribute('aria-expanded',v?'true':'false'); }
   qb.addEventListener('click',function(e){ e.stopPropagation(); open(!qn.classList.contains('open')); });
   d.addEventListener('click',function(){ open(false); });
