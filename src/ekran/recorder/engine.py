@@ -146,6 +146,58 @@ def default_output(settings: Settings | None = None) -> Path:
     return naming.unique(s.output_dir / f"{naming.stem_for(s.name_template)}.mp4")
 
 
+FALLBACK_LEVELS = 2
+AUDIO_START_WAIT_S = 6.0  # durdurmadan önce sistem sesinin ilk verisini en çok bu kadar bekle
+
+
+def mp4_complete(path: Path) -> bool:
+    """MP4'ün üst düzey kutularında `moov` var mı? (Yoksa dosya oynatılamaz.)
+
+    FFmpeg `moov`'u en sonda yazar; kayıt hatayla yarıda kesilirse ftyp + mdat kalır.
+    Böyle dosya Gezgin'in küçük resim/özellik okuyucusunu kilitleyebilir. Yalnız kutu
+    başlıkları okunur, GB'lık dosyada bile anında biter.
+    """
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as f:
+            pos = 0
+            while pos + 8 <= size:
+                f.seek(pos)
+                head = f.read(16)
+                if len(head) < 8:
+                    return False
+                box = int.from_bytes(head[:4], "big")
+                kind = head[4:8]
+                if kind == b"moov":
+                    return True
+                if box == 1:  # 64 bit boyut
+                    if len(head) < 16:
+                        return False
+                    box = int.from_bytes(head[8:16], "big")
+                elif box == 0:  # dosya sonuna kadar
+                    return False
+                if box < 8:
+                    return False
+                pos += box
+    except OSError:
+        return False
+    return False
+
+
+def fallback_options(opts: RecordOptions, level: int) -> RecordOptions:
+    """FFmpeg başlar başlamaz kapanan makineler için daha uyumlu ayarlar.
+
+    1: yazılım kodlayıcı + gdigrab (donanım kodlayıcı ya da ddagrab gerçek kayıtta açılamıyorsa)
+    2: ayrıca sessiz (ses aygıtı FFmpeg'i düşürüyorsa)
+    """
+    changes: dict = {}
+    if level >= 1:
+        changes.update(encoder=probe.SW_ENCODER, backend="gdigrab")
+    if level >= 2:
+        changes["audio"] = "none"
+    return dataclasses.replace(opts, **changes) if changes else opts
+
+
 def encoder_args(encoder: str, quality: int, x264_preset: str = "ultrafast") -> list[str]:
     q = str(quality)
     if encoder == "h264_nvenc":
@@ -570,6 +622,14 @@ class Recorder:
         if self.plan.has_audio and self._base is not None and not self._q_sent:
             # Sesli kayıtta zaman damgaları _base'e göre: istek anı videoda tam bu saniye
             self._cut_at = max(0.0, time.time() - self._base)
+        if self._loopback and not self._q_sent and self.running:
+            # Ses kodlayıcı ilk veriyle açılır; veri akmadan 'q' gelirse FFmpeg hata verip MP4 yazamaz
+            t0 = time.monotonic()
+            ok = self._loopback.wait_first_data(AUDIO_START_WAIT_S)
+            waited = time.monotonic() - t0
+            if waited > 0.05 or not ok:
+                _log.info("Durdurmadan önce ses akışının başlaması beklendi: %.1f sn, başladı=%s",
+                          waited, ok)
         self._send_quit()
         return self.wait(timeout)
 
@@ -602,7 +662,26 @@ class Recorder:
             log=log,
             cut_at=self._cut_at,
         )
-        if result.returncode != 0 or not self.output.is_file():
+        empty = self.output.is_file() and self.output.stat().st_size == 0
+        if empty:
+            # FFmpeg dosyayı açıp tek kare yazamadan kapandı; açılmayan 0 KB dosya klasörde kalmasın
+            try:
+                self.output.unlink()
+            except OSError:
+                _log.warning("Boş kayıt dosyası silinemedi: %s", self.output)
+        failed = result.returncode != 0 or empty or not self.output.is_file()
+        if failed and self.output.is_file() and not mp4_complete(self.output):
+            # Hatayla kesilen kayıttan kalan, `moov`suz (oynatılamaz) dosya klasörde kalmasın
+            size = self.output.stat().st_size
+            try:
+                self.output.unlink()
+                _log.warning("Yarım kalan kayıt silindi: %s (%d bayt)", self.output, size)
+            except OSError:
+                _log.warning("Yarım kalan kayıt silinemedi: %s", self.output)
+        if failed:
+            if self._loopback:
+                _log.warning("FFmpeg hata verdi; ses akışından FFmpeg'e yazılan bayt: %d",
+                             self._loopback.bytes_written)
             tail = error_tail(log)
             raise RecorderError(t(f"FFmpeg hata verdi (kod {result.returncode}):\n{tail}",
                                    f"FFmpeg failed (code {result.returncode}):\n{tail}"))

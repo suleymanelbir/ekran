@@ -108,7 +108,8 @@ Taşınabilir sürümü kaldırmak için klasörünü silmen yeterli.
 ## 2. Hızlı başlangıç: ilk kayıt
 
 1. ekran'ı aç. Saat yanındaki tepside simgesi belirir ve kısa bir "ekran hazır" bildirimi çıkar.
-2. `Ctrl+Shift+R` tuşlarına bas (ya da tepsi simgesine sol tıkla). Tam ekran kaydı başlar.
+2. `Ctrl+Shift+R` tuşlarına bas (ya da tepsi simgesine tıklayıp **Tam ekranı kaydet**'i seç). Tam ekran
+   kaydı başlar.
 3. Ekranın üstünde süreyi gösteren küçük bir **kayıt çubuğu** belirir. Bu çubuk videoya girmez.
 4. İşin bitince yine `Ctrl+Shift+R`'ye bas ya da çubuktaki **Durdur** düğmesine tıkla.
 5. Sağ altta **kayıt kartı** çıkar. Dosya adına tıklarsan video açılır; **Klasörü aç** ile
@@ -126,8 +127,9 @@ kaydedilir.
 
 ekran'ın penceresi yoktur; her şey tepsideki simgeden yönetilir. Kayıt sürerken simge değişir.
 
-- **Sol tık:** tam ekran kaydını başlatır ya da durdurur.
-- **Sağ tık:** menüyü açar.
+- **Sol ya da sağ tık:** menüyü açar.
+- Ayarlar'da **Tepsi simgesine tek tıkla kaydı başlat/durdur** açılırsa sol tık menüyü açmak yerine tam
+  ekran kaydını başlatır ya da durdurur.
 
 Menüdeki öğeler (yanlarında o anki kısayolları yazar):
 
@@ -185,7 +187,7 @@ Video her zaman MP4 olarak kaydedilir. "Tam ekran" birincil monitörün tamamıd
 
 ### Tam ekran
 
-- `Ctrl+Shift+R`, tepsi simgesine sol tık ya da tepside **Tam ekranı kaydet**: kaydı başlatır.
+- `Ctrl+Shift+R` ya da tepside **Tam ekranı kaydet**: kaydı başlatır.
 - Aynı yollardan biri kaydı durdurur.
 
 ### Alan
@@ -891,6 +893,7 @@ son sütun, dosyadaki adıdır.
 | Kayıt yeri ve adı | Kayıt klasörü (**Değiştir…**) | Videoların ve ekran görüntülerinin kaydedileceği klasör. | `Videolar\ekran` | `output_dir` |
 | Kayıt yeri ve adı | **Dosya adı** | Ad kalıbı: `{tarih}`, `{saat}`, `{yil}`, `{ay}`, `{gun}`. | `ekran_{tarih}_{saat}` | `name_template` |
 | Kayıt yeri ve adı | **Kayıt bitince ad sor** | Kayıt kartı ad kutusu açık gelir. Otomatik gönderim açıksa açılmaz. | Kapalı | `ask_name` |
+| Kayıt yeri ve adı | **Tepsi simgesine tek tıkla kaydı başlat/durdur** | Kapalıyken sol tık menüyü açar. | Kapalı | `click_records` |
 | Kalite | **Düşük / Orta / Yüksek** | Düşük: küçük dosya, ince yazılar biraz bulanıklaşabilir. Orta: önerilen. Yüksek: en net, dosya yaklaşık 2 kat büyük. | Orta | `quality` |
 | Kalite | **Kare hızı** | *Otomatik (önerilen)*, *15 kare/sn (eski bilgisayarlar)*, *30 kare/sn*, *60 kare/sn (güçlü ekran kartı)*. Otomatik: ekran kartıyla yakalamada 30, yedek yöntemde 15. | Otomatik | `fps` |
 | Kalite | **GIF** (kare hızı) | 5 / 10 / 15 / 20 kare/sn. Az kare küçük dosya, çok kare akıcı ama büyük GIF. | 10 kare/sn | `gif_fps` |
@@ -962,7 +965,7 @@ Bunlar, ekran tepsideyken hangi program önde olursa olsun çalışır. Hepsi
 
 | Kısayol | İş |
 |---|---|
-| `Ctrl+Shift+R` | Tam ekran kaydı başlat / durdur (tepsi simgesine sol tık da aynı) |
+| `Ctrl+Shift+R` | Tam ekran kaydı başlat / durdur (ayarda açılırsa tepsi simgesine sol tık da aynı) |
 | `Ctrl+Shift+A` | Alan seçip kaydet; kayıttayken durdur |
 | `Ctrl+Shift+E` | Pencere seçip kaydet; kayıttayken durdur |
 | `Ctrl+Shift+4` | Alan seçip ekran görüntüsü al (PNG + pano) |
@@ -1055,7 +1058,7 @@ Uygulama henüz imzalı değil. **Ek bilgi → Yine de çalıştır** (bkz. [Kur
 - Mikrofonlu seçenekte *(mikrofon bulunamadı)* yazıyorsa Windows mikrofon görmüyor.
 - Mikrofonu kayıtta sessize almış olabilirsin; çubuktaki etikette *Sessiz* yazar.
 - `ekran-cli doctor` ile mikrofon listesine bak.
-- Bilgisayar çok yoğunken (işlemci %100) sistem sesi kaydı bozulabilir; bkz. [Bilinen sınırlar](#16-bilinen-sınırlar).
+- Bilgisayar çok yoğunken (işlemci %100) sistem sesinde sessiz boşluklar olabilir; bkz. [Bilinen sınırlar](#16-bilinen-sınırlar).
 
 **Video kesik kesik / takılıyor.**
 Eski ekran kartlarında ekran kartıyla yakalama çalışmaz; ekran yedek yönteme geçer ve 15 kare/sn
@@ -1107,6 +1110,66 @@ bildirirken bu dosyayı ve `ekran-cli doctor` çıktısını eklemek işe yarar.
 **Ayarları sıfırlamak istiyorum.**
 ekran'dan çık, `ayarlar.json` dosyasını sil ve ekran'ı yeniden aç; bütün ayarlar varsayılana döner.
 
+### Günlük dosyası
+
+Uygulama olanları `ekran.log` dosyasına yazar. Sorun bildirirken ilgili satırları paylaşmak çoğu zaman
+yeter; aşağıdaki komutlar PowerShell'e olduğu gibi yapıştırılır.
+
+**Günlük nerede?** Kurulu sürümde `%APPDATA%\ekran\ekran.log`; taşınabilir pakette exe'nin yanındaki
+`veri\ekran.log`. Dosya 1 MB'a gelince döner: eskileri `ekran.log.1` ve `ekran.log.2` olur.
+Ayarlar penceresindeki **Günlüğü göster** düğmesi dosyayı Gezgin'de seçili açar.
+
+```powershell
+# Son 40 satır
+Get-Content "$env:APPDATA\ekran\ekran.log" -Tail 40
+
+# Yalnızca hatalar ve uyarılar (son 20)
+Select-String -Path "$env:APPDATA\ekran\ekran.log" -Pattern " (ERROR|WARNING) " | Select -Last 20 | % Line
+
+# Belirli bir gün ve saat aralığı (örnek: 17 Aralık 08:30-08:39)
+Select-String -Path "$env:APPDATA\ekran\ekran.log" -Pattern "2026-12-17 08:3" | % Line
+
+# Bir hatanın ayrıntısı: eşleşen satır ve altındaki 25 satır (hata izi + FFmpeg çıktısı)
+Select-String -Path "$env:APPDATA\ekran\ekran.log" -Pattern "Kayıt durdurulamadı" -Context 0,25 |
+  Select -Last 1 | % { $_.Line; $_.Context.PostContext }
+
+# Eski günlük dosyalarında da ara (ekran.log, ekran.log.1, ekran.log.2)
+Select-String -Path "$env:APPDATA\ekran\ekran.log*" -Pattern "ERROR" | Select -Last 20 | % Line
+
+# Günlüğü kopyalayıp göndermek için masaüstüne al
+Copy-Item "$env:APPDATA\ekran\ekran.log" "$env:USERPROFILE\Desktop\ekran-log.txt"
+```
+
+Hata ayıklama için sistem özeti: `ekran-cli doctor` (kodlayıcı, monitör ve ses aygıtlarını listeler).
+
+### Kayıt klasörünü açınca Gezgin donuyor
+
+Genellikle klasörde yarım kalmış, oynatılamayan bir `.mp4` vardır; Gezgin küçük resim ya da özellik
+okurken takılır. 0.6.2'den itibaren uygulama hatayla kesilen kayıttan kalan bozuk dosyayı kendisi siler.
+Eski bir kalıntıyı bulmak için:
+
+```powershell
+# Klasördeki dosyalar ve tam boyutları (birkaç KB'lık .mp4 şüphelidir)
+Get-ChildItem "$env:USERPROFILE\Videos\ekran" | Sort Length | Select Name, Length, LastWriteTime
+```
+
+Şüpheli dosyayı silmeden masaüstüne taşıyıp klasörü yeniden aç; donma geçtiyse sebep oydu.
+Bu bir daha olursa klasöre sağ tık → Özellikler → Özelleştir → **Genel öğeler** de küçük resimleri kapatır.
+
+### Kısa kayıt hata veriyor
+
+Kaydı başlatıp ilk saniyede durdurmak, sistem sesi henüz akmaya başlamadığı için FFmpeg'in ses kodlayıcıyı
+açamayıp hata vermesine yol açabiliyordu (`Could not open encoder before EOF`). Uygulama artık durdurmadan önce
+sesin başlamasını (en çok 6 sn) bekler; ses hiç akmazsa sessizlik yazarak videoyu kurtarır. Durdurma bu yüzden
+bir iki saniye gecikebilir. Yine de hata alırsan ve günlükte `Kayıt durdurulamadı` görürsen yukarıdaki
+*Bir hatanın ayrıntısı* komutunun çıktısını `ekran-log.txt` ile birlikte bildir.
+
+### Kayıt başlayamıyor
+
+FFmpeg kayıt başlar başlamaz kapanırsa ekran kendiliğinden daha uyumlu ayarlarla (yazılım kodlayıcı, gdigrab)
+yeniden dener; o da olmazsa sessiz kaydeder ve bunu bildirir. Bu kip uygulama kapanana kadar sürer. Hiçbiri
+olmazsa hata penceresi açılır; **Günlük dosyasını göster** düğmesi `ekran.log` dosyasını gösterir.
+
 ---
 
 ## 16. Bilinen sınırlar
@@ -1119,7 +1182,8 @@ ekran'dan çık, `ayarlar.json` dosyasını sil ve ekran'ı yeniden aç; bütün
   tıklama konumları da kayar.
 - **Eski ekran kartlarında** ekran kartıyla yakalama çalışmaz; yedek yöntemle kayıt en fazla
   yaklaşık 15 kare/sn olur.
-- **Bilgisayar çok yoğunken** (işlemci %100, bellek az) sistem sesli kayıt başarısız olabilir.
+- **Bilgisayar çok yoğunken** (işlemci %100, bellek az) sistem sesi gecikebilir; boşluklar sessizlikle
+  doldurulur, görüntü kaybolmaz.
 - **Gizleme yalnız kayıttan sonra yapılır;** orijinal video önce diske yazılır.
 - **Kırpma videoyu yeniden kodlar** (kare doğruluğu için); çok uzun videolarda biraz sürebilir.
 - **S3'e 5 GB'tan büyük dosya** gönderilemez (çok parçalı yükleme yok).

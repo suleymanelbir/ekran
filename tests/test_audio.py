@@ -451,3 +451,102 @@ def test_duration_counts_from_input_open():
     while not sent and time.monotonic() < end:
         time.sleep(0.02)
     assert len(sent) == 1 and 0.25 < sent[0] - t0 < 1.5  # yük altında geç uyanabilir
+
+
+# --- durdurmadan önce ilk ses verisini bekleme -------------------------------
+
+def _stream():
+    return audio.LoopbackStream(audio.LoopbackDevice("x", 1, 48000, 2), "pipe")
+
+
+def test_wait_first_data_returns_when_audio_starts():
+    import threading
+    import time
+
+    s = _stream()
+    s._thread = threading.Thread(target=time.sleep, args=(0.5,))
+    s._thread.start()
+    threading.Timer(0.1, lambda: setattr(s, "bytes_written", 10)).start()
+    t0 = time.monotonic()
+    assert s.wait_first_data(3)
+    assert time.monotonic() - t0 < 1.5
+
+
+def test_wait_first_data_gives_up_on_error_or_dead_thread():
+    import time
+
+    s = _stream()
+    s.error = "aygıt yok"
+    t0 = time.monotonic()
+    assert not s.wait_first_data(5)
+    assert time.monotonic() - t0 < 1  # zaman aşımını beklemeden çıkar
+    s2 = _stream()  # iş parçacığı hiç başlamadı
+    assert not s2.wait_first_data(5)
+
+
+def test_wait_first_data_times_out():
+    import threading
+    import time
+
+    s = _stream()
+    s._thread = threading.Thread(target=time.sleep, args=(0.6,))
+    s._thread.start()
+    t0 = time.monotonic()
+    assert not s.wait_first_data(0.2)
+    assert 0.15 < time.monotonic() - t0 < 0.6
+
+
+def test_silence_primed_when_no_audio_arrives():
+    class Pipe:
+        def __init__(self):
+            self.data = b""
+
+        def write(self, d):
+            self.data += d
+
+    s = audio.LoopbackStream(audio.LoopbackDevice("x", 1, 48000, 2), "pipe")
+    s._pipe = Pipe()
+    assert s.wait_first_data(0.1)  # iş parçacığı yok: beklemeden sessizlik yazar
+    assert len(s._pipe.data) == 2 * 2 * 48000 // 5
+    assert not any(s._pipe.data)
+    s.wait_first_data(0.1)  # ikinci çağrı tekrar yazmaz
+    assert len(s._pipe.data) == 2 * 2 * 48000 // 5
+
+
+def test_portaudio_open_close_are_serialized():
+    """PyAudio açma/kapama kilitli olmalı: eşzamanlı çağrılar iç içe girmesin (yerel çökme önlemi)."""
+    import threading
+    import time
+
+    active = []
+    overlap = []
+
+    class FakePA:
+        def PyAudio(self):
+            if active:
+                overlap.append(1)
+            active.append(1)
+            time.sleep(0.05)
+            active.pop()
+
+            class P:
+                def terminate(self_inner):
+                    if active:
+                        overlap.append(1)
+                    active.append(1)
+                    time.sleep(0.05)
+                    active.pop()
+
+            return P()
+
+    pa = FakePA()
+
+    def work():
+        audio._pa_close(audio._pa_open(pa))
+
+    ths = [threading.Thread(target=work) for _ in range(4)]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join()
+    assert not overlap

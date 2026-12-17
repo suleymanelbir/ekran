@@ -6,8 +6,8 @@ import logging
 import time
 
 from PySide6.QtCore import QObject, QRect, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QImage
-from PySide6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
+from PySide6.QtGui import QAction, QActionGroup, QCursor, QDesktopServices, QGuiApplication, QImage
+from PySide6.QtWidgets import QApplication, QDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from ekran import __version__, a11y, autostart, camera, convert, guide, screenshot, steps, update
 from ekran.config import (
@@ -18,10 +18,12 @@ from ekran.config import (
     DEFAULT_SHOT_HOTKEY,
     DEFAULT_WINDOW_HOTKEY,
     Settings,
+    config_dir,
 )
 from ekran.ffmpeg import FFmpegNotFound, find_ffmpeg
 from ekran.i18n import t
 from ekran.recorder import Recorder, RecordOptions, RecordResult, Region, default_output
+from ekran.recorder.engine import fallback_options
 from ekran.ui import theme
 from ekran.ui.about import AboutDialog
 from ekran.ui.camera import CameraOverlay
@@ -227,10 +229,12 @@ class TrayApp(QObject):
 
     def options(self, region: Region | None = None) -> RecordOptions:
         s = self.settings
-        return RecordOptions(
+        opts = RecordOptions(
             output=default_output(s), audio=s.audio, quality=s.crf, region=region,
             fps=s.fps_value, draw_mouse=s.show_cursor,
         )
+        # Bu oturumda kayıt olağan ayarlarla başlayamadıysa doğrudan uyumlu ayarlarla başla
+        return fallback_options(opts, self.ctrl.fallback)
 
     def _make_recorder(self) -> Recorder:
         return Recorder(self.options())
@@ -660,9 +664,15 @@ class TrayApp(QObject):
         self.ctrl.stop()
 
     def _on_tray_activated(self, reason) -> None:
-        if reason == QSystemTrayIcon.Trigger:  # sol tık
-            log.info("Tepsi simgesine tıklandı")
+        if reason != QSystemTrayIcon.Trigger:  # yalnız sol tık
+            return
+        log.info("Tepsi simgesine tıklandı")
+        if self.settings.click_records or self.countdown.active:
             self.toggle_recording()
+            return
+        # Varsayılan: menüyü aç (yanlışlıkla kayıt başlamasın/durmasın)
+        self.menu.popup(QCursor.pos())
+        self.menu.activateWindow()  # Windows: dışarı tıklanınca menü kapansın
 
     # --- durum -----------------------------------------------------------
 
@@ -691,9 +701,11 @@ class TrayApp(QObject):
             self.act_toggle.setIcon(theme.glyph("record", theme.RECORD))
             self.act_toggle.setEnabled(True)
             self.tray.setToolTip(
-                t(f"ekran - tıkla ya da {hk}: tam ekran · {self.settings.region_hotkey}: alan · "
+                t(f"ekran - {'tıkla ya da ' if self.settings.click_records else ''}{hk}: tam ekran · "
+                  f"{self.settings.region_hotkey}: alan · "
                   f"{self.settings.window_hotkey}: pencere · {self.settings.shot_hotkey}: görüntü",
-                  f"ekran - click or {hk}: full screen · {self.settings.region_hotkey}: region · "
+                  f"ekran - {'click or ' if self.settings.click_records else ''}{hk}: full screen · "
+                  f"{self.settings.region_hotkey}: region · "
                   f"{self.settings.window_hotkey}: window · {self.settings.shot_hotkey}: screenshot")
             )
             self._tick.stop()
@@ -1054,4 +1066,26 @@ class TrayApp(QObject):
         editor.activateWindow()
 
     def _on_failed(self, message: str) -> None:
+        log.error("Kayıt başarısız: %s", message)
         self.tray.showMessage(t("Kayıt başarısız", "Recording failed"), message[-400:], QSystemTrayIcon.Critical, 10000)
+        # Tepsi bildirimi Windows'ta kapalı olabilir (Odak Yardımı vb.); hata gözden kaçmasın
+        old = getattr(self, "_fail_box", None)
+        if old is not None:
+            old.close()
+        box = self._fail_box = QMessageBox()
+        box.setIcon(QMessageBox.Critical)
+        box.setWindowTitle(t("ekran - kayıt başarısız", "ekran - recording failed"))
+        box.setText(t("Kayıt yapılamadı; video dosyası oluşmadı.", "Recording failed; no video file was made."))
+        box.setInformativeText(t(
+            "Menüden Ses → Ses yok seçip yeniden deneyin. Sorun sürerse günlük dosyasını "
+            "(ekran.log) bize gönderin.",
+            "Choose Audio → No audio in the menu and try again. If it keeps happening, "
+            "send us the log file (ekran.log)."))
+        box.setDetailedText(message)
+        log_btn = box.addButton(t("Günlük dosyasını göster", "Show log file"), QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Close)
+        # ActionRole düğmesi kutuyu kapatır; yeterli (dosya Gezgin'de seçili açılır)
+        log_btn.clicked.connect(lambda: reveal_in_explorer(config_dir() / "ekran.log"))
+        box.setWindowModality(Qt.NonModal)
+        box.show()
+        _bring_to_front(box)

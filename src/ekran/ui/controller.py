@@ -22,7 +22,8 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from ekran import convert, naming
 from ekran.ffmpeg import FFmpegNotFound
 from ekran.i18n import t
-from ekran.recorder import Recorder, RecorderError, RecordOptions, RecordResult
+from ekran.recorder import Recorder, RecorderError, RecordOptions, RecordResult, probe
+from ekran.recorder.engine import fallback_options
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +31,9 @@ IDLE, STARTING, RECORDING, STOPPING = "idle", "starting", "recording", "stopping
 PAUSING, PAUSED, RESUMING = "pausing", "paused", "resuming"
 ACTIVE = (RECORDING, PAUSING, PAUSED, RESUMING)  # kayıt oturumu sürüyor
 _ERRORS = (RecorderError, FFmpegNotFound, OSError, ValueError, convert.ConvertError)
+# FFmpeg kayıt başladıktan sonra bu süre içinde kendiliğinden kapanırsa "başlayamadı" sayılır
+# ve daha uyumlu ayarlarla yeniden denenir (bkz. fallback_options)
+EARLY_EXIT_S = 10.0
 
 
 def part_path(final: Path, n: int) -> Path:
@@ -63,6 +67,9 @@ class RecordingController(QObject):
         self._parts: list[RecordResult] = []   # kapanmış parçalar
         self._final: Path | None = None        # oturumun son dosyası
         self._session_make: Callable[[], Recorder] | None = None
+        # Uyumluluk düzeyi (0: olağan). Bir kez yükselince uygulama kapanana kadar kalır;
+        # sonraki kayıtlar doğrudan bu ayarlarla başlasın diye fabrika bunu okur (TrayApp.options).
+        self.fallback = 0
         self._started_bg.connect(self._on_started)
         self._finished_bg.connect(self._on_finished)
         self._failed_bg.connect(self._on_failed)
@@ -178,6 +185,58 @@ class RecordingController(QObject):
             self._failed_bg.emit(str(e))
             return
         self._started_bg.emit(rec)
+
+    def _next_fallback(self, rec: Recorder) -> int | None:
+        """Bu kayıt için denenebilecek sonraki uyumluluk düzeyi; kalmadıysa None."""
+        opts, plan = getattr(rec, "opts", None), getattr(rec, "plan", None)
+        if opts is None or plan is None:
+            return None
+        if self.fallback < 1 and (plan.backend != "gdigrab" or plan.encoder != probe.SW_ENCODER):
+            return 1
+        if self.fallback < 2 and plan.has_audio:
+            return 2
+        return None
+
+    def _retry_worker(self, rec: Recorder) -> None:
+        """FFmpeg başlar başlamaz kapandı: sonucu topla, hata ise daha uyumlu ayarlarla yeniden başlat."""
+        try:
+            result = self._finish(rec)
+        except _ERRORS as e:
+            error = str(e)
+        else:
+            self._finished_bg.emit(result)  # kısa ama sağlam kayıt (ör. süre doldu)
+            return
+        level = self._next_fallback(rec)
+        if level is None:
+            self._failed_bg.emit(error)
+            return
+        log.warning("Kayıt başlayamadı; uyumluluk düzeyi %d ile yeniden deneniyor. Hata:\n%s", level, error)
+        self.fallback = level
+        opts = fallback_options(dataclasses.replace(rec.opts, output=rec.output), level)
+        ffmpeg = rec.ffmpeg
+
+        def make() -> Recorder:
+            return Recorder(opts, ffmpeg)
+
+        try:
+            new = make()
+            new.warnings.append(
+                t("Bu bilgisayarda kayıt olağan ayarlarla başlatılamadı; uyumlu kipe geçildi "
+                  "(yazılım kodlayıcı, gdigrab). Ayrıntı günlük dosyasında.",
+                  "Recording couldn't start with the usual settings on this PC; switched to "
+                  "compatibility mode (software encoder, gdigrab). Details are in the log file.")
+                if level == 1 else
+                t("Bu bilgisayarda sesli kayıt başlatılamadı; kayıt SESSİZ sürüyor. "
+                  "Ayrıntı günlük dosyasında.",
+                  "Recording with audio couldn't start on this PC; recording continues WITHOUT "
+                  "sound. Details are in the log file."))
+            new.start()
+        except _ERRORS as e:
+            log.exception("Uyumlu ayarlarla da başlatılamadı")
+            self._failed_bg.emit(f"{e}\n\n{error}")
+            return
+        self._session_make = make  # sürdürülen parçalar da bu ayarlarla başlasın
+        self._started_bg.emit(new)
 
     def _stop_worker(self, rec: Recorder | None) -> None:
         try:
@@ -304,5 +363,10 @@ class RecordingController(QObject):
             # FFmpeg kendi kendine kapandı; sonucu topla
             log.warning("FFmpeg kendiliğinden kapandı")
             self._watch.stop()
+            early = not self._parts and time.monotonic() - self.started_at < EARLY_EXIT_S
+            if early and self._next_fallback(rec) is not None:
+                self._set(STARTING)
+                threading.Thread(target=self._retry_worker, args=(rec,), daemon=True).start()
+                return
             self._set(STOPPING)
             threading.Thread(target=self._stop_worker, args=(rec,), daemon=True).start()

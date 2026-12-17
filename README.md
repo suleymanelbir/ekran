@@ -5,13 +5,17 @@
 **Windows için hafif, açık kaynak ekran kaydedici.**<br>
 Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → kendi sunucuna gönder.
 
+<a href="https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20%C4%B0ndir%20(Windows)-ekran--setup.exe-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="ekran'ı indir (Windows kurulum dosyası)" height="44"></a>
+
+Her zaman en son sürüm · Windows 10/11, 64 bit · ücretsiz · [kurulumsuz (portable) zip](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip) · [tüm sürümler](https://github.com/suleymanelbir/ekran/releases)
+
 [![Sürüm](https://img.shields.io/github/v/release/suleymanelbir/ekran?label=s%C3%BCr%C3%BCm&color=4c8dff)](https://github.com/suleymanelbir/ekran/releases/latest)
 [![Testler](https://github.com/suleymanelbir/ekran/actions/workflows/ci.yml/badge.svg)](https://github.com/suleymanelbir/ekran/actions/workflows/ci.yml)
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)](LICENSE)
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 
-[**İndir**](https://github.com/suleymanelbir/ekran/releases/latest) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Komut satırı](#komut-satırı-ve-otomasyon) · [Katkı](CONTRIBUTING.md) · [English](#english)
+[**İndir**](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Komut satırı](#komut-satırı-ve-otomasyon) · [Katkı](CONTRIBUTING.md) · [Code signing policy](#code-signing-policy) · [English](#english)
 
 <img src="docs/img/hero.png" alt="ekran: üstte kayıt çubuğu, ortada kaydedilen alan, sağ altta kayıt bitti kartı" width="860">
 
@@ -60,8 +64,8 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 
 ## Hızlı başlangıç
 
-1. [Releases](https://github.com/suleymanelbir/ekran/releases/latest) sayfasından `ekran-<sürüm>-setup.exe` (kurulum) ya da
-   `ekran-<sürüm>-portable.zip` (kurulumsuz) indir. Windows 10/11, 64 bit.
+1. **[ekran-setup.exe'yi indir](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe)** (kurulum; her zaman en son sürüm) ya da
+   [kurulumsuz zip](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip). Windows 10/11, 64 bit.
 2. Çalıştır. Simge saat yanındaki tepside belirir.
 3. `Ctrl+Shift+R` ile kaydı başlat, aynı kısayolla durdur. Kayıt bitince sağ altta kart çıkar.
 
@@ -76,21 +80,33 @@ Tek kısayolla kaydet → kırp, GIF yap, gizli alanları bulanıklaştır → k
 
 Hepsi Ayarlar → Kısayollar'dan değiştirilebilir. Ayrıntılar: [kullanım kılavuzu](docs/KULLANIM.md).
 
-<details>
-<summary><b>"Windows bilgisayarınızı korudu" uyarısı (SmartScreen)</b></summary>
+> [!WARNING]
+> **"Windows kişisel bilgisayarınızı korudu" uyarısı mı çıktı?** Bu, ekran'da bir sorun olduğu anlamına gelmez.
+> Program henüz kod imzalama sertifikasıyla imzalı değil ve yeni olduğu için Windows onu "tanımıyor";
+> az indirilmiş, imzasız her yeni programda bu uyarı çıkar. Sürdürmek için:
+>
+> 1. Uyarı penceresinde **Ek bilgi**'ye tıkla.
+> 2. Görünen **Yine de çalıştır** düğmesine tıkla.
+>
+> Portable zip'teki `ekran.exe` için de adımlar aynı.
 
-setup.exe ve ekran.exe henüz kod imzalama sertifikasıyla imzalı değil. Bu yüzden SmartScreen ilk
-çalıştırmada uyarı gösterebilir: dosyanın zararlı olduğu anlamına gelmez, yayıncısı doğrulanmamış ve henüz
-az indirilmiş olduğunu gösterir. **Ek bilgi** → **Yine de çalıştır**. Dosyayı Releases sayfasındaki SHA-256
-özetiyle doğrulayabilirsin:
+<details>
+<summary><b>Neden güvenebilirim? (doğrulama, kurulum yeri, kaldırma)</b></summary>
+
+- ekran açık kaynaklı; kaynak kodunun tamamı bu depoda herkese açık.
+- Dosyayı yalnızca bu deponun [Releases](https://github.com/suleymanelbir/ekran/releases/latest) sayfasından indir;
+  başka sitelerdeki kopyalara güvenme.
+- İndirdiğin dosyayı Releases sayfasındaki SHA-256 özetiyle doğrulayabilirsin:
 
 ```powershell
 Get-FileHash .\ekran-*-setup.exe -Algorithm SHA256
 ```
 
-Kurulum yönetici izni istemez, `%LOCALAPPDATA%\Programs\ekran` klasörüne kurar. Kaldırmak için Ayarlar →
-Uygulamalar → ekran → Kaldır (ayarların, `%APPDATA%\ekran`, silinmez). Portable zip ayarlarını açıldığı
-klasördeki `veri\` altına yazar.
+- Kurulum yönetici izni istemez, sistem dosyalarına dokunmaz; `%LOCALAPPDATA%\Programs\ekran` klasörüne kurar.
+  Kaldırmak için Ayarlar → Uygulamalar → ekran → Kaldır (ayarların, `%APPDATA%\ekran`, silinmez). Portable zip
+  ayarlarını açıldığı klasördeki `veri\` altına yazar.
+
+Uygulamayı dijital olarak imzalamak için çalışıyoruz; imzalı sürümlerde bu uyarı azalacak ya da tamamen kalkacak.
 </details>
 
 ## Komut satırı ve otomasyon
@@ -205,7 +221,40 @@ Ayrıntılı yapılacaklar ve test notları: [TODO.md](TODO.md). Hata ve öneril
 
 The interface is available in **English and Turkish** (follows the Windows display language; switch it in
 Settings → General → Language). Issues and pull requests in English are welcome.
-[Download the latest release](https://github.com/suleymanelbir/ekran/releases/latest).
+**[Download ekran-setup.exe](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-setup.exe)** (always the latest version) · [portable zip](https://github.com/suleymanelbir/ekran/releases/latest/download/ekran-portable.zip) · [all releases](https://github.com/suleymanelbir/ekran/releases)
+
+## Code signing policy
+
+> Kod imzalama politikası. Windows sürümlerinin SignPath Foundation ile imzalanması için başvuru aşamasındayız;
+> şu anki sürümler henüz imzalı değil.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+**Roller / Team roles**
+
+| Rol / Role | Kişi / Member |
+|---|---|
+| Committers and reviewers (kodu yazan ve inceleyen) | [Süleyman Elbir](https://github.com/suleymanelbir) |
+| Approvers (her imzalama isteğini onaylayan) | [Süleyman Elbir](https://github.com/suleymanelbir) |
+
+Yalnızca bu depodaki kaynak koddan GitHub Actions ile derlenen dosyalar imzalanır. Dışarıdan gelen her katkı
+(pull request) birleştirilmeden önce incelenir. Depoya erişimi olan herkes iki adımlı doğrulama (2FA) kullanır.
+
+Only binaries built by GitHub Actions from the source code in this repository are signed. Every external
+contribution (pull request) is reviewed before it is merged. All team members use multi-factor authentication.
+
+**Gizlilik / Privacy**
+
+This program will not transfer any information to other networked systems unless specifically requested by
+the user or the person installing or operating it. Ayrıntılar:
+
+- **Güncelleme denetimi / Update check:** ekran açılışta GitHub'a (`api.github.com`) en son sürümün numarasını
+  sorar; hiçbir kişisel bilgi ya da kayıt gönderilmez. Ayarlar → Genel → "Yeni sürüm çıkınca haber ver" ile
+  kapatılabilir. / On start-up ekran asks GitHub for the latest version number; no personal data or recordings
+  are sent. It can be turned off in Settings → General.
+- **Paylaşım / Sharing:** Kayıtlar yalnızca kullanıcı Paylaşım sekmesinde kendi webhook, S3 ya da SFTP
+  sunucusunu ayarlarsa ve yalnızca o sunucuya gönderilir. / Recordings are sent only to a webhook, S3 or SFTP
+  server that the user configures in the Sharing tab.
 
 ## Lisans
 

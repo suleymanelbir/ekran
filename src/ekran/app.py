@@ -18,6 +18,24 @@ def setup_logging() -> None:
     )
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logging.basicConfig(level=logging.INFO, handlers=[handler])
+    _enable_crash_trace(folder / "ekran-crash.log")
+
+
+_crash_file = None  # faulthandler dosyayı açık ister
+
+
+def _enable_crash_trace(path) -> None:
+    """Yerel çökmede (ses/Qt/sürücü) Python iz kaydını dosyaya yaz; günlüğe düşmeyen çökmeler görünür olsun."""
+    global _crash_file
+    import faulthandler
+
+    try:
+        if path.exists() and path.stat().st_size > 200_000:
+            path.unlink()
+        _crash_file = open(path, "a", encoding="utf-8")  # noqa: SIM115
+        faulthandler.enable(_crash_file, all_threads=True)
+    except OSError:
+        pass
 
 
 def main() -> int:

@@ -47,6 +47,21 @@ class LoopbackDevice:
 # --- yoklamalar ----------------------------------------------------------
 
 
+# PortAudio'nun başlatma/kapatma çağrıları iş parçacığı güvenli değil (bellek erişim ihlali gördük):
+# yoklama ve yakalama iş parçacıkları PyAudio'yu aynı anda açıp kapatamasın.
+_PA_LOCK = threading.RLock()
+
+
+def _pa_open(pa):
+    with _PA_LOCK:
+        return pa.PyAudio()
+
+
+def _pa_close(p) -> None:
+    with _PA_LOCK:
+        p.terminate()
+
+
 @lru_cache(maxsize=1)
 def loopback_device() -> LoopbackDevice | None:
     """Varsayılan hoparlörün WASAPI loopback aygıtı; yoksa None."""
@@ -57,13 +72,13 @@ def loopback_device() -> LoopbackDevice | None:
     except ImportError:
         log.warning("PyAudioWPatch yok; sistem sesi kaydedilemez")
         return None
-    p = pa.PyAudio()
+    p = _pa_open(pa)
     try:
         info = p.get_default_wasapi_loopback()
     except (OSError, LookupError):
         return None
     finally:
-        p.terminate()
+        _pa_close(p)
     return LoopbackDevice(
         name=str(info["name"]),
         index=int(info["index"]),
@@ -99,7 +114,7 @@ def _default_mic_name() -> str | None:
         import pyaudiowpatch as pa
     except ImportError:
         return None
-    p = pa.PyAudio()
+    p = _pa_open(pa)
     try:
         api = p.get_host_api_info_by_type(pa.paWASAPI)
         idx = api.get("defaultInputDevice", -1)
@@ -107,7 +122,7 @@ def _default_mic_name() -> str | None:
     except (OSError, LookupError):
         return None
     finally:
-        p.terminate()
+        _pa_close(p)
 
 
 def pick_mic(ffmpeg: str) -> str | None:
@@ -415,7 +430,7 @@ class LoopbackStream:
         self.bytes_written = 0
         self.switches = 0  # kayıt sırasında kaç kez yeni hoparlöre geçildi
         self.pacer = Pacer(device.rate, device.channels)
-        self._lock = threading.Lock()       # kanala yazan iki iş parçacığı: okuyucu ve dolgu
+        self._lock = threading.Lock()       # kanala yazanlar: okuyucu, dolgu, durdururken sessizlik
         self._filling = threading.Event()   # aygıt açılırken saat ilerlesin, sessizlik gitsin
 
     def open(self) -> None:
@@ -465,7 +480,7 @@ class LoopbackStream:
         import pyaudiowpatch as pa
 
         target = self.device  # FFmpeg'e söylenen biçim (kanal açıkken değişemez)
-        p = pa.PyAudio()
+        p = _pa_open(pa)
         keepalive = stream = None
         try:
             try:
@@ -534,7 +549,39 @@ class LoopbackStream:
                         st.close()
                     except OSError:
                         pass
-            p.terminate()
+            _pa_close(p)
+
+    def wait_first_data(self, timeout: float) -> bool:
+        """İlk ses verisi FFmpeg'e yazılana kadar bekle (True: veri aktı).
+
+        Kayıt başlar başlamaz durdurulursa FFmpeg ses kodlayıcıyı hiç açamadan EOF görür
+        ("Could not open encoder before EOF") ve MP4 yazılmaz; önce ilk veri gitmeli.
+        """
+        end = time.monotonic() + timeout
+        while self.bytes_written == 0 and time.monotonic() < end:
+            if self.error or not (self._thread and self._thread.is_alive()):
+                break
+            time.sleep(0.05)
+        if self.bytes_written == 0:
+            self._prime_silence()
+        return self.bytes_written > 0
+
+    def _prime_silence(self) -> None:
+        """Ses hiç akmadıysa (ağır yük, aygıt takılması) 0,2 sn sessizlik yaz: kodlayıcı açılsın, video kaybolmasın."""
+        if self._pipe is None:
+            return
+        data = bytes(2 * self.device.channels * self.device.rate // 5)
+        with self._lock:
+            if self.bytes_written:
+                return
+            try:
+                self._write(data)
+            except OSError as e:
+                log.warning("Sessizlik yazılamadı: %s", e)
+                return
+            self.pacer.sent += len(data)  # sayaç da bilsin; yoksa dolgu aynı süreyi bir daha yazar
+            self.pacer.padded += len(data)
+            log.warning("Sistem sesi akmadı; kodlayıcıyı açmak için sessizlik yazıldı")
 
     def _fill(self) -> None:
         try:

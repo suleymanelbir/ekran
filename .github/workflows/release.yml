@@ -1,0 +1,114 @@
+name: Sürüm
+
+# v* etiketi atılınca setup.exe ve portable zip'i kaynak koddan derler, SHA-256 özetleriyle
+# birlikte TASLAK bir GitHub Release'e yükler (notları yazıp siz yayınlarsınız).
+# Elle çalıştırma (workflow_dispatch) yalnız derler ve dosyaları "artifact" olarak saklar.
+# SignPath onaylanınca imzalama adımı "Derle" ile "Yayın" arasına eklenecek.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FFMPEG_VERSION: "9.1"
+  FFMPEG_SHA256: "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sürüm numarası
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$v") {
+            throw "Etiket (${{ github.ref_name }}) pyproject.toml sürümüyle (v$v) aynı değil"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Python ortamı (.venv)
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install --upgrade pip
+          .venv\Scripts\python.exe -m pip install -e ".[dev,build]"
+
+      - name: FFmpeg (Gyan ${{ env.FFMPEG_VERSION }}, SHA-256 denetimli)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
+          Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/$env:FFMPEG_VERSION/ffmpeg-$env:FFMPEG_VERSION-full_build.zip" -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:FFMPEG_SHA256) { throw "FFmpeg özeti tutmuyor: $hash" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          "FFMPEG_EXE=$env:RUNNER_TEMP\ffmpeg-$env:FFMPEG_VERSION-full_build\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+
+      - name: Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Derle (installer/build.ps1)
+        shell: pwsh
+        run: ./installer/build.ps1 -FFmpeg $env:FFMPEG_EXE
+
+      # Sürümsüz adlı kopyalar: .../releases/latest/download/ekran-setup.exe adresi her sürümde aynı kalır
+      # (README ve web sitesindeki indirme düğmeleri buna bağlanır)
+      - name: Kalıcı adlı kopyalar
+        shell: pwsh
+        run: |
+          Copy-Item (Get-Item dist\ekran-*-setup.exe).FullName dist\ekran-setup.exe
+          Copy-Item (Get-Item dist\ekran-*-portable.zip).FullName dist\ekran-portable.zip
+
+      - name: SHA-256 özetleri
+        shell: pwsh
+        run: |
+          Get-ChildItem dist\*.exe, dist\*.zip |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+            Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ekran-${{ steps.ver.outputs.version }}
+          path: |
+            dist/ekran-*-setup.exe
+            dist/ekran-*-portable.zip
+            dist/ekran-setup.exe
+            dist/ekran-portable.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ekran-${{ needs.build.outputs.version }}
+          path: dist
+      - name: Taslak sürüm oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* \
+            --repo "${{ github.repository }}" --draft \
+            --title "ekran ${{ needs.build.outputs.version }}" \
+            --notes "Windows uyarı verirse: **Ek bilgi → Yine de çalıştır** (ayrıntı: README → Code signing policy). SHA-256 özetleri: SHA256SUMS.txt"
