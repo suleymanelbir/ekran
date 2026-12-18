@@ -287,5 +287,6 @@ _Söylediğiniz kurumda kalır_
 ### Ücretsiz uygulamalar
 
 - **[Veilo Authenticator](https://auth.veilo.tr/)**: İnternet izni olmayan, çevrimdışı 2FA uygulaması.
+- **[Veilo PDF](https://veilo.tr/)**: Windows PDF araçları: Word'e çevir, birleştir, böl, sıkıştır, aranabilir PDF (OCR), damga.
 - **[Mümin Kur'an](https://play.google.com/store/apps/details?id=com.selbir.hafizapp)**: Android uygulaması (Google Play).
 - **[Tecvid Okulu](https://play.google.com/store/apps/details?id=com.selbir.tecvidokulu)**: Android uygulaması (Google Play).

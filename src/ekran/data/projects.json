@@ -82,6 +82,12 @@
           "url": "https://auth.veilo.tr/"
         },
         {
+          "name": "Veilo PDF",
+          "description": "Windows PDF araçları: Word'e çevir, birleştir, böl, sıkıştır, aranabilir PDF (OCR), damga.",
+          "description_en": "PDF tools for Windows: convert to Word, merge, split, compress, searchable PDF (OCR), stamp.",
+          "url": "https://veilo.tr/"
+        },
+        {
           "name": "Mümin Kur'an",
           "description": "Android uygulaması (Google Play).",
           "description_en": "Android app (Google Play).",

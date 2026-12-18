@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ekran"
-version = "0.7.0"
+version = "0.7.1"
 description = "Windows için hafif, açık kaynak ekran kaydedici: kaydet, kırp, GIF, bulanıklaştır, kendi sunucuna gönder"
 readme = "README.md"
 license = "MIT"
