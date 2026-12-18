@@ -82,9 +82,9 @@
           "url": "https://auth.veilo.tr/"
         },
         {
-          "name": "Veilo PDF",
-          "description": "Windows PDF araçları: Word'e çevir, birleştir, böl, sıkıştır, aranabilir PDF (OCR), damga.",
-          "description_en": "PDF tools for Windows: convert to Word, merge, split, compress, searchable PDF (OCR), stamp.",
+          "name": "Veilo Ofis",
+          "description": "Windows PDF ve Word/Excel araçları: Word'e ve PDF'e çevir, birleştir, sıkıştır, OCR, kişisel verileri gizle, toplu belge, e-imzalı dosya aç.",
+          "description_en": "PDF and Word/Excel tools for Windows: convert to Word and PDF, merge, compress, OCR, redact personal data, mail merge, open e-signed files.",
           "url": "https://veilo.tr/"
         },
         {
